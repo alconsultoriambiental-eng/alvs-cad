@@ -78,6 +78,7 @@ std::string Sessao::aviso() const {
   if (atual_ == "circulo") return n == 0 ? "Centro:" : "Raio (número ou ponto):";
   if (atual_ == "arco") return n == 0 ? "Início do arco:" : (n == 1 ? "Ponto do arco:" : "Fim do arco:");
   if (atual_ == "poligono") return n == 0 ? "Centro do polígono de " + std::to_string(poligonoLados) + " lados:" : "Vértice (ou raio):";
+  if (atual_ == "carimbo") return "Canto inferior esquerdo da folha " + folhaFormato + " em 1:" + nf(folhaEscala, 0) + ":";
   if (atual_ == "retangulo") return n == 0 ? "Primeiro canto:" : "Canto oposto (ou @largura altura):";
   if (atual_ == "texto") return n == 0 ? "Ponto de inserção do texto (altura " + nf(textoAltura, 2) + "):" : "Texto (Enter conclui; clique para mudar o ponto):";
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
@@ -499,6 +500,18 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     }
     return;
   }
+  if (id == "carimbo") {
+    bool ok = args.size() <= 2;
+    for (const auto& a : args) {
+      std::string m = texto::maiusculaSemAcento(a);
+      if (m == "A0" || m == "A1" || m == "A2" || m == "A3" || m == "A4") { folhaFormato = m; continue; }
+      if (m.rfind("1:", 0) == 0) m = m.substr(2);
+      const double n = numeroDigitado(m);
+      if (n > 0 && n <= 1e7) folhaEscala = n;
+      else ok = false;
+    }
+    if (!ok) { escrever("Use CARIMBO [A0 a A4] [escala, ex.: 1000 ou 1:1000]. Ex.: CARIMBO A1 1:2000"); encerrar(); return; }
+  }
   if (id == "poligono" && !args.empty()) {
     long long n = 0;
     if (args.size() > 1 || !texto::lerInt(args[0], n) || n < 3 || n > 1024) {
@@ -622,6 +635,11 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     const double lado = 2 * r * std::sin(geo::PI / poligonoLados);
     escrever("Polígono de " + std::to_string(poligonoLados) + " lados de " + nf(lado, 3) + ", raio " + nf(r, 3) + ", área " +
              nf(poligonoLados * r * r * std::sin(2 * geo::PI / poligonoLados) / 2, 3) + ".");
+    encerrar();
+    return;
+  }
+  if (atual_ == "carimbo") {
+    desenharFolha(p);
     encerrar();
     return;
   }
@@ -1319,6 +1337,47 @@ void Sessao::quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2) {
   doc_.confirmar();
   escrever(r.pedacos.size() == 2 ? "Objeto quebrado em dois." : r.pedacos.empty() ? "O objeto saiu inteiro." : "Trecho retirado.");
   encerrar();
+}
+
+void Sessao::desenharFolha(geo::Vec2 o) {
+  // Formatos da série A (NBR 10068), em mm: A4 em pé, os demais deitados. Margem esquerda 25 mm (encadernação);
+  // as outras 10 mm no A0 e no A1 e 7 mm do A2 ao A4.
+  struct Formato { const char* nome; double l, a, margem; };
+  static const Formato fs[] = {{"A0", 1189, 841, 10}, {"A1", 841, 594, 10}, {"A2", 594, 420, 7}, {"A3", 420, 297, 7}, {"A4", 210, 297, 7}};
+  const Formato* f = &fs[3];
+  for (const auto& x : fs) if (folhaFormato == x.nome) f = &x;
+  const double k = folhaEscala / 1000;  // mm no papel → m no desenho
+  auto P = [&](double x, double y) { return o + geo::Vec2{x * k, y * k}; };
+  doc_.iniciar("Folha " + std::string(f->nome));
+  if (!doc_.camada("FOLHA")) doc_.definirCamada(doc::Camada{"FOLHA", 7});
+  if (!doc_.camada("CARIMBO")) doc_.definirCamada(doc::Camada{"CARIMBO", 7});
+  auto add = [&](const char* camada, doc::Geometria g) {
+    doc::Entidade e;
+    e.camada = camada;
+    e.g = std::move(g);
+    ultimaCriada_ = doc_.adicionar(std::move(e));
+  };
+  auto ret = [&](const char* camada, double x0, double y0, double x1, double y1) {
+    add(camada, doc::Polilinha{{P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)}, std::vector<double>(4, 0.0), true, 0});
+  };
+  auto txt = [&](double x, double y, double hmm, const std::string& t) { add("CARIMBO", doc::Texto{P(x, y), hmm * k, 0, t}); };
+  ret("FOLHA", 0, 0, f->l, f->a);                                   // limite do papel (linha de corte)
+  ret("FOLHA", 25, f->margem, f->l - f->margem, f->a - f->margem);  // quadro
+  // Carimbo de 175 × 50 mm no canto inferior direito do quadro (NBR 10582), com 4 faixas.
+  const double x1 = f->l - f->margem, x0 = x1 - 175, y0 = f->margem, y1 = y0 + 50;
+  ret("CARIMBO", x0, y0, x1, y1);
+  for (double y : {y0 + 12, y0 + 24, y0 + 36}) add("CARIMBO", doc::Linha{P(x0, y), P(x1, y), 0, 0});
+  add("CARIMBO", doc::Linha{P(x0 + 110, y0), P(x0 + 110, y0 + 24), 0, 0});
+  txt(x0 + 3, y1 - 9, 5, "ALVS CAD");
+  txt(x0 + 3, y0 + 28, 2.5, "TÍTULO:");
+  txt(x0 + 3, y0 + 16, 2.5, "RESPONSÁVEL TÉCNICO:");
+  txt(x0 + 3, y0 + 4, 2.5, "DATA:");
+  txt(x0 + 113, y0 + 16, 3, "ESCALA 1:" + nf(folhaEscala, 0));
+  txt(x0 + 113, y0 + 4, 3, "FOLHA " + std::string(f->nome));
+  doc_.confirmar();
+  escrever("Folha " + std::string(f->nome) + " em 1:" + nf(folhaEscala, 0) + ": " + nf(f->l * k, 2) + " × " + nf(f->a * k, 2) +
+           " no desenho, área útil de " + nf((f->l - 25 - f->margem) * k, 2) + " × " + nf((f->a - 2 * f->margem) * k, 2) +
+           " (camadas FOLHA e CARIMBO). Exporte em PDF no mesmo formato.");
 }
 
 void Sessao::rotularSegmentos() {
