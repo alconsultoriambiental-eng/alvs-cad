@@ -397,3 +397,31 @@ TESTE("SECOES pela linha de comando: exige eixo, desenha planta, quadros e terre
   s.texto("U");
   VERIFICA(d.entidades().size() == antes);
 }
+
+TESTE("ROTULOS: número, cota e descrição de cada ponto selecionado, em camadas próprias; U desfaz") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  levantamento::inserirPontos(d, {{"P1", 10, 20, 101.2346, "MARCO"}, {"P2", 30, 20, 99.5, ""}});
+  d.adicionar({0, "0", 256, doc::Linha{{0, 0}, {5, 5}, 0, 0}});
+  const size_t antes = d.entidades().size();
+  s.selecionarTudo();
+  s.texto("ROTULOS 2");
+  std::map<std::string, std::vector<std::string>> por;
+  for (const auto& e : d.entidades())
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) {
+      por[e.camada].push_back(t->conteudo);
+      if (t->conteudo == "P1") { PERTO(t->p.x, 11.0, 1e-12); PERTO(t->altura, 2.0, 1e-12); }
+    }
+  VERIFICA((por["PONTOS NUMERO"] == std::vector<std::string>{"P1", "P2"}));
+  VERIFICA((por["PONTOS COTA"] == std::vector<std::string>{"101,235", "99,500"}));
+  VERIFICA((por["PONTOS DESCRICAO"] == std::vector<std::string>{"MARCO"}));
+  VERIFICA(d.entidades().size() == antes + 5);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == antes);
+  s.consumirMensagens();
+  s.texto("ROTULOS abc");
+  bool uso = false;
+  for (const auto& m : s.consumirMensagens()) uso |= m.find("Use ROTULOS") != std::string::npos;
+  VERIFICA(uso);
+  VERIFICA(d.entidades().size() == antes);
+}

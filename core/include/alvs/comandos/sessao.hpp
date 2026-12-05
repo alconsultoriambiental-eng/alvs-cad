@@ -89,6 +89,8 @@ class Sessao {
   double perfilExagero = 10;
   /// SECOES: meia largura (para cada lado do eixo), intervalo entre seções e exagero vertical.
   double secoesMeiaLargura = 20, secoesIntervalo = 20, secoesExagero = 1;
+  /// ROTULOS: altura do texto (0 = automática, pelo tamanho do conjunto de pontos).
+  double rotulosAltura = 0;
   /// Prévia da cota com o cursor na posição da linha de cota (depois das duas origens).
   std::vector<doc::Geometria> previaCota(geo::Vec2 cursor) const;
   /// Camada e cor dos objetos novos (comandos LA A nome e COR n).
@@ -117,6 +119,7 @@ class Sessao {
   void gerarMemorial();
   bool ajustarSuperficie(const std::string& id, const std::vector<std::string>& args);
   void gerarSuperficie();
+  void rotularPontos();
   bool ajustarHachura(const std::vector<std::string>& args);
   void aplicarEdicao(const doc::Afim& t, bool copiar, const char* nome);
   void pontoEdicao(geo::Vec2 p);
