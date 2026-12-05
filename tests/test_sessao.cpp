@@ -2384,3 +2384,23 @@ TESTE("Sess\xC3\xA3o: MAIUSCULAS e MINUSCULAS trocam a caixa dos textos selecion
   VERIFICA(t && t->conteudo == "rua da concei\xC3\xA7\xC3\xA3o");
   VERIFICA(std::get_if<doc::Linha>(&d.entidades()[1].g));
 }
+
+TESTE("Sess\xC3\xA3o: ROTACAOTEXTO muda s\xC3\xB3 a rota\xC3\xA7\xC3\xA3o dos textos selecionados") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("TEXTO");
+  s.ponto({5, 5});
+  s.texto("Rio");
+  s.texto("");
+  s.texto("ROTACAOTEXTO");  // sem ângulo: só explica
+  VERIFICA(d.entidades().size() == 1);
+  s.texto("ROTACAOTEXTO 30");
+  s.texto("T");
+  s.texto("");
+  const auto* t = std::get_if<doc::Texto>(&d.entidades()[0].g);
+  VERIFICA(t && t->rotacao == 30.0);
+  VERIFICA(t && t->p.x == 5.0 && t->p.y == 5.0 && t->conteudo == "Rio");
+  s.texto("U");
+  t = std::get_if<doc::Texto>(&d.entidades()[0].g);
+  VERIFICA(t && t->rotacao == 0.0);
+}

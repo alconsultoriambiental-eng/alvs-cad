@@ -953,6 +953,11 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!std::isfinite(d)) { escrever("Use ELEVACAO cota (o Z dos objetos selecionados). Ex.: ELEVACAO 845,5"); return; }
     elevacaoNova = d;
   }
+  if (id == "rotacaotexto") {
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
+    if (!std::isfinite(d)) { escrever("Use ROTACAOTEXTO \xC3\xA2ngulo (graus, anti-hor\xC3\xA1rio a partir do eixo x; 0 deixa na horizontal). Ex.: ROTACAOTEXTO 0"); return; }
+    rotacaoTextoNova_ = d;
+  }
   if (id == "alturatexto") {
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
     if (!(d > 0)) { escrever("Use ALTURATEXTO altura (a nova altura dos textos selecionados). Ex.: ALTURATEXTO 2,5"); return; }
@@ -1693,7 +1698,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1792,6 +1797,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "vertices") { pontosNosVertices(); return; }
   if (atual_ == "duplicados") { apagarDuplicados(); return; }
   if (atual_ == "alturatexto") { mudarAlturaTextos(); return; }
+  if (atual_ == "rotacaotexto") { mudarRotacaoTextos(); return; }
   if (atual_ == "maiusculas" || atual_ == "minusculas") { trocarCaixaTextos(atual_ == "maiusculas"); return; }
   if (atual_ == "isolar") { isolarCamadas(); return; }
   if (atual_ == "contar") { contarSelecao(); return; }
@@ -2867,6 +2873,25 @@ void Sessao::mudarAlturaTextos() {
   escrever(n == 0 ? "Nenhum texto mudou (j\xC3\xA1 estavam com altura " + nf(alturaTextoNova, 3) + " ou n\xC3\xA3o h\xC3\xA1 textos na sele\xC3\xA7\xC3\xA3o)."
                   : std::to_string(n) + (n == 1 ? " texto passou" : " textos passaram") + " para a altura " + nf(alturaTextoNova, 3) + "." +
                         (outros ? " " + std::to_string(outros) + " objeto(s) que n\xC3\xA3o s\xC3\xA3o texto ficaram como estavam." : ""));
+  selecao_.clear();
+  encerrar();
+}
+
+void Sessao::mudarRotacaoTextos() {
+  // Muda só a rotação dos textos selecionados (o ponto de inserção fica), como o "Rotation" do Properties do AutoCAD.
+  size_t n = 0;
+  doc_.iniciar("Rota\xC3\xA7\xC3\xA3o do texto");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    const auto* t = e ? std::get_if<doc::Texto>(&e->g) : nullptr;
+    if (!t || t->rotacao == rotacaoTextoNova_) continue;
+    doc::Texto novo = *t;
+    novo.rotacao = rotacaoTextoNova_;
+    doc_.substituir(id, novo);
+    ++n;
+  }
+  doc_.confirmar();
+  escrever(n == 0 ? std::string("Nenhum texto mudou.") : std::to_string(n) + (n == 1 ? " texto girado para " : " textos girados para ") + nf(rotacaoTextoNova_, 3) + "\xC2\xB0.");
   selecao_.clear();
   encerrar();
 }

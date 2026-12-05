@@ -372,6 +372,9 @@ jobs:
           # Maiúsculas mantendo os acentos.
           "$APP" --executar "TEXTO|0 0|Rua São João||TCASE|T|" --salvar tc.alvs
           grep -q 'RUA SÃO JOÃO' tc.alvs
+          # Rotação do texto: o texto selecionado passa para 30°.
+          "$APP" --executar "TEXTO|0 0|Rio||ROTACAOTEXTO 30|T|" --salvar rt.alvs
+          grep -q "$(printf 'TEXTO\t0\t256\t0\t0\t2.5\t30\tRio')" rt.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
