@@ -38,4 +38,8 @@ std::string pontosParaCsv(const std::vector<PontoLevantado>& pontos);
 /// e o nome e a descrição como atributos (PONTO, DESCRICAO). A camada é criada se não existir.
 size_t inserirPontos(doc::Documento& d, const std::vector<PontoLevantado>& pontos, const std::string& camada = "PONTOS");
 
+/// Os objetos Ponto do desenho (todos, ou só os de `ids` quando não vazio) como pontos levantados,
+/// com o nome e a descrição dos atributos PONTO e DESCRICAO (ou numerados, se não houver).
+std::vector<PontoLevantado> pontosDoDesenho(const doc::Documento& d, const std::vector<doc::Id>& ids = {});
+
 }  // namespace alvs::levantamento

@@ -32,6 +32,7 @@ add_library(alvs_core STATIC
   src/memorial.cpp
   src/pontos.cpp
   src/tin.cpp
+  src/landxml.cpp
 )
 
 target_include_directories(alvs_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

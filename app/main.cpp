@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
   }
   if (!exportacao.isEmpty()) {
     const QString ext = QFileInfo(exportacao).suffix().toLower();
-    const bool gis = ext == "shp" || ext == "geojson" || ext == "kml" || ext == "gpkg";
+    const bool gis = ext == "shp" || ext == "geojson" || ext == "kml" || ext == "gpkg" || ext == "xml";
     const bool ok = gis ? j.exportarGis(exportacao) : j.exportarDireto(exportacao);
     if (captura.isEmpty()) {
       j.descartarAlteracoes();

@@ -2,6 +2,7 @@
 
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDateTime>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -13,6 +14,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QSaveFile>
 #include <QShortcut>
 #include <QSplitter>
 #include <QStatusBar>
@@ -22,7 +24,10 @@
 #include "alvs/arquivos/projeto.hpp"
 #include "alvs/gis/exportar.hpp"
 #include "alvs/gis/importar.hpp"
+#include "alvs/geodesia/utm.hpp"
 #include "alvs/levantamento/pontos.hpp"
+#include "alvs/superficie/landxml.hpp"
+#include "alvs/superficie/tin.hpp"
 #include "alvs/texto/texto.hpp"
 #include "aprender.hpp"
 #include "dialogo_exportar.hpp"
@@ -454,8 +459,8 @@ bool Janela::inserirImagem(const QString& caminho) {
 
 void Janela::escolherGis() {
   const QString c = QFileDialog::getOpenFileName(this, "Importar GIS", QFileInfo(arquivo_).path(),
-                                                 "Dados GIS e pontos (*.shp *.geojson *.json *.kml *.kmz *.gpkg *.csv *.txt);;"
-                                                 "Pontos de topografia (*.csv *.txt);;Todos os arquivos (*)");
+                                                 "Dados GIS e pontos (*.shp *.geojson *.json *.kml *.kmz *.gpkg *.csv *.txt *.xml);;"
+                                                 "Pontos de topografia (*.csv *.txt);;LandXML (*.xml);;Todos os arquivos (*)");
   if (c.isEmpty()) return;
   if (importarGis(c)) planta_->enquadrar();
   depoisDoComando();
@@ -464,6 +469,7 @@ void Janela::escolherGis() {
 bool Janela::importarGis(const QString& caminho) {
   const QString ext = QFileInfo(caminho).suffix().toLower();
   if (ext == "csv" || ext == "txt") return importarPontos(caminho);
+  if (ext == "xml") return importarLandXml(caminho);
   gis::Opcoes o;
   if (sessao_.fuso) {
     // O desenho já tem fuso: os dados em graus entram no mesmo fuso, para coincidirem.
@@ -529,18 +535,75 @@ bool Janela::importarPontos(const QString& caminho) {
   return true;
 }
 
+bool Janela::importarLandXml(const QString& caminho) {
+  QFile f(caminho);
+  if (!f.open(QIODevice::ReadOnly)) {
+    escrever("Não foi possível abrir: " + caminho);
+    return false;
+  }
+  const QByteArray bytes = f.readAll();
+  const auto r = superficie::lerLandXml(std::string_view(bytes.constData(), size_t(bytes.size())));
+  if (!r.erro.empty()) {
+    escrever(QString::fromStdString(r.erro));
+    return false;
+  }
+  levantamento::inserirPontos(doc_, r.pontos);
+  escrever(QString("LandXML %1: %2 pontos na camada PONTOS (%3 CgPoints, %4 vértices de %5 superfície(s)).")
+               .arg(QFileInfo(caminho).fileName())
+               .arg(r.pontos.size())
+               .arg(r.cgPoints)
+               .arg(r.verticesSuperficie)
+               .arg(r.superficies.size()));
+  for (const auto& a : r.avisos) escrever("Aviso: " + QString::fromStdString(a));
+  if (r.epsg) escrever(QString("Sistema de coordenadas do arquivo: EPSG %1.").arg(*r.epsg));
+  if (!sessao_.fuso) escrever("Defina o fuso UTM dos pontos com FUSO (ex.: FUSO 23S) para latitude e longitude ficarem certas.");
+  escrever("Use CURVAS, TIN ou VOLUME com os pontos selecionados para refazer a superfície.");
+  return true;
+}
+
+bool Janela::exportarLandXml(const QString& caminho) {
+  const auto pontos = levantamento::pontosDoDesenho(doc_, sessao_.selecao());
+  if (pontos.empty()) {
+    escrever("Não há pontos com cota para o LandXML (importe com IMPORTAR um .csv de pontos).");
+    return false;
+  }
+  std::vector<geo::Vec2> p;
+  std::vector<double> z;
+  for (const auto& q : pontos) { p.push_back({q.e, q.n}); z.push_back(q.z); }
+  const auto tin = superficie::triangular(p, z, sessao_.tinArestaMaxima);
+  superficie::DadosLandXml d;
+  d.nomeSuperficie = QFileInfo(caminho).completeBaseName().toStdString();
+  if (sessao_.fuso) d.epsg = geodesia::epsgSirgas(*sessao_.fuso, sessao_.hemisferio);
+  const QDateTime agora = QDateTime::currentDateTime();
+  d.data = agora.toString("yyyy-MM-dd").toStdString();
+  d.hora = agora.toString("HH:mm:ss").toStdString();
+  QSaveFile f(caminho);
+  const std::string xml = superficie::gravarLandXml(pontos, tin, d);
+  if (!f.open(QIODevice::WriteOnly) || f.write(xml.data(), qint64(xml.size())) != qint64(xml.size()) || !f.commit()) {
+    escrever("Não foi possível gravar " + caminho);
+    return false;
+  }
+  escrever(QString("LandXML gravado em %1: %2 pontos e a superfície com %3 triângulos.").arg(caminho).arg(pontos.size()).arg(tin.t.size()));
+  return true;
+}
+
 void Janela::escolherExportarGis() {
   QString filtro;
   const QString sugestao = arquivo_.isEmpty() ? "desenho.shp" : QFileInfo(arquivo_).path() + "/" + QFileInfo(arquivo_).completeBaseName() + ".shp";
-  QString c = QFileDialog::getSaveFileName(this, "Exportar GIS", sugestao, "Shapefile (*.shp);;GeoPackage (*.gpkg);;GeoJSON (*.geojson);;KML (*.kml)", &filtro);
+  QString c = QFileDialog::getSaveFileName(this, "Exportar GIS", sugestao, "Shapefile (*.shp);;GeoPackage (*.gpkg);;GeoJSON (*.geojson);;KML (*.kml);;LandXML: pontos e superfície (*.xml)", &filtro);
   if (c.isEmpty()) return;
-  const QString ext = filtro.startsWith("GeoJSON") ? "geojson" : filtro.startsWith("KML") ? "kml" : filtro.startsWith("GeoPackage") ? "gpkg" : "shp";
+  const QString ext = filtro.startsWith("GeoJSON")      ? "geojson"
+                      : filtro.startsWith("KML")        ? "kml"
+                      : filtro.startsWith("GeoPackage") ? "gpkg"
+                      : filtro.startsWith("LandXML")    ? "xml"
+                                                        : "shp";
   if (QFileInfo(c).suffix().isEmpty()) c += "." + ext;
   exportarGis(c);
   depoisDoComando();
 }
 
 bool Janela::exportarGis(const QString& caminho) {
+  if (QFileInfo(caminho).suffix().toLower() == "xml") return exportarLandXml(caminho);
   gis::OpcoesExportacao o;
   o.fuso = sessao_.fuso;
   o.hemisferio = sessao_.hemisferio;

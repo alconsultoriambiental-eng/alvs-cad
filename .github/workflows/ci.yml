@@ -114,6 +114,11 @@ jobs:
           grep -q 'CURVAS MESTRAS' curvas.alvs
           # Corte e aterro até a cota 65 do mesmo terreno.
           "$APP" --importar tests/dados/terreno.csv --executar "VOLUME 65|T|" --salvar volume.alvs
+          # LandXML: grava pontos e superfície e lê de volta.
+          "$APP" --importar tests/dados/terreno.csv --executar "FUSO 24S" --exportar terreno.xml
+          grep -q '<Faces>' terreno.xml
+          "$APP" --importar terreno.xml --salvar terreno-xml.alvs
+          grep -q 'T400' terreno-xml.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
