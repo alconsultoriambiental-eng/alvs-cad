@@ -1268,3 +1268,30 @@ TESTE("Sessão: GIRAR com referência (R): alinha uma direção do desenho a out
   PERTO(std::get<doc::Linha>(d.entidades()[0].g).b.x, 0.0, 1e-9);
   PERTO(std::get<doc::Linha>(d.entidades()[0].g).b.y, std::sqrt(200.0), 1e-9);
 }
+
+TESTE("Sessão: DESLOCAR passando por um ponto (O P)") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Linha{{0, 0}, {100, 0}, 0, 0}});
+  s.texto("O");
+  s.texto("P");
+  s.ponto({50, 0});
+  s.ponto({30, 7.5});
+  VERIFICA(contem(s.consumirMensagens(), "C\xC3\xB3pia a 7,500."));
+  VERIFICA(d.entidades().size() == 2);
+  const auto& c = std::get<doc::Linha>(d.entidades()[1].g);
+  PERTO(c.a.y, 7.5, 1e-12);
+  PERTO(c.b.y, 7.5, 1e-12);
+  // Ponto sobre o objeto: avisa e não cria nada.
+  s.ponto({50, 0});
+  s.ponto({20, 0});
+  VERIFICA(contem(s.consumirMensagens(), "O ponto está sobre o objeto"));
+  VERIFICA(d.entidades().size() == 2);
+  s.texto("");
+  // Próximo O: Enter mantém o modo passante; um número volta à distância fixa.
+  s.texto("O");
+  s.texto("3");
+  s.ponto({50, 0});
+  s.ponto({50, -1});
+  PERTO(std::get<doc::Linha>(d.entidades()[2].g).a.y, -3.0, 1e-12);
+}
