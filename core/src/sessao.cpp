@@ -428,6 +428,19 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     }
     if (!ok) { escrever("Use GRADE [intervalo] [C = cruzetas | L = linhas]. Ex.: GRADE 50 L (sem intervalo, escolhe um redondo)."); return; }
   }
+  if (id == "azdist") {
+    azdistAltura = 0;
+    azdistRumo = false;
+    bool ok = args.size() <= 2;
+    for (const auto& a : args) {
+      const std::string m = texto::maiusculaSemAcento(a);
+      if (m == "R" || m == "RUMO") azdistRumo = true;
+      else if (m == "A" || m == "AZIMUTE") azdistRumo = false;
+      else if (const double d = numeroDigitado(a); d > 0) azdistAltura = d;
+      else ok = false;
+    }
+    if (!ok) { escrever("Use AZDIST [altura do texto] [R = rumo | A = azimute]. Ex.: AZDIST 1,5 R"); return; }
+  }
   if (id == "dividir") {
     long long n = 0;
     if (args.size() != 1 || !texto::lerInt(args[0], n) || n < 2 || n > 100000) {
@@ -692,7 +705,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "dividir" || id == "medir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -763,6 +776,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "unir") { unirSelecao(); return; }
   if (atual_ == "explodir") { explodirSelecao(); return; }
   if (atual_ == "dividir" || atual_ == "medir") { marcarAoLongo(); return; }
+  if (atual_ == "azdist") { rotularSegmentos(); return; }
   if (atual_ == "hachura") { hachurarSelecao(); return; }
   if (atual_ == "memorial") { gerarMemorial(); return; }
   if (atual_ == "rotulos") { rotularPontos(); return; }
@@ -1304,6 +1318,64 @@ void Sessao::quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2) {
   }
   doc_.confirmar();
   escrever(r.pedacos.size() == 2 ? "Objeto quebrado em dois." : r.pedacos.empty() ? "O objeto saiu inteiro." : "Trecho retirado.");
+  encerrar();
+}
+
+void Sessao::rotularSegmentos() {
+  struct Lado { geo::Vec2 a, b; };
+  std::vector<Lado> lados;
+  geo::Caixa cx;
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e) continue;
+    if (const auto* l = std::get_if<doc::Linha>(&e->g)) lados.push_back({l->a, l->b});
+    else if (const auto* pl = std::get_if<doc::Polilinha>(&e->g)) {
+      const size_t n = pl->v.size(), trechos = n < 2 ? 0 : (pl->fechada ? n : n - 1);
+      for (size_t i = 0; i < trechos; ++i)
+        if (i >= pl->bulge.size() || std::abs(pl->bulge[i]) < 1e-12) lados.push_back({pl->v[i], pl->v[(i + 1) % n]});
+    }
+  }
+  std::erase_if(lados, [](const Lado& l) { return geo::quase(l.a, l.b); });
+  if (lados.empty()) { escrever("Nenhum lado reto na seleção: AZDIST escreve em linhas e polilinhas."); encerrar(); return; }
+  for (const auto& l : lados) { cx.incluir(l.a); cx.incluir(l.b); }
+  double h = azdistAltura;
+  if (!(h > 0)) h = std::max(std::max(cx.max.x - cx.min.x, cx.max.y - cx.min.y) / 250, 0.1);
+  doc_.iniciar("Azimutes e distâncias");
+  if (!doc_.camada("AZIMUTES DISTANCIAS")) doc_.definirCamada(doc::Camada{"AZIMUTES DISTANCIAS", 2});
+  auto add = [&](geo::Vec2 p, double rot, const std::string& t) {
+    doc::Entidade e;
+    e.camada = "AZIMUTES DISTANCIAS";
+    e.g = doc::Texto{p, h, rot, t};
+    ultimaCriada_ = doc_.adicionar(std::move(e));
+  };
+  auto largura = [&](const std::string& t) {
+    size_t n = 0;
+    for (unsigned char c : t) n += (c & 0xC0) != 0x80;
+    return 0.7 * h * double(n);  // largura aproximada do texto
+  };
+  for (const auto& l : lados) {
+    const double az = geo::azimute(l.a, l.b), dist = geo::distancia(l.a, l.b);
+    std::string ang;
+    if (azdistRumo) {
+      const auto r = geo::rumoDe(az);
+      ang = geo::gms(r.angulo) + " " + r.quadrante;
+    } else {
+      ang = "Az " + geo::gms(az);
+    }
+    const std::string d = nf(dist, 2) + " m";
+    // Texto paralelo ao lado e sempre legível (girado entre −90° e 90°), centrado no meio do lado:
+    // o ângulo em cima e a distância embaixo.
+    double rot = geo::graus(std::atan2(l.b.y - l.a.y, l.b.x - l.a.x));
+    if (rot > 90 + 1e-9) rot -= 180;
+    else if (rot <= -90 + 1e-9) rot += 180;
+    const geo::Vec2 u{std::cos(geo::rad(rot)), std::sin(geo::rad(rot))}, nrm{-u.y, u.x};
+    const geo::Vec2 m = (l.a + l.b) * 0.5;
+    add(m - u * (largura(ang) / 2) + nrm * (h * 0.4), rot, ang);
+    add(m - u * (largura(d) / 2) - nrm * (h * 1.4), rot, d);
+  }
+  doc_.confirmar();
+  escrever(std::to_string(lados.size()) + (lados.size() == 1 ? " lado rotulado" : " lados rotulados") + " com " +
+           (azdistRumo ? "rumo" : "azimute") + " e distância, na camada AZIMUTES DISTANCIAS (texto de " + nf(h, 2) + ").");
   encerrar();
 }
 
