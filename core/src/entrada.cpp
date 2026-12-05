@@ -80,6 +80,7 @@ const std::vector<Comando>& comandos() {
       {"chanfrar", {"CHA", "CHAMFER", "CHANFRAR", "CHANFRO"}, "Chanfrar duas linhas (D = distâncias)"},
       {"quebrar", {"BR", "BREAK", "QUEBRAR", "INTERROMPER"}, "Quebrar um objeto entre dois pontos (@ no segundo = quebra no ponto)"},
       {"quebrarponto", {"BREAKATPOINT", "QUEBRARPONTO", "QP"}, "Quebrar um objeto em dois, num ponto"},
+      {"explodir", {"X", "EXPLODE", "EXPLODIR", "DECOMPOR"}, "Explodir polilinhas em linhas e arcos"},
       {"unir", {"J", "JOIN", "UNIR", "JUNTAR"}, "Unir linhas, arcos e polilinhas que se tocam pelas pontas"},
       {"hachura", {"H", "HATCH", "BH", "BHATCH", "HACHURA", "HACHURAR"}, "Hachurar contornos fechados selecionados (H ângulo espaçamento X/S; ilhas ficam vazias)"},
       {"memorial", {"MEMORIAL", "MD", "QUADRO", "MEMORIALDESCRITIVO"}, "Memorial descritivo e quadro de vértices da polilinha fechada selecionada (MEMORIAL nome)"},

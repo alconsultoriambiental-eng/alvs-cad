@@ -1,6 +1,9 @@
 // Linha de comando de ponta a ponta, sem interface: o que a pessoa digita e clica, e o que fica no desenho.
 
+#include <cmath>
+
 #include "alvs/comandos/sessao.hpp"
+#include "alvs/documento/operacoes.hpp"
 #include "teste.hpp"
 
 using namespace alvs;
@@ -280,5 +283,51 @@ TESTE("Sessão: no raio do círculo, \"x y\" é ponto (não o número sem espaç
   if (d.entidades().size() == 2) {
     const auto* c = std::get_if<doc::Circulo>(&d.entidades()[1].g);
     if (c) PERTO(c->r, 7.5, 1e-12);
+  }
+}
+
+TESTE("Sessão: X explode polilinha fechada com trecho curvo em linhas e arco, mantendo a camada") {
+  doc::Documento d;
+  Sessao s(d);
+  // Quadrado 10×10 com o lado de cima trocado por meia-volta para fora (bulge 1, anti-horário de (10,10) a (0,10)).
+  doc::Polilinha pl;
+  pl.v = {{0, 0}, {10, 0}, {10, 10}, {0, 10}};
+  pl.bulge = {0, 0, 1, 0};
+  pl.fechada = true;
+  doc::Entidade e{0, "LOTES", 3, pl};
+  d.adicionar(e);
+  d.adicionar({0, "0", 256, doc::Circulo{{50, 50}, 2}});
+  s.selecionarTudo();
+  s.texto("X");
+  size_t linhas = 0, arcos = 0, circulos = 0;
+  for (const auto& x : d.entidades()) {
+    if (std::holds_alternative<doc::Linha>(x.g)) { ++linhas; VERIFICA(x.camada == "LOTES" && x.cor == 3); }
+    if (const auto* a = std::get_if<doc::Arco>(&x.g)) {
+      ++arcos;
+      PERTO(a->c.x, 5.0, 1e-9);
+      PERTO(a->c.y, 10.0, 1e-9);
+      PERTO(a->r, 5.0, 1e-9);
+      PERTO(a->anguloInicial, 0.0, 1e-9);
+      PERTO(a->anguloFinal, 180.0, 1e-9);
+    }
+    circulos += std::holds_alternative<doc::Circulo>(x.g);
+  }
+  VERIFICA(linhas == 3);
+  VERIFICA(arcos == 1);
+  VERIFICA(circulos == 1);  // círculo não se explode
+  VERIFICA(contem(s.consumirMensagens(), "1 polilinha explodida em 4 linhas e arcos"));
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 2);
+  // Trecho curvo horário (bulge −1) de (0,0) a (10,0) passa por cima: o arco gravado vai de 0° a 180°, anti-horário.
+  const auto gs = doc::explodir(doc::Polilinha{{{0, 0}, {10, 0}}, {-1, 0}, false, 0});
+  VERIFICA(gs.size() == 1);
+  if (gs.size() == 1) {
+    const auto* a = std::get_if<doc::Arco>(&gs[0]);
+    VERIFICA(a != nullptr);
+    if (a) {
+      PERTO(a->c.x, 5.0, 1e-9);
+      PERTO(std::fmod(a->anguloInicial + 360, 360), 0.0, 1e-9);
+      PERTO(std::fmod(a->anguloFinal + 360, 360), 180.0, 1e-9);
+    }
   }
 }

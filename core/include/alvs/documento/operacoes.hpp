@@ -57,4 +57,9 @@ struct TrechoCurvo {
 };
 TrechoCurvo trechoCurvo(geo::Vec2 a, geo::Vec2 b, double bulge);
 
+/// Explode a polilinha nos seus trechos: linhas para os retos e arcos (anti-horários) para os curvos,
+/// com o trecho de fechamento se for fechada. Trechos de comprimento zero ficam de fora.
+/// Outros tipos de objeto não se explodem: vetor vazio.
+std::vector<Geometria> explodir(const Geometria& g);
+
 }  // namespace alvs::doc

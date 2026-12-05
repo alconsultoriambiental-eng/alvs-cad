@@ -679,7 +679,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -748,6 +748,7 @@ void Sessao::selecionarEm(geo::Vec2 p) {
 
 void Sessao::comecarEdicao() {
   if (atual_ == "unir") { unirSelecao(); return; }
+  if (atual_ == "explodir") { explodirSelecao(); return; }
   if (atual_ == "hachura") { hachurarSelecao(); return; }
   if (atual_ == "memorial") { gerarMemorial(); return; }
   if (atual_ == "rotulos") { rotularPontos(); return; }
@@ -1289,6 +1290,32 @@ void Sessao::quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2) {
   }
   doc_.confirmar();
   escrever(r.pedacos.size() == 2 ? "Objeto quebrado em dois." : r.pedacos.empty() ? "O objeto saiu inteiro." : "Trecho retirado.");
+  encerrar();
+}
+
+void Sessao::explodirSelecao() {
+  size_t explodidas = 0, partes = 0;
+  doc_.iniciar("Explodir");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e) continue;
+    auto gs = doc::explodir(e->g);
+    if (gs.empty()) continue;
+    const doc::Entidade molde = *e;  // camada, cor e atributos passam para as partes
+    doc_.remover(id);
+    for (auto& g : gs) {
+      doc::Entidade n = molde;
+      n.g = std::move(g);
+      ultimaCriada_ = doc_.adicionar(std::move(n));
+    }
+    ++explodidas;
+    partes += gs.size();
+  }
+  doc_.confirmar();
+  if (explodidas == 0) escrever("Nada a explodir: selecione polilinhas.");
+  else escrever(std::to_string(explodidas) + (explodidas == 1 ? " polilinha explodida" : " polilinhas explodidas") + " em " +
+                std::to_string(partes) + " linhas e arcos.");
+  selecao_.clear();
   encerrar();
 }
 
