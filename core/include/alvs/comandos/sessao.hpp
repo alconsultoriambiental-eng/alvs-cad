@@ -93,6 +93,8 @@ class Sessao {
   double rotulosAltura = 0;
   /// TEXTO: altura e rotação (graus, anti-horário) dos textos novos; ficam para o próximo TEXTO.
   double textoAltura = 2.5, textoRotacao = 0;
+  /// POLIGONO: número de lados do polígono regular.
+  int poligonoLados = 6;
   /// TABELAPONTOS: altura do texto da tabela (0 = automática).
   double tabelaAltura = 0;
   /// GRADE: intervalo (0 = automático) e se desenha linhas inteiras em vez de cruzetas.

@@ -76,6 +76,8 @@ std::string Sessao::aviso() const {
   if (atual_ == "linha") return n == 0 ? "Primeiro ponto:" : (n >= 3 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto (Enter conclui):");
   if (atual_ == "polilinha") return n == 0 ? "Primeiro ponto:" : (n >= 2 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto:");
   if (atual_ == "circulo") return n == 0 ? "Centro:" : "Raio (número ou ponto):";
+  if (atual_ == "arco") return n == 0 ? "Início do arco:" : (n == 1 ? "Ponto do arco:" : "Fim do arco:");
+  if (atual_ == "poligono") return n == 0 ? "Centro do polígono de " + std::to_string(poligonoLados) + " lados:" : "Vértice (ou raio):";
   if (atual_ == "retangulo") return n == 0 ? "Primeiro canto:" : "Canto oposto (ou @largura altura):";
   if (atual_ == "texto") return n == 0 ? "Ponto de inserção do texto (altura " + nf(textoAltura, 2) + "):" : "Texto (Enter conclui; clique para mudar o ponto):";
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
@@ -87,7 +89,7 @@ std::string Sessao::aviso() const {
 bool Sessao::mostraElastico() const {
   if (pts_.empty()) return false;
   if (ehEdicao(atual_)) return etapa_ == Etapa::Pontos;
-  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" ||
+  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" || atual_ == "arco" || atual_ == "poligono" ||
          atual_ == "esticar" || ((atual_ == "cotalinear" || atual_ == "cotaalinhada") && pts_.size() == 1);
 }
 
@@ -239,7 +241,15 @@ void Sessao::texto(const std::string& entrada) {
     escrever("São precisos pelo menos 3 pontos para fechar.");
     return;
   }
-  if (atual_ == "circulo" && pts_.size() == 1) {
+  if (atual_ == "poligono" && pts_.size() == 1 && s.find_first_of(" ;") == std::string::npos) {
+    const double r = numeroDigitado(s);
+    if (std::isfinite(r)) {
+      if (!(r > 0)) { escrever("O raio precisa ser maior que zero."); return; }
+      aceitarPonto(pts_[0] + geo::Vec2{0, r});  // vértice para cima
+      return;
+    }
+  }
+  if (atual_ == "circulo" && pts_.size() == 1 && s.find_first_of(" ;") == std::string::npos) {
     const double r = numeroDigitado(s);
     if (std::isfinite(r)) {
       if (!(r > 0)) { escrever("O raio precisa ser maior que zero."); return; }
@@ -463,6 +473,15 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     }
     return;
   }
+  if (id == "poligono" && !args.empty()) {
+    long long n = 0;
+    if (args.size() > 1 || !texto::lerInt(args[0], n) || n < 3 || n > 1024) {
+      escrever("Use POLIGONO [lados, de 3 a 1024]. Ex.: POLIGONO 8");
+      encerrar();
+      return;
+    }
+    poligonoLados = int(n);
+  }
   if (id == "texto") {
     for (size_t i = 0; i < args.size(); ++i) {
       double v = numeroDigitado(args[i]);
@@ -536,6 +555,48 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   if (atual_ == "texto") {
     if (pts_.empty()) pts_.push_back(p);
     else pts_[0] = p;  // clique durante a digitação muda o ponto da próxima linha
+    return;
+  }
+  if (atual_ == "arco") {
+    if (!pts_.empty() && geo::quase(pts_.back(), p)) { escrever("O ponto coincide com o anterior."); return; }
+    if (pts_.size() < 2) { pts_.push_back(p); return; }
+    const geo::Vec2 a = pts_[0], b = pts_[1];
+    const auto c = geo::circuloPor3Pontos(a, b, p);
+    if (!c || geo::quase(a, p)) { escrever("Os três pontos estão alinhados (ou o fim coincide com o início): escolha outro fim."); return; }
+    double a0 = geo::graus(std::atan2(a.y - c->c.y, a.x - c->c.x)), a1 = geo::graus(std::atan2(p.y - c->c.y, p.x - c->c.x));
+    if (geo::vetorial(b - a, p - a) < 0) std::swap(a0, a1);  // horário: o arco vai do fim ao início, anti-horário
+    doc::Entidade e = novaEntidade();
+    e.g = doc::Arco{c->c, c->r, a0, a1};
+    doc_.iniciar("Arco");
+    ultimaCriada_ = doc_.adicionar(e);
+    doc_.confirmar();
+    double abertura = std::fmod(a1 - a0, 360.0);
+    if (abertura < 0) abertura += 360;
+    escrever("Arco de raio " + nf(c->r, 3) + ", ângulo " + nf(abertura, 4) + "°, comprimento " + nf(geo::rad(abertura) * c->r, 3) + ".");
+    encerrar();
+    return;
+  }
+  if (atual_ == "poligono") {
+    if (pts_.empty()) { pts_.push_back(p); return; }
+    const geo::Vec2 c = pts_[0], v = p - c;
+    const double r = geo::norma(v);
+    if (!(r > 0)) { escrever("O vértice coincide com o centro."); return; }
+    doc::Polilinha pl;
+    for (int k = 0; k < poligonoLados; ++k) {
+      const double t = 2 * geo::PI * k / poligonoLados, co = std::cos(t), si = std::sin(t);
+      pl.v.push_back(c + geo::Vec2{v.x * co - v.y * si, v.x * si + v.y * co});
+    }
+    pl.bulge.assign(pl.v.size(), 0.0);
+    pl.fechada = true;
+    doc::Entidade e = novaEntidade();
+    e.g = std::move(pl);
+    doc_.iniciar("Polígono");
+    ultimaCriada_ = doc_.adicionar(e);
+    doc_.confirmar();
+    const double lado = 2 * r * std::sin(geo::PI / poligonoLados);
+    escrever("Polígono de " + std::to_string(poligonoLados) + " lados de " + nf(lado, 3) + ", raio " + nf(r, 3) + ", área " +
+             nf(poligonoLados * r * r * std::sin(2 * geo::PI / poligonoLados) / 2, 3) + ".");
+    encerrar();
     return;
   }
   if (atual_ == "retangulo") {
