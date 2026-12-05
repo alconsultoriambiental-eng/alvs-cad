@@ -276,6 +276,7 @@ class Sessao {
   std::optional<double> textoLinhaAngulo_;  ///< TEXTOLINHA: o ângulo (graus) tirado da linha clicada
   std::string numerarPrefixo_;  ///< NUMERAR: o que vem antes do número
   long long numerarProximo_ = 1;  ///< NUMERAR: o próximo número
+  double caminhoDistancia_ = 10;  ///< MATRIZCAMINHO: espaçamento das cópias ao longo do caminho
   bool alinharTextosEmColuna_ = true;  ///< ALINHARTEXTOS: V (mesmo x) ou H (mesmo y)
   long long incrementarPor_ = 1;  ///< INCREMENTAR: quanto somar ao número dos textos
   double somaTextos_ = 0;  ///< SOMARTEXTOS: a soma, à espera do clique onde escrever

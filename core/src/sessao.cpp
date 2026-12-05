@@ -37,6 +37,7 @@ std::string Sessao::aviso() const {
   if (canto_) return "Outro canto da janela:";
   if (atual_ == "sobreposicao" && etapa_ == Etapa::Objeto)
     return "Clique no contorno de refer\xC3\xAAncia (APP, reserva...): " + std::to_string(referencias_.size()) + " escolhido(s); Enter calcula:";
+  if (atual_ == "matrizcaminho" && etapa_ == Etapa::Objeto) return "Clique no caminho (linha, polilinha, arco ou c\xC3\xADrculo):";
   if (atual_ == "copiarprop" && etapa_ == Etapa::Objeto) return "Clique no objeto modelo (camada, cor e altura de texto):";
   if (atual_ == "copiarprop" && etapa_ == Etapa::Selecionar) return "Selecione os objetos que v\xC3\xA3o mudar (Enter conclui):";
   if (atual_ == "subtrair" && etapa_ == Etapa::Objeto)
@@ -350,6 +351,13 @@ void Sessao::texto(const std::string& entrada) {
     const auto p = interpretarPonto(s, std::nullopt);  // coordenada digitada vale como clique
     if (p.ok) aceitarPonto(p.p);
     else escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if (atual_ == "matrizcaminho" && etapa_ == Etapa::Objeto) {
+    if (s.empty()) { encerrar(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever(p.erro);
     return;
   }
   if (atual_ == "alinhartextos" && etapa_ == Etapa::Pontos) {
@@ -1097,6 +1105,11 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!(d > 0)) { escrever("Use ESTACAS [intervalo]. Ex.: ESTACAS 20 (sem número, 20 m)."); return; }
     estacasIntervalo = d;
   }
+  if (id == "matrizcaminho") {
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
+    if (!(d > 0)) { escrever("Use MATRIZCAMINHO dist\xC3\xA2ncia (uma c\xC3\xB3pia a cada tanto ao longo do caminho). Ex.: MATRIZCAMINHO 10 (postes a cada 10 m)."); return; }
+    caminhoDistancia_ = d;
+  }
   if (id == "medir") {
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
     if (!(d > 0)) { escrever("Use MEDIR distância. Ex.: MEDIR 20 (um ponto a cada 20 m, como estacas)."); return; }
@@ -1253,6 +1266,42 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     doc_.substituir(alca_->first, *g);
     doc_.confirmar();
     encerrar();  // a seleção continua, para editar outra alça
+    return;
+  }
+  if (atual_ == "matrizcaminho") {
+    // Cópias da seleção ao longo do caminho, a cada tanto: cada cópia é levada do início do caminho ao ponto
+    // àquela distância (sem girar). O original fica onde está; o próprio caminho não é copiado.
+    const auto idCaminho = objetoEm(p);
+    const auto* c = idCaminho ? doc_.procurar(*idCaminho) : nullptr;
+    const double total = c ? doc::comprimento(c->g) : 0;
+    if (!(total > 0)) { escrever("A\xC3\xAD n\xC3\xA3o h\xC3\xA1 caminho: clique numa linha, polilinha, arco ou c\xC3\xADrculo."); return; }
+    const doc::Geometria caminho = c->g;
+    const auto inicio = doc::pontoNaDistancia(caminho, 0);
+    const double n = std::floor(total / caminhoDistancia_ + 1e-9);
+    if (!inicio || n > 10000) { escrever("Seriam mais de 10.000 c\xC3\xB3pias: use uma dist\xC3\xA2ncia maior."); return; }
+    const bool fechado = std::holds_alternative<doc::Circulo>(caminho) ||
+                         (std::holds_alternative<doc::Polilinha>(caminho) && std::get<doc::Polilinha>(caminho).fechada);
+    std::vector<doc::Entidade> modelos;
+    for (doc::Id id : selecao_)
+      if (const auto* e = doc_.procurar(id); e && id != *idCaminho) modelos.push_back(*e);
+    size_t copias = 0;
+    doc_.iniciar("Matriz no caminho");
+    for (int k = 1; k <= int(n); ++k) {
+      const double d = std::min(caminhoDistancia_ * k, total);
+      if (fechado && d > total - 1e-9) break;  // no fechado o fim é o próprio início
+      const auto q = doc::pontoNaDistancia(caminho, d);
+      if (!q) continue;
+      const auto t = doc::Afim::translacao(*q - *inicio);
+      for (const auto& m : modelos) {
+        doc::Entidade e = m;
+        e.g = doc::transformar(m.g, t);
+        ultimaCriada_ = doc_.adicionar(std::move(e));
+      }
+      ++copias;
+    }
+    doc_.confirmar();
+    escrever(std::to_string(copias) + (copias == 1 ? " c\xC3\xB3pia" : " c\xC3\xB3pias") + " ao longo do caminho (a cada " + nf(caminhoDistancia_, 3) + ").");
+    encerrar();
     return;
   }
   if (atual_ == "alinhartextos") {
@@ -1849,7 +1898,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto" || id == "somartextos" || id == "incrementar" || id == "alinhartextos";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto" || id == "somartextos" || id == "incrementar" || id == "alinhartextos" || id == "matrizcaminho";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1968,6 +2017,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "contar") { contarSelecao(); return; }
   if (atual_ == "somartextos") { somarTextos(); return; }
   if (atual_ == "incrementar") { incrementarTextos(); return; }
+  if (atual_ == "matrizcaminho") { etapa_ = Etapa::Objeto; return; }
   if (atual_ == "alinhartextos") {
     etapa_ = Etapa::Pontos;  // a seleção fica; falta o clique de referência
     return;

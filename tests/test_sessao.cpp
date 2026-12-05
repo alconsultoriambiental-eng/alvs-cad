@@ -2661,3 +2661,37 @@ TESTE("Sess\xC3\xA3o: ALINHARTEXTOS p\xC3\xB5" "e os textos em coluna ou em linh
     VERIFICA(t && t->p.x == 5.0 && t->p.y == 7.0);
   }
 }
+
+TESTE("Sess\xC3\xA3o: MATRIZCAMINHO copia a sele\xC3\xA7\xC3\xA3o a cada tanto ao longo do caminho") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("PL");
+  s.ponto({0, 0});
+  s.ponto({20, 0});
+  s.ponto({20, 15});
+  s.texto("");  // caminho: 35 de comprimento
+  s.texto("C");
+  s.ponto({0, 0});
+  s.texto("1");  // o poste, no início do caminho
+  VERIFICA(d.entidades().size() == 2);
+  s.texto("MATRIZCAMINHO 10");
+  s.texto("U");  // o círculo (último)
+  s.texto("");
+  s.ponto({10, 0});  // o caminho
+  VERIFICA(d.entidades().size() == 5);  // 3 cópias: 10, 20, 30
+  std::vector<geo::Vec2> cs;
+  for (const auto& e : d.entidades())
+    if (const auto* c = std::get_if<doc::Circulo>(&e.g)) cs.push_back(c->c);
+  VERIFICA(cs.size() == 4);
+  if (cs.size() == 4) {
+    PERTO(cs[1].x, 10.0, 1e-9);
+    PERTO(cs[2].x, 20.0, 1e-9);
+    PERTO(cs[2].y, 0.0, 1e-9);
+    PERTO(cs[3].x, 20.0, 1e-9);
+    PERTO(cs[3].y, 10.0, 1e-9);
+  }
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 2);
+  s.texto("MATRIZCAMINHO");  // sem distância: só explica
+  VERIFICA(d.entidades().size() == 2);
+}
