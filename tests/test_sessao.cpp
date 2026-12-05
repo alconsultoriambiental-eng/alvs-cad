@@ -204,6 +204,34 @@ TESTE("Sessão: RET desenha retângulo fechado por dois cantos, também com @lar
   VERIFICA(d.entidades().size() == 1);
 }
 
+TESTE("Sess\xC3\xA3o: MC marca o centro de c\xC3\xADrculo e arco com duas linhas em cruz") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("C");
+  s.ponto({10, 20});
+  s.texto("5");
+  s.texto("MC");
+  s.ponto({15, 20});  // em cima do círculo
+  s.ponto({100, 100});  // no vazio: recusa e continua
+  VERIFICA(contem(s.consumirMensagens(), "n\xC3\xA3o h\xC3\xA1 c\xC3\xADrculo nem arco"));
+  s.texto("");
+  VERIFICA(d.entidades().size() == 3);
+  if (d.entidades().size() != 3) return;
+  const auto* h = std::get_if<doc::Linha>(&d.entidades()[1].g);
+  const auto* v = std::get_if<doc::Linha>(&d.entidades()[2].g);
+  VERIFICA(h && v);
+  if (!h || !v) return;
+  PERTO(h->a.x, 4.5, 1e-9);
+  PERTO(h->b.x, 15.5, 1e-9);
+  PERTO(h->a.y, 20.0, 1e-9);
+  PERTO(v->a.y, 14.5, 1e-9);
+  PERTO(v->b.y, 25.5, 1e-9);
+  PERTO(v->a.x, 10.0, 1e-9);
+  // Desfazer tira as duas linhas de uma vez.
+  d.desfazer();
+  VERIFICA(d.entidades().size() == 1);
+}
+
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
   doc::Documento d;
   Sessao s(d);

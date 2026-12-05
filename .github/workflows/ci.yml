@@ -301,6 +301,9 @@ jobs:
           # Nuvem de revisão com arco de 5 num retângulo 20 × 10: polilinha fechada de 12 arcos.
           "$APP" --executar "NUVEM|5|0 0|20 10" --salvar nuv.alvs
           grep -q "$(printf 'POLI\t0\t256\t1\t0\t12\t')" nuv.alvs
+          # Marca de centro: o círculo de raio 10 ganha a cruz de -11 a 11 nos dois eixos.
+          "$APP" --executar "C|0 0|10|MC|10 0|" --salvar mc.alvs
+          grep -q "$(printf 'LINHA\t0\t256\t-11\t0\t11\t0')" mc.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
