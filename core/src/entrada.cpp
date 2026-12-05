@@ -145,6 +145,7 @@ const std::vector<Comando>& comandos() {
       {"listar", {"LI", "LIST", "LISTAR", "PROPRIEDADES"}, "Mostrar tipo, camada, medidas e atributos dos objetos selecionados"},
       {"exportargis", {"EXPORTARGIS", "EXPGIS", "SHP", "GPKG", "GEOJSON", "KML"}, "Exportar para Shapefile, GeoPackage, GeoJSON ou KML (selecionados ou tudo)"},
       {"fuso", {"FUSO", "ZONA", "UTM"}, "Ver ou definir o fuso UTM do desenho (ex.: FUSO 23S)"},
+      {"fecharpl", {"FECHARPL", "FECHAR", "PLFECHAR", "CLOSEPL"}, "Fecha as polilinhas abertas selecionadas (liga o \xC3\xBAltimo v\xC3\xA9rtice ao primeiro), como o PEDIT Fechar"},
       {"contar", {"CONTAR", "COUNT", "QUANTOS"}, "Conta os objetos selecionados por camada e por tipo (ex.: quantas \xC3\xA1rvores, quantos postes)"},
       {"semelhantes", {"SEMELHANTES", "SELECTSIMILAR", "SELSEMELHANTES", "SS"}, "Clique num objeto: seleciona todos do mesmo tipo e da mesma camada"},
       {"isolar", {"ISOLAR", "LAYISO", "ISOLARCAMADA"}, "Deixa vis\xC3\xADveis s\xC3\xB3 as camadas dos objetos selecionados (DESISOLAR volta)"},

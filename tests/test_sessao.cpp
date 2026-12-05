@@ -498,6 +498,30 @@ TESTE("Sess\xC3\xA3o: CONTAR mostra quantos objetos h\xC3\xA1 por camada e tipo,
   VERIFICA(s.selecao().size() == 4);
 }
 
+TESTE("Sess\xC3\xA3o: FECHAR fecha polilinhas abertas, tirando o v\xC3\xA9rtice repetido do fim") {
+  doc::Documento d;
+  Sessao s(d);
+  for (const char* c : {"PL", "0 0", "10 0", "10 10", "", "PL", "20 0", "30 0", "30 10", "20 0", "", "PL", "40 0", "50 0", "", "REC", "60 0", "70 10"})
+    s.texto(c);
+  VERIFICA(d.entidades().size() == 4);
+  s.consumirMensagens();
+  s.texto("FECHAR");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "2 polilinhas fechadas. 2 objeto(s) ficaram como estavam."));
+  if (d.entidades().size() != 4) return;
+  const auto* a = std::get_if<doc::Polilinha>(&d.entidades()[0].g);
+  const auto* b = std::get_if<doc::Polilinha>(&d.entidades()[1].g);
+  const auto* c = std::get_if<doc::Polilinha>(&d.entidades()[2].g);
+  VERIFICA(a && a->fechada && a->v.size() == 3);
+  VERIFICA(b && b->fechada && b->v.size() == 3);  // o (20, 0) repetido saiu
+  VERIFICA(c && !c->fechada);                       // só dois vértices: fica aberta
+  if (a) PERTO(doc::areaDe(d.entidades()[0].g), 50.0, 1e-9);
+  d.desfazer();
+  a = std::get_if<doc::Polilinha>(&d.entidades()[0].g);
+  VERIFICA(a && !a->fechada);
+}
+
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
   doc::Documento d;
   Sessao s(d);

@@ -1506,7 +1506,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1607,6 +1607,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "alturatexto") { mudarAlturaTextos(); return; }
   if (atual_ == "isolar") { isolarCamadas(); return; }
   if (atual_ == "contar") { contarSelecao(); return; }
+  if (atual_ == "fecharpl") { fecharPolilinhas(); return; }
   if (atual_ == "elevacao") { mudarElevacao(); return; }
   if (atual_ == "quebrartodos") { quebrarNasIntersecoes(); return; }
   if (atual_ == "angulos") { rotularAngulosInternos(); return; }
@@ -2674,6 +2675,34 @@ void Sessao::mudarElevacao() {
   doc_.confirmar();
   escrever(std::to_string(n) + (n == 1 ? " objeto passou" : " objetos passaram") + " para a cota " + nf(z, 3) + "." +
            (outros ? " " + std::to_string(outros) + " objeto(s) sem cota (c\xC3\xADrculo, arco, texto...) ficaram como estavam." : ""));
+  selecao_.clear();
+  encerrar();
+}
+
+void Sessao::fecharPolilinhas() {
+  size_t n = 0, outros = 0;
+  doc_.iniciar("Fechar polilinha");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    const auto* pl = e ? std::get_if<doc::Polilinha>(&e->g) : nullptr;
+    if (!pl || pl->fechada) { ++outros; continue; }
+    doc::Polilinha novo = *pl;
+    novo.bulge.resize(novo.v.size(), 0.0);
+    // Último vértice em cima do primeiro (comum em GIS e GPS): vira o próprio fechamento.
+    if (novo.v.size() >= 2 && geo::quase(novo.v.front(), novo.v.back())) {
+      novo.v.pop_back();
+      novo.bulge.pop_back();
+    }
+    if (novo.v.size() < 3) { ++outros; continue; }
+    novo.bulge.back() = 0;  // o trecho de fechamento é reto
+    novo.fechada = true;
+    doc_.substituir(id, novo);
+    ++n;
+  }
+  doc_.confirmar();
+  escrever(n == 0 ? "Nenhuma polilinha aberta com 3 v\xC3\xA9rtices ou mais na sele\xC3\xA7\xC3\xA3o."
+                  : std::to_string(n) + (n == 1 ? " polilinha fechada" : " polilinhas fechadas") + "." +
+                        (outros ? " " + std::to_string(outros) + " objeto(s) ficaram como estavam." : ""));
   selecao_.clear();
   encerrar();
 }

@@ -329,6 +329,9 @@ jobs:
           # Contar mantém a seleção: em seguida E apaga os dois objetos contados.
           "$APP" --executar "C|0 0|1|L|0 5|5 5||CONTAR|T||E" --salvar cont.alvs
           test "$(grep -cE '^(CIRC|LINHA)' cont.alvs)" = 0
+          # Fechar polilinha aberta: o terceiro campo passa a 1 (fechada).
+          "$APP" --executar "PL|0 0|10 0|10 10||FECHAR|U|" --salvar fpl.alvs
+          grep -q "$(printf 'POLI\t0\t256\t1\t0\t3\t')" fpl.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
