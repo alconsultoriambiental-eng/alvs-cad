@@ -109,4 +109,55 @@ std::vector<Geometria> cotaRaio(Vec2 c, double r, Vec2 pos, const EstiloCota& e,
   return out;
 }
 
+std::vector<Geometria> cotaAngular(Vec2 v, Vec2 a, Vec2 b, Vec2 pos, const EstiloCota& e) {
+  std::vector<Geometria> out;
+  const double r = geo::distancia(v, pos);
+  if (geo::distancia(v, a) < 1e-12 || geo::distancia(v, b) < 1e-12 || r < 1e-12) return out;
+  auto linha = [&](Vec2 p, Vec2 q) { out.emplace_back(std::in_place_type<Linha>, Linha{p, q, 0, 0}); };
+  const double k = e.mm(), dois = 2 * geo::PI;
+  auto ang = [&](Vec2 p) { double t = std::atan2(p.y - v.y, p.x - v.x); return t < 0 ? t + dois : t; };
+  const double ta = ang(a), tb = ang(b), tp = ang(pos);
+  // Varredura anti-horária de a até b; se a posição não está nela, o ângulo cotado é o de b até a.
+  auto varre = [&](double de, double ate) { double d = ate - de; return d < 0 ? d + dois : d; };
+  double t0 = ta, t1 = tb;
+  if (varre(ta, tp) > varre(ta, tb)) std::swap(t0, t1);
+  const double abertura = varre(t0, t1);
+  if (abertura < 1e-12) return out;
+  out.emplace_back(std::in_place_type<Arco>, Arco{v, r, geo::graus(t0), geo::graus(t0 + abertura)});
+  // Linhas de chamada: do lado do objeto (com afastamento) até além do arco, quando o arco passa do lado.
+  for (auto [t, p] : {std::pair{t0, t0 == ta ? a : b}, std::pair{t1, t1 == ta ? a : b}}) {
+    const Vec2 u{std::cos(t), std::sin(t)};
+    const double lado = geo::distancia(v, p);
+    if (r > lado + e.afastamento * k) linha(v + u * (lado + e.afastamento * k), v + u * (r + e.alem * k));
+  }
+  // Setas abertas nas pontas do arco, apontando para fora (para os lados).
+  auto seta = [&](double t, double sentido) {
+    const Vec2 ponta = v + Vec2{std::cos(t), std::sin(t)} * r;
+    const Vec2 tang = Vec2{-std::sin(t), std::cos(t)} * sentido;  // da ponta para dentro do arco
+    const Vec2 nrm{std::cos(t), std::sin(t)};
+    const Vec2 base = ponta + tang * (1.5 * e.marca * k);
+    linha(ponta, base + nrm * (0.5 * e.marca * k));
+    linha(ponta, base - nrm * (0.5 * e.marca * k));
+  };
+  seta(t0, 1);
+  seta(t0 + abertura, -1);
+  // Valor no meio do arco, por fora, tangente ao arco e legível.
+  const double tm = t0 + abertura / 2;
+  const Vec2 radial{std::cos(tm), std::sin(tm)};
+  Vec2 dirTexto{-std::sin(tm), std::cos(tm)};
+  if (dirTexto.x < -1e-12 || (std::abs(dirTexto.x) <= 1e-12 && dirTexto.y < 0)) dirTexto = dirTexto * -1.0;
+  const std::string s = valorCota(geo::graus(abertura), e.casas) + "\xC2\xB0";
+  const double h = e.alturaTexto * k;
+  const double largura = 0.55 * h * double(s.size() - 1);  // ° ocupa 2 bytes e 1 letra
+  const Vec2 cima = geo::perpendicular(dirTexto);
+  const Vec2 meio = v + radial * r;
+  Texto tx;
+  tx.p = meio - dirTexto * (largura / 2) + cima * (geo::escalar(cima, radial) >= 0 ? 0.5 * h : -1.5 * h);
+  tx.altura = h;
+  tx.rotacao = geo::graus(std::atan2(dirTexto.y, dirTexto.x));
+  tx.conteudo = s;
+  out.emplace_back(std::in_place_type<Texto>, std::move(tx));
+  return out;
+}
+
 }  // namespace alvs::doc

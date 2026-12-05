@@ -83,6 +83,8 @@ std::string Sessao::aviso() const {
   if (atual_ == "ponto") return "Ponto (clique, x y ou x y z; cota " + nf(pontoCota, 3) + "; Enter conclui):";
   if (atual_ == "norte") return "Ponto da seta do norte (escala 1:" + nf(folhaEscala, 0) + "):";
   if (atual_ == "escalagrafica") return "Canto inferior esquerdo da escala gráfica (1:" + nf(folhaEscala, 0) + "):";
+  if (atual_ == "cotaangular")
+    return n == 0 ? "Vértice do ângulo:" : n == 1 ? "Ponto no primeiro lado:" : n == 2 ? "Ponto no segundo lado:" : "Posição do arco de cota:";
   if (atual_ == "cotaraio" || atual_ == "cotadiametro")
     return cotaCirculo_ ? "Posição do valor (fora ou dentro do círculo):" : "Clique no círculo ou arco a cotar:";
   if (atual_ == "alongar") {
@@ -105,7 +107,7 @@ std::string Sessao::aviso() const {
 bool Sessao::mostraElastico() const {
   if (pts_.empty()) return false;
   if (ehEdicao(atual_)) return etapa_ == Etapa::Pontos;
-  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" || atual_ == "arco" || atual_ == "poligono" || atual_ == "elipse" ||
+  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" || atual_ == "arco" || atual_ == "poligono" || atual_ == "elipse" || (atual_ == "cotaangular" && pts_.size() < 3) ||
          atual_ == "esticar" || ((atual_ == "cotalinear" || atual_ == "cotaalinhada") && pts_.size() == 1);
 }
 
@@ -783,6 +785,22 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   }
   if (atual_ == "ponto") {
     criarPonto(p, pontoCota);
+    return;
+  }
+  if (atual_ == "cotaangular") {
+    if (!pts_.empty() && geo::quase(pts_[0], p)) { escrever("O ponto coincide com o vértice."); return; }
+    if (pts_.size() < 3) { pts_.push_back(p); return; }
+    const auto partes = doc::cotaAngular(pts_[0], pts_[1], pts_[2], p, estiloCota);
+    if (partes.empty()) { escrever("Os dois lados estão na mesma direção: não há ângulo."); encerrar(); return; }
+    doc_.iniciar("Cota");
+    for (const auto& g : partes) {
+      doc::Entidade e = novaEntidade();
+      e.g = g;
+      ultimaCriada_ = doc_.adicionar(std::move(e));
+    }
+    doc_.confirmar();
+    if (const auto* t = std::get_if<doc::Texto>(&partes.back())) escrever("Cota: " + t->conteudo);
+    encerrar();
     return;
   }
   if (atual_ == "cotaraio" || atual_ == "cotadiametro") {

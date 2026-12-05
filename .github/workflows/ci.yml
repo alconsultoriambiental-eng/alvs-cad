@@ -186,6 +186,9 @@ jobs:
           "$APP" --executar "C|0 0|5|DRA|5 0|10 6|DDI|-5 0|-1 -1" --salvar cotaraio.alvs
           grep -q 'R 5,00' cotaraio.alvs
           grep -q '10,00' cotaraio.alvs
+          # Cota angular de 90 graus.
+          "$APP" --executar "DAN|0 0|10 0|0 10|6 6" --salvar cotaang.alvs
+          grep -q '90,00' cotaang.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
