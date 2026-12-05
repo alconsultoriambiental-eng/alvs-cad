@@ -165,6 +165,7 @@ const std::vector<Comando>& comandos() {
       {"travarcamada", {"TRAVARCAMADA", "LAYLCK", "TRAVACAMADA"}, "Trava a camada de cada objeto clicado"},
       {"ligarcamadas", {"LIGARCAMADAS", "LAYON", "LIGARTODAS"}, "Liga todas as camadas"},
       {"destravarcamadas", {"DESTRAVARCAMADAS", "DESTRAVARTODAS", "LAYULKALL"}, "Destrava todas as camadas"},
+      {"selcamada", {"SELCAMADA", "SELECIONARCAMADA", "LAYSEL"}, "Seleciona todos os objetos de uma camada (SELCAMADA nome)"},
       {"limparcamadas", {"LIMPARCAMADAS", "PURGE", "PU", "LIMPAR"}, "Apaga as camadas vazias (sem objetos), menos a 0 e a atual"},
       {"camada", {"LA", "LAYER", "CAMADA", "CAMADAS"}, "Camadas: lista; N cria, A torna atual, COR, DESL/LIG, TRAVA/DESTRAVA, PARA (move os selecionados)"},
       {"dividirarea", {"DIVIDIRAREA", "DESMEMBRAR", "SPLITAREA"}, "Divide um lote por uma reta paralela à direção dada, deixando a área pedida de um lado (DIVIDIRAREA m²)"},
