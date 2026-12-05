@@ -459,6 +459,15 @@ void Sessao::texto(const std::string& entrada) {
       return;
     }
   }
+  if ((atual_ == "linha" || atual_ == "polilinha" || atual_ == "area") && !pts_.empty() && (opc == "U" || opc == "DESFAZER" || opc == "UNDO")) {
+    // Desfaz só o último ponto e continua no comando (como o U dentro do LINE e do PLINE do AutoCAD).
+    if (atual_ == "linha" && pts_.size() >= 2) doc_.desfazer();  // cada segmento da linha é uma transação
+    pts_.pop_back();
+    plBulge_.resize(pts_.size());
+    if (!plBulge_.empty()) plBulge_.back() = 0;
+    escrever(pts_.empty() ? "Primeiro ponto desfeito." : "\xC3\x9Altimo ponto desfeito.");
+    return;
+  }
   if (atual_ == "polilinha" && !pts_.empty() && (opc == "A" || opc == "ARCO" || opc == "ARC")) {
     plArco_ = true;
     return;
