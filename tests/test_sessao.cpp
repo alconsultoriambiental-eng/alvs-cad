@@ -621,6 +621,31 @@ TESTE("Sess\xC3\xA3o: ABRIRPL abre a polilinha fechada sem mudar o desenho, e FE
   VERIFICA(pl && pl->fechada && pl->v.size() == 4);
 }
 
+TESTE("Sess\xC3\xA3o: TEXTOLINHA gira os textos clicados para acompanhar a linha, sempre leg\xC3\xADveis") {
+  doc::Documento d;
+  Sessao s(d);
+  // Linha desenhada da direita para a esquerda, a 150°: o texto fica a -30° (legível, não de cabeça para baixo).
+  s.texto("L");
+  s.texto("100 0");
+  s.texto("80 11,547005383792516");  // 150° a partir do eixo x
+  s.texto("");
+  s.texto("TEXTO");
+  s.ponto({0, 50});
+  s.texto("Rua das Flores");
+  s.texto("");
+  const auto* l = std::get_if<doc::Linha>(&d.entidades()[0].g);
+  VERIFICA(l);
+  if (!l) return;
+  s.texto("TEXTOLINHA");
+  s.ponto((l->a + l->b) * 0.5);
+  s.ponto({1, 50.5});  // em cima do texto
+  s.texto("");
+  const auto* t = std::get_if<doc::Texto>(&d.entidades()[1].g);
+  VERIFICA(t);
+  if (!t) return;
+  PERTO(t->rotacao, -30.0, 1e-9);
+}
+
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
   doc::Documento d;
   Sessao s(d);

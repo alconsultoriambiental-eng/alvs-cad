@@ -345,6 +345,9 @@ jobs:
           # Abrir polilinha: o retângulo fica aberto (terceiro campo 0) com 5 vértices, o último em cima do primeiro.
           "$APP" --executar "REC|0 0|10 5|ABRIRPL|U|" --salvar apl.alvs
           grep -q "$(printf 'POLI\t0\t256\t0\t0\t5\t')" apl.alvs
+          # Texto acompanhando a linha: a linha a 45° gira o texto "Rua" para 45°.
+          "$APP" --executar "L|0 0|10 10||TEXTO|0 20|Rua||TEXTOLINHA|5 5|0.5 20.5|" --salvar tl.alvs
+          grep -q "$(printf 'TEXTO\t0\t256\t0\t20\t2.5\t45\tRua')" tl.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
