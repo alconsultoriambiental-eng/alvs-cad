@@ -36,6 +36,8 @@ std::string Sessao::aviso() const {
   if (canto_) return "Outro canto da janela:";
   if (atual_ == "sobreposicao" && etapa_ == Etapa::Objeto)
     return "Clique no contorno de refer\xC3\xAAncia (APP, reserva...): " + std::to_string(referencias_.size()) + " escolhido(s); Enter calcula:";
+  if (atual_ == "copiarprop" && etapa_ == Etapa::Objeto) return "Clique no objeto modelo (camada, cor e altura de texto):";
+  if (atual_ == "copiarprop" && etapa_ == Etapa::Selecionar) return "Selecione os objetos que v\xC3\xA3o mudar (Enter conclui):";
   if (atual_ == "subtrair" && etapa_ == Etapa::Objeto)
     return "Clique nos contornos a subtrair (borda ou dentro): " + std::to_string(referencias_.size()) + " escolhido(s); Enter conclui:";
   if (atual_ == "subtrair" && etapa_ == Etapa::Selecionar) return "Selecione a área de partida (de onde tirar; Enter conclui):";
@@ -213,6 +215,13 @@ void Sessao::texto(const std::string& entrada) {
     if (!(d > 0)) { escrever("A distância precisa ser um número maior que zero."); return; }
     distDeslocar_ = d;
     etapa_ = Etapa::Objeto;
+    return;
+  }
+  if (atual_ == "copiarprop" && etapa_ == Etapa::Objeto) {
+    if (s.empty()) { selecao_.clear(); encerrar(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever("Clique no objeto modelo (Enter cancela).");
     return;
   }
   if ((atual_ == "sobreposicao" || atual_ == "subtrair") && etapa_ == Etapa::Objeto) {
@@ -990,7 +999,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1059,6 +1068,12 @@ void Sessao::selecionarEm(geo::Vec2 p) {
 
 void Sessao::comecarEdicao() {
   if (atual_ == "uniao" || atual_ == "intersecao") { operacaoAreas(atual_); return; }
+  if (atual_ == "copiarprop") {
+    lotesSobrepor_.assign(selecao_.begin(), selecao_.end());  // destinos
+    selecao_.clear();
+    etapa_ = Etapa::Objeto;
+    return;
+  }
   if (atual_ == "sobreposicao" || atual_ == "subtrair") {
     lotesSobrepor_.assign(selecao_.begin(), selecao_.end());
     referencias_.clear();
@@ -1148,6 +1163,12 @@ void Sessao::aplicarEdicao(const doc::Afim& t, bool copiar, const char* nome) {
 }
 
 void Sessao::pontoEdicao(geo::Vec2 p) {
+  if (atual_ == "copiarprop") {
+    const auto id = objetoEm(p);
+    if (!id) { escrever("Nenhum objeto neste ponto: clique no objeto modelo."); return; }
+    copiarPropriedades(*id);
+    return;
+  }
   if (atual_ == "sobreposicao" || atual_ == "subtrair") {
     const auto id = contornoNoPonto(p, lotesSobrepor_);
     if (!id) { escrever("Aí não há contorno fechado (polilinha fechada ou círculo)."); return; }
@@ -1869,6 +1890,31 @@ void Sessao::simplificarSelecao() {
              std::to_string(depois) + " v\xC3\xA9rtices (toler\xC3\xA2ncia " + nf(simplificarTolerancia, 3) + ")." +
              (comArco ? " " + std::to_string(comArco) + " com arcos ficaram como estavam." : ""));
   selecao_.clear();
+  encerrar();
+}
+
+void Sessao::copiarPropriedades(doc::Id modelo) {
+  // Camada e cor do modelo; se modelo e destino forem textos, também a altura.
+  const auto* m = doc_.procurar(modelo);
+  if (!m) return;
+  const doc::Entidade mod = *m;
+  const auto* tm = std::get_if<doc::Texto>(&mod.g);
+  size_t n = 0;
+  doc_.iniciar("Copiar propriedades");
+  for (doc::Id id : lotesSobrepor_) {
+    const auto* e = doc_.procurar(id);
+    if (!e || id == modelo) continue;
+    if (const auto* t = std::get_if<doc::Texto>(&e->g); t && tm && t->altura != tm->altura) {
+      doc::Texto novo = *t;
+      novo.altura = tm->altura;
+      doc_.substituir(id, novo);
+    }
+    doc_.mudarPropriedades(id, mod.camada, mod.cor);
+    ++n;
+  }
+  doc_.confirmar();
+  escrever(std::to_string(n) + (n == 1 ? " objeto mudou" : " objetos mudaram") + " para a camada " + mod.camada + ", cor " +
+           (mod.cor == doc::COR_DA_CAMADA ? std::string("da camada") : std::to_string(mod.cor)) + (tm ? ", altura de texto " + nf(tm->altura, 2) : "") + ".");
   encerrar();
 }
 

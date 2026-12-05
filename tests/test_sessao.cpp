@@ -1083,3 +1083,25 @@ TESTE("Sessão: SIMPLIFICAR reduz os vértices das polilinhas sem arcos; U desfa
   s.texto("U");
   VERIFICA(std::get<doc::Polilinha>(d.entidades()[0].g).v.size() == 21);
 }
+
+TESTE("Sessão: MA copia camada, cor e altura de texto do modelo; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Linha{{0, 0}, {10, 0}, 0, 0}});
+  d.adicionar({0, "0", 256, doc::Texto{{0, 5}, 1, 0, "Lote 1"}});
+  d.adicionar({0, "LOTES", 3, doc::Texto{{20, 5}, 2.5, 0, "Lote 2"}});  // modelo
+  s.texto("MA");
+  s.ponto({5, 0});
+  s.ponto({0.5, 5.3});
+  s.texto("");
+  s.ponto({20.5, 5.5});
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "2 objetos mudaram para a camada LOTES, cor 3, altura de texto 2,50."));
+  for (const auto& e : d.entidades()) {
+    VERIFICA(e.camada == "LOTES" && e.cor == 3);
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) PERTO(t->altura, 2.5, 0);
+  }
+  s.texto("U");
+  VERIFICA(d.entidades()[0].camada == "0");
+  VERIFICA(std::get<doc::Texto>(d.entidades()[1].g).altura == 1);
+}
