@@ -84,6 +84,11 @@ std::string Sessao::aviso() const {
   if (atual_ == "girar") return n == 0 ? "Ponto base:" : "Ângulo de giro em graus, anti-horário (ou clique):";
   if (atual_ == "escala") return n == 0 ? "Ponto base:" : "Fator de escala (ou clique):";
   if (atual_ == "espelhar") return n == 0 ? "Primeiro ponto do eixo de espelhamento:" : "Segundo ponto do eixo:";
+  if (atual_ == "dividirarea") {
+    if (n == 0) return "Dire\xC3\xA7\xC3\xA3o do corte, primeiro ponto (" + nf(dividirAreaAlvo, 2) + " m\xC2\xB2):";
+    if (n == 1) return "Dire\xC3\xA7\xC3\xA3o do corte, segundo ponto:";
+    return "Clique do lado que fica com " + nf(dividirAreaAlvo, 2) + " m\xC2\xB2:";
+  }
   if (atual_ == "alinhar") {
     if (n == 0) return "Primeiro ponto de origem:";
     if (n == 1) return "Primeiro ponto de destino:";
@@ -600,6 +605,11 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!(d > 0)) { escrever("Use FAIXA distância (para cada lado). Ex.: FAIXA 30 (APP de rio com até 10 m de largura)."); return; }
     faixaDistancia = d;
   }
+  if (id == "dividirarea") {
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
+    if (!(d > 0)) { escrever("Use DIVIDIRAREA \xC3\xA1rea em m\xC2\xB2. Ex.: DIVIDIRAREA 5000 (separa 0,5 ha do lote)."); return; }
+    dividirAreaAlvo = d;
+  }
   if (id == "simplificar") {
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
     if (!(d > 0)) { escrever("Use SIMPLIFICAR tolerância (quanto a linha pode se afastar). Ex.: SIMPLIFICAR 0,5"); return; }
@@ -1020,7 +1030,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1235,6 +1245,12 @@ void Sessao::pontoEdicao(geo::Vec2 p) {
     } else {
       escrever("Responda à pergunta da linha de comando.");
     }
+    return;
+  }
+  if (atual_ == "dividirarea") {
+    if (pts_.size() == 1 && geo::quase(pts_[0], p)) { escrever("Os dois pontos da direção coincidem."); return; }
+    if (pts_.size() < 2) { pts_.push_back(p); return; }
+    dividirArea(p);
     return;
   }
   if (atual_ == "alinhar") {
@@ -1963,6 +1979,39 @@ void Sessao::alinhar(bool escalar) {
   while (g <= -180) g += 360;
   while (g > 180) g -= 360;
   escrever("Giro de " + nf(g, 4) + "\xC2\xB0" + (escalar ? ", escala " + nf(f, 6) : std::string()) + ".");
+  encerrar();
+}
+
+void Sessao::dividirArea(geo::Vec2 lado) {
+  // O primeiro contorno fechado da seleção vira dois: a parte com a área pedida e o resto.
+  const doc::Entidade* alvo = nullptr;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id); e && doc::contornoFechado(e->g)) { alvo = e; break; }
+  if (!alvo) { escrever("Selecione um contorno fechado (polilinha fechada ou c\xC3\xADrculo)."); selecao_.clear(); encerrar(); return; }
+  const doc::Entidade orig = *alvo;
+  const double total = doc::areaDe(orig.g);
+  double t = 0;
+  const auto [parte, resto] = geo::dividirPorArea(doc::poligonoDe(orig.g), pts_[0], pts_[1], lado, dividirAreaAlvo, &t);
+  if (parte.empty() || resto.empty()) {
+    escrever("A \xC3\xA1rea pedida (" + nf(dividirAreaAlvo, 2) + " m\xC2\xB2) precisa ser menor que a do contorno (" + nf(total, 2) + " m\xC2\xB2).");
+    selecao_.clear();
+    encerrar();
+    return;
+  }
+  doc_.iniciar("Dividir \xC3\xA1rea");
+  doc_.remover(orig.id);
+  for (const auto* grupo : {&parte, &resto})
+    for (const auto& anel : *grupo) {
+      doc::Polilinha pl;
+      pl.v = anel;
+      pl.bulge.assign(anel.size(), 0.0);
+      pl.fechada = true;
+      ultimaCriada_ = doc_.adicionar({0, orig.camada, orig.cor, std::move(pl)});
+    }
+  doc_.confirmar();
+  escrever("Dividido: " + nf(geo::areaAneis(parte), 2) + " m\xC2\xB2 + " + nf(geo::areaAneis(resto), 2) + " m\xC2\xB2 (total " + nf(total, 2) +
+           " m\xC2\xB2); corte a " + nf(std::abs(t), 3) + " m da dire\xC3\xA7\xC3\xA3o dada.");
+  selecao_.clear();
   encerrar();
 }
 

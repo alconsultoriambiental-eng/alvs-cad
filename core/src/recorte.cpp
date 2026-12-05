@@ -141,6 +141,53 @@ Aneis regiaoFechadaEm(const Aneis& linhas, Vec2 p, double folga) {
   return r;
 }
 
+namespace {
+/// Área da parte do polígono com escalar(p - o, n) >= t (Sutherland-Hodgman contra um semiplano: a área sai
+/// certa mesmo em polígono côncavo, que pode ganhar arestas de ida e volta sem área).
+double areaNoSemiplano(const std::vector<Vec2>& v, Vec2 o, Vec2 n, double t) {
+  std::vector<Vec2> r;
+  const size_t m = v.size();
+  for (size_t i = 0; i < m; ++i) {
+    const Vec2 p = v[i], q = v[(i + 1) % m];
+    const double dp = escalar(p - o, n) - t, dq = escalar(q - o, n) - t;
+    if (dp >= 0) r.push_back(p);
+    if ((dp >= 0) != (dq >= 0)) r.push_back(p + (q - p) * (dp / (dp - dq)));
+  }
+  return r.size() < 3 ? 0.0 : std::abs(areaAssinada(r));
+}
+}  // namespace
+
+std::pair<Aneis, Aneis> dividirPorArea(const std::vector<Vec2>& poligono, Vec2 a, Vec2 b, Vec2 lado, double area,
+                                       double* deslocamento) {
+  if (poligono.size() < 3 || norma(b - a) <= 0) return {};
+  const double total = std::abs(areaAssinada(poligono));
+  if (!(area > 0) || area >= total) return {};
+  Vec2 n = perpendicular(unitario(b - a));
+  if (escalar(lado - a, n) < 0) n = n * -1.0;  // n aponta para o lado que fica com a área
+  double lo = 1e300, hi = -1e300;
+  for (const auto& p : poligono) {
+    const double d = escalar(p - a, n);
+    lo = std::min(lo, d);
+    hi = std::max(hi, d);
+  }
+  // A área do lado de n cai de `total` (t = lo) a 0 (t = hi): bisseção.
+  for (int i = 0; i < 200 && hi - lo > 1e-9; ++i) {
+    const double t = 0.5 * (lo + hi);
+    if (areaNoSemiplano(poligono, a, n, t) > area) lo = t;
+    else hi = t;
+  }
+  const double t = 0.5 * (lo + hi);
+  if (deslocamento) *deslocamento = t;
+  // Recorte de verdade com o Clipper: retângulo grande de cada lado da reta de corte.
+  Caixa cx;
+  for (const auto& p : poligono) cx.incluir(p);
+  const double R = 4 * (cx.largura() + cx.altura()) + 1;
+  const Vec2 u = perpendicular(n) * -1.0, base = a + n * t;
+  const std::vector<Vec2> lado1{base - u * R, base + u * R, base + u * R + n * R, base - u * R + n * R};
+  const std::vector<Vec2> lado2{base - u * R, base - u * R - n * R, base + u * R - n * R, base + u * R};
+  return {intersecao({poligono}, {lado1}), intersecao({poligono}, {lado2})};
+}
+
 double areaAneis(const Aneis& a) {
   double s = 0;
   for (const auto& anel : a) s += areaAssinada(anel);
