@@ -179,6 +179,9 @@ jobs:
           # Inverter o sentido de uma linha: o início passa a ser (100, 0).
           "$APP" --executar "L|0 0|100 0||INV|T||" --salvar inv.alvs
           grep -q $'^LINHA\t0\t256\t100\t0\t' inv.alvs
+          # Alongar a ponta final de uma linha em 5: o fim vai para (105, 0).
+          "$APP" --executar "L|0 0|100 0||ALONGAR 5|99 0|" --salvar alongar.alvs
+          grep -q $'^LINHA\t0\t256\t0\t0\t105\t0\t' alongar.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

@@ -34,6 +34,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Cotas (DLI/DIMLINEAR e DAL/DIMALIGNED) no estilo da NBR 10126: linhas de chamada afastadas, traços oblíquos e valor com vírgula decimal; DIMSCALE N ajusta à escala 1:N da folha e DIMDEC n às casas decimais.
   - Quebrar (BR/BREAK; @ no segundo ponto quebra no ponto; QP/BREAKATPOINT) e unir (J/JOIN): linhas colineares viram uma linha; linhas, arcos e polilinhas abertas encadeados viram uma polilinha.
   - Explodir (X/EXPLODE): polilinhas viram linhas e arcos, na mesma camada e cor.
+  - Alongar (LEN/ALONGAR distância): soma (ou, negativa, tira) a distância na ponta clicada de linhas, arcos e polilinhas abertas.
   - Inverter (INV/REVERSE): troca o sentido de linhas e polilinhas, mantendo as curvas (antes de PERFIL, DIVIDIR ou MEDIR).
   - Dividir (DIV/DIVIDE partes) e medir (ME/MEASURE distância): pontos em partes iguais ou a cada distância ao
     longo de linhas, polilinhas (com trechos curvos), arcos e círculos; MEDIR 20 marca as estacas de um eixo.

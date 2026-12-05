@@ -93,6 +93,8 @@ class Sessao {
   double rotulosAltura = 0;
   /// TEXTO: altura e rotação (graus, anti-horário) dos textos novos; ficam para o próximo TEXTO.
   double textoAltura = 2.5, textoRotacao = 0;
+  /// ALONGAR: quanto somar à ponta clicada (negativo encurta); fica para o próximo ALONGAR.
+  double alongarDelta = 0;
   /// POLIGONO: número de lados do polígono regular.
   int poligonoLados = 6;
   /// DIVIDIR: em quantas partes; MEDIR: distância entre os pontos.

@@ -459,4 +459,43 @@ std::optional<Geometria> inverter(const Geometria& g) {
   return Geometria{std::move(r)};
 }
 
+std::optional<Geometria> alongar(const Geometria& g, geo::Vec2 perto, double delta) {
+  // Move a ponta `p` de um trecho reto que vem de `q`; nullopt se o trecho sumiria.
+  auto moverPonta = [&](geo::Vec2 q, geo::Vec2& p) {
+    const double l = geo::norma(p - q);
+    if (!(l > 0) || !(l + delta > 1e-9)) return false;
+    p = q + (p - q) * ((l + delta) / l);
+    return true;
+  };
+  if (const auto* l = std::get_if<Linha>(&g)) {
+    Linha r = *l;
+    const bool fim = geo::norma(perto - l->b) < geo::norma(perto - l->a);
+    if (!(fim ? moverPonta(r.a, r.b) : moverPonta(r.b, r.a))) return std::nullopt;
+    return Geometria{r};
+  }
+  if (const auto* a = std::get_if<Arco>(&g)) {
+    if (!(a->r > 0)) return std::nullopt;
+    const double abertura = aberturaArco(*a), dAng = delta / a->r;
+    if (!(abertura + dAng > 1e-12) || abertura + dAng >= 2 * geo::PI) return std::nullopt;
+    const geo::Vec2 ini = a->c + geo::Vec2{std::cos(geo::rad(a->anguloInicial)), std::sin(geo::rad(a->anguloInicial))} * a->r;
+    const geo::Vec2 fim = a->c + geo::Vec2{std::cos(geo::rad(a->anguloFinal)), std::sin(geo::rad(a->anguloFinal))} * a->r;
+    Arco r = *a;
+    // Anti-horário: o fim avança somando ângulo; o início avança subtraindo.
+    if (geo::norma(perto - fim) < geo::norma(perto - ini)) r.anguloFinal += geo::graus(dAng);
+    else r.anguloInicial -= geo::graus(dAng);
+    return Geometria{r};
+  }
+  if (const auto* pl = std::get_if<Polilinha>(&g)) {
+    const size_t n = pl->v.size();
+    if (pl->fechada || n < 2) return std::nullopt;
+    auto bulge = [&](size_t i) { return pl->bulge.size() == n ? pl->bulge[i] : 0.0; };
+    Polilinha r = *pl;
+    const bool fim = geo::norma(perto - pl->v[n - 1]) < geo::norma(perto - pl->v[0]);
+    if (fim ? bulge(n - 2) != 0 : bulge(0) != 0) return std::nullopt;  // ponta curva: fica para depois
+    if (!(fim ? moverPonta(r.v[n - 2], r.v[n - 1]) : moverPonta(r.v[1], r.v[0]))) return std::nullopt;
+    return Geometria{std::move(r)};
+  }
+  return std::nullopt;
+}
+
 }  // namespace alvs::doc
