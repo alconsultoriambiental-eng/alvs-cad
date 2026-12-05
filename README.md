@@ -77,7 +77,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Centroide (CENTROIDE/CENTROID): um ponto no centro de gravidade de cada contorno fechado selecionado (lote,
     gleba, círculo), com as coordenadas na linha de comando.
   - Elevação (ELEVACAO cota): dá a cota (Z) aos pontos, linhas e polilinhas selecionados, por exemplo às curvas de
-    nível desenhadas à mão sobre uma imagem.
+    nível desenhadas à mão sobre uma imagem. O TIN (e o que sai dele: CURVAS, VOLUME, DECLIVIDADE) usa os vértices dessas
+    curvas junto com os pontos.
   - Apagar repetidos (OVERKILL): objetos iguais (mesmo tipo, camada, cor e posição, a 0,1 mm, linhas também ao
     contrário) ficam uma vez só; comum em DXF e GIS importados, que trazem divisas desenhadas duas vezes.
   - Estirar (S, STRETCH): dois cantos de uma janela, ponto base e destino; os vértices e pontas dentro da janela

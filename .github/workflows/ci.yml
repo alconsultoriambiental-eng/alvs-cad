@@ -310,6 +310,9 @@ jobs:
           # Elevação: o retângulo passa para a cota 850 (quinto campo da polilinha).
           "$APP" --executar "REC|0 0|10 10|ELEVACAO 850|T|" --salvar elev.alvs
           grep -q "$(printf 'POLI\t0\t256\t1\t850\t4\t')" elev.alvs
+          # TIN a partir de duas curvas de nível com cota: 4 vértices viram 2 triângulos, 5 arestas.
+          "$APP" --executar "PL|0 0|20 0||ELEVACAO 100|U||PL|0 10|20 10||ELEVACAO 110|U||TIN|T|" --salvar tinc.alvs
+          test "$(grep -c '^LINHA	TIN' tinc.alvs)" = 5
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
