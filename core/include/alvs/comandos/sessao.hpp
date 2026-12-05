@@ -84,6 +84,9 @@ class Sessao {
   void pedir(Pedido p) { pedidos_.push_back(p); }
   void aceitarPonto(geo::Vec2 p);
   void relatarDistancia(geo::Vec2 a, geo::Vec2 b);
+  bool ehCanto(const std::string& id) const;
+  void textoCanto(const std::string& s, const std::string& opc);
+  void pontoCanto(geo::Vec2 p);
 
   doc::Documento& doc_;
   std::string atual_, ultimo_;
@@ -94,6 +97,10 @@ class Sessao {
   std::optional<geo::Vec2> canto_;
   double distDeslocar_ = 0;
   std::optional<doc::Id> objDeslocar_;
+  // Aparar, estender, concordar e chanfrar: primeira linha escolhida e medidas (guardadas entre usos).
+  std::optional<doc::Id> objCanto_;
+  geo::Vec2 cliqueCanto_;
+  double raioConcordar_ = 0, chanfro1_ = 0, chanfro2_ = 0;
   std::vector<std::string> msgs_;
   std::vector<Pedido> pedidos_;
 };
