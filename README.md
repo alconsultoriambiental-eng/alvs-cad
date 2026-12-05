@@ -161,7 +161,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     visíveis só as camadas dos objetos selecionados; DESISOLAR religa as que ele desligou. COPIARCAMADA nome copia os
     selecionados, no mesmo lugar, para outra camada (criada se ainda não existe). CAMADAOBJ (LAYMCUR) torna
     atual a camada do objeto clicado; DESLIGARCAMADA (LAYOFF) e TRAVARCAMADA (LAYLCK) desligam ou travam a camada
-    de cada objeto clicado; LIGARCAMADAS (LAYON) e DESTRAVARCAMADAS ligam ou destravam todas de uma vez.
+    de cada objeto clicado; LIGARCAMADAS (LAYON) e DESTRAVARCAMADAS ligam ou destravam todas de uma vez;
+    LIMPARCAMADAS (PURGE) apaga as camadas sem nenhum objeto (menos a 0 e a atual).
   - Selecionar semelhantes (SS/SELECTSIMILAR): clique num objeto e ficam selecionados todos do mesmo tipo e da
     mesma camada (por exemplo todas as árvores), prontos para o próximo comando (apagar, mover, mudar a cor...).
   - Contar (CONTAR/COUNT): quantos objetos selecionados há em cada camada, por tipo (quantas árvores, quantos
