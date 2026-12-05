@@ -114,6 +114,63 @@ TrechoCurvo trechoCurvo(geo::Vec2 a, geo::Vec2 b, double bulge) {
   return {c, r, std::atan2(a.y - c.y, a.x - c.x), varia};
 }
 
+namespace {
+double aberturaArco(const Arco& a) {
+  double v = std::fmod(a.anguloFinal - a.anguloInicial, 360.0);
+  if (v <= 0) v += 360;
+  return geo::rad(v);
+}
+}  // namespace
+
+double comprimento(const Geometria& g) {
+  if (const auto* l = std::get_if<Linha>(&g)) return geo::distancia(l->a, l->b);
+  if (const auto* c = std::get_if<Circulo>(&g)) return 2 * geo::PI * c->r;
+  if (const auto* a = std::get_if<Arco>(&g)) return a->r * aberturaArco(*a);
+  if (std::holds_alternative<Polilinha>(g)) {
+    double t = 0;
+    for (const auto& parte : explodir(g)) t += comprimento(parte);
+    return t;
+  }
+  return 0;
+}
+
+std::optional<geo::Vec2> pontoNaDistancia(const Geometria& g, double d) {
+  const double total = comprimento(g);
+  if (!(total > 0) || d < -1e-9 || d > total + 1e-9) return std::nullopt;
+  d = std::clamp(d, 0.0, total);
+  if (const auto* l = std::get_if<Linha>(&g)) return l->a + (l->b - l->a) * (d / total);
+  if (const auto* c = std::get_if<Circulo>(&g)) {
+    const double t = d / c->r;
+    return c->c + geo::Vec2{std::cos(t), std::sin(t)} * c->r;
+  }
+  if (const auto* a = std::get_if<Arco>(&g)) {
+    const double t = geo::rad(a->anguloInicial) + d / a->r;
+    return a->c + geo::Vec2{std::cos(t), std::sin(t)} * a->r;
+  }
+  if (const auto* pl = std::get_if<Polilinha>(&g)) {
+    // Percorre os trechos na ordem dos vértices (o arco explodido pode estar invertido: trata o curvo aqui).
+    const size_t n = pl->v.size(), trechos = pl->fechada ? n : n - 1;
+    double base = 0;
+    for (size_t i = 0; i < trechos; ++i) {
+      const geo::Vec2 a = pl->v[i], b = pl->v[(i + 1) % n];
+      const double bulge = i < pl->bulge.size() ? pl->bulge[i] : 0.0;
+      double len = 0;
+      TrechoCurvo t{};
+      if (std::abs(bulge) < 1e-12) len = geo::distancia(a, b);
+      else { t = trechoCurvo(a, b, bulge); len = t.r * std::abs(t.varia); }
+      if (len <= 0) continue;
+      if (d <= base + len + 1e-12 || i + 1 == trechos) {
+        const double f = std::clamp((d - base) / len, 0.0, 1.0);
+        if (std::abs(bulge) < 1e-12) return a + (b - a) * f;
+        const double ang = t.a0 + t.varia * f;
+        return t.c + geo::Vec2{std::cos(ang), std::sin(ang)} * t.r;
+      }
+      base += len;
+    }
+  }
+  return std::nullopt;
+}
+
 std::vector<Geometria> explodir(const Geometria& g) {
   std::vector<Geometria> r;
   const auto* pl = std::get_if<Polilinha>(&g);

@@ -149,6 +149,9 @@ jobs:
           # Explodir: o retângulo vira 4 linhas.
           "$APP" --executar "RET|0 0|@20 10|X|T||" --salvar explodido.dxf
           test "$(grep -c '^LINE' explodido.dxf)" = 4
+          # Medir: estacas de 20 m numa linha de 100 m.
+          "$APP" --executar "L|0 0|100 0||MEDIR 20|T|" --salvar estacas.dxf
+          test "$(grep -c '^POINT' estacas.dxf)" = 5
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

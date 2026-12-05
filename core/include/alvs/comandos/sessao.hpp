@@ -95,6 +95,9 @@ class Sessao {
   double textoAltura = 2.5, textoRotacao = 0;
   /// POLIGONO: número de lados do polígono regular.
   int poligonoLados = 6;
+  /// DIVIDIR: em quantas partes; MEDIR: distância entre os pontos.
+  int dividirPartes = 0;
+  double medirDistancia = 0;
   /// TABELAPONTOS: altura do texto da tabela (0 = automática).
   double tabelaAltura = 0;
   /// GRADE: intervalo (0 = automático) e se desenha linhas inteiras em vez de cruzetas.
@@ -125,6 +128,7 @@ class Sessao {
   void quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2);
   void unirSelecao();
   void explodirSelecao();
+  void marcarAoLongo();
   void hachurarSelecao();
   void gerarMemorial();
   bool ajustarSuperficie(const std::string& id, const std::vector<std::string>& args);
