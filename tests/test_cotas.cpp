@@ -126,3 +126,29 @@ TESTE("Cota de diâmetro: atravessa o círculo, duas setas e o símbolo Ø") {
   if (t) PERTO(t->rotacao, 90.0, 1e-9);
   VERIFICA(doc::cotaRaio({0, 0}, 0, {1, 1}, e).empty());
 }
+
+TESTE("Cota angular: escolhe o ângulo em que a posição está, com valor em graus") {
+  doc::EstiloCota e;
+  // Lados no eixo x e a 45°: posição entre eles cota 45°; posição do outro lado cota 315°.
+  auto g = doc::cotaAngular({0, 0}, {10, 0}, {10, 10}, {5, 1}, e);
+  VERIFICA(!g.empty());
+  const auto* arco = std::get_if<doc::Arco>(&g[0]);
+  VERIFICA(arco != nullptr);
+  if (arco) {
+    PERTO(arco->r, std::hypot(5.0, 1.0), 1e-12);
+    PERTO(arco->anguloInicial, 0.0, 1e-9);
+    PERTO(arco->anguloFinal, 45.0, 1e-9);
+  }
+  const auto* t = std::get_if<doc::Texto>(&g.back());
+  VERIFICA(t && t->conteudo == "45,00\xC2\xB0");
+  g = doc::cotaAngular({0, 0}, {10, 0}, {10, 10}, {-5, 0}, e);
+  t = std::get_if<doc::Texto>(&g.back());
+  VERIFICA(t && t->conteudo == "315,00\xC2\xB0");
+  arco = std::get_if<doc::Arco>(&g[0]);
+  if (arco) { PERTO(arco->anguloInicial, 45.0, 1e-9); PERTO(arco->anguloFinal, 360.0, 1e-9); }
+  // Arco além dos lados ganha linhas de chamada (1 arco + 2 chamadas + 4 traços de seta + texto).
+  g = doc::cotaAngular({0, 0}, {1, 0}, {0, 1}, {20, 20}, e);
+  VERIFICA(g.size() == 8);
+  // Lados na mesma direção: nada.
+  VERIFICA(doc::cotaAngular({0, 0}, {1, 0}, {5, 0}, {3, 3}, e).empty());
+}

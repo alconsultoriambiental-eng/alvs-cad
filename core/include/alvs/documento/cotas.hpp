@@ -32,6 +32,10 @@ std::vector<Geometria> cotaLinear(geo::Vec2 p1, geo::Vec2 p2, geo::Vec2 posicao,
 /// do centro para `posicao`. Com a posição fora do círculo, a linha sai para fora e o valor fica do lado de fora;
 /// dentro, o valor fica sobre a linha, no meio do raio (ou no centro, no diâmetro). Setas abertas tocam o círculo.
 std::vector<Geometria> cotaRaio(geo::Vec2 c, double r, geo::Vec2 posicao, const EstiloCota& e, bool diametro = false);
+/// Cota angular pelo vértice `v` e um ponto em cada lado (`a` e `b`): arco de cota com centro no vértice passando
+/// por `posicao`, cobrindo o ângulo (entre os lados) em que a posição está, com setas nas pontas e o valor em graus
+/// ("45,00°") no meio do arco. Linhas de chamada prolongam os lados quando o arco passa além deles.
+std::vector<Geometria> cotaAngular(geo::Vec2 v, geo::Vec2 a, geo::Vec2 b, geo::Vec2 posicao, const EstiloCota& e);
 /// Valor formatado com vírgula decimal (ex.: "12,50").
 std::string valorCota(double v, int casas);
 

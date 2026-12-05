@@ -704,3 +704,16 @@ TESTE("Sessão: DRA e DDI cotam círculo e arco; recusam linha") {
   s.texto("U");
   VERIFICA(d.entidades().size() == n - 6);
 }
+
+TESTE("Sessão: DAN cota o ângulo entre dois lados digitados") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("DAN");
+  s.texto("0 0");
+  s.texto("10 0");
+  s.texto("0 10");
+  s.texto("6 6");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Cota: 90,00"));
+  VERIFICA(!d.entidades().empty());
+}
