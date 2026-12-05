@@ -1693,7 +1693,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1792,6 +1792,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "vertices") { pontosNosVertices(); return; }
   if (atual_ == "duplicados") { apagarDuplicados(); return; }
   if (atual_ == "alturatexto") { mudarAlturaTextos(); return; }
+  if (atual_ == "maiusculas" || atual_ == "minusculas") { trocarCaixaTextos(atual_ == "maiusculas"); return; }
   if (atual_ == "isolar") { isolarCamadas(); return; }
   if (atual_ == "contar") { contarSelecao(); return; }
   if (atual_ == "fecharpl") { fecharPolilinhas(); return; }
@@ -2866,6 +2867,26 @@ void Sessao::mudarAlturaTextos() {
   escrever(n == 0 ? "Nenhum texto mudou (j\xC3\xA1 estavam com altura " + nf(alturaTextoNova, 3) + " ou n\xC3\xA3o h\xC3\xA1 textos na sele\xC3\xA7\xC3\xA3o)."
                   : std::to_string(n) + (n == 1 ? " texto passou" : " textos passaram") + " para a altura " + nf(alturaTextoNova, 3) + "." +
                         (outros ? " " + std::to_string(outros) + " objeto(s) que n\xC3\xA3o s\xC3\xA3o texto ficaram como estavam." : ""));
+  selecao_.clear();
+  encerrar();
+}
+
+void Sessao::trocarCaixaTextos(bool paraMaiuscula) {
+  // Como o TCASE do AutoCAD: passa os textos selecionados para maiúsculas (ou minúsculas), mantendo os acentos.
+  size_t n = 0;
+  doc_.iniciar(paraMaiuscula ? "Mai\xC3\xBAsculas" : "Min\xC3\xBAsculas");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    const auto* t = e ? std::get_if<doc::Texto>(&e->g) : nullptr;
+    if (!t) continue;
+    doc::Texto novo = *t;
+    novo.conteudo = paraMaiuscula ? texto::maiuscula(t->conteudo) : texto::minuscula(t->conteudo);
+    if (novo.conteudo == t->conteudo) continue;
+    doc_.substituir(id, novo);
+    ++n;
+  }
+  doc_.confirmar();
+  escrever(n == 0 ? std::string("Nenhum texto mudou.") : std::to_string(n) + (n == 1 ? " texto mudou." : " textos mudaram."));
   selecao_.clear();
   encerrar();
 }

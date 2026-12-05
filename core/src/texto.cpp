@@ -222,4 +222,27 @@ std::string numeroBR(double v, int casas) {
   return r;
 }
 
+namespace {
+std::string trocarCaixa(std::string_view s, bool paraMaiuscula) {
+  std::string r(s);
+  for (size_t i = 0; i < r.size(); ++i) {
+    const unsigned char c = static_cast<unsigned char>(r[i]);
+    if (c < 0x80) {
+      if (paraMaiuscula && c >= 'a' && c <= 'z') r[i] = char(c - 32);
+      if (!paraMaiuscula && c >= 'A' && c <= 'Z') r[i] = char(c + 32);
+    } else if (c == 0xC3 && i + 1 < r.size()) {
+      // Latin-1 em UTF-8: C3 80..9E são maiúsculas, C3 A0..BE minúsculas (menos × C3 97 e ÷ C3 B7).
+      const unsigned char d = static_cast<unsigned char>(r[i + 1]);
+      if (paraMaiuscula && d >= 0xA0 && d <= 0xBE && d != 0xB7) r[i + 1] = char(d - 0x20);
+      if (!paraMaiuscula && d >= 0x80 && d <= 0x9E && d != 0x97) r[i + 1] = char(d + 0x20);
+      ++i;
+    }
+  }
+  return r;
+}
+}  // namespace
+
+std::string maiuscula(std::string_view s) { return trocarCaixa(s, true); }
+std::string minuscula(std::string_view s) { return trocarCaixa(s, false); }
+
 }  // namespace alvs::texto

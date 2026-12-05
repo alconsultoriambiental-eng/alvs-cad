@@ -2359,3 +2359,28 @@ TESTE("Sess\xC3\xA3o: LA REN renomeia a camada e leva os objetos junto") {
   s.texto("LA REN 0 X");
   VERIFICA(d.camada("0") && !d.camada("X"));
 }
+
+TESTE("Sess\xC3\xA3o: MAIUSCULAS e MINUSCULAS trocam a caixa dos textos selecionados") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("TEXTO");
+  s.ponto({0, 0});
+  s.texto("Rua da Concei\xC3\xA7\xC3\xA3o");
+  s.texto("");
+  s.texto("L");
+  s.ponto({0, 10});
+  s.ponto({10, 10});
+  s.texto("");
+  VERIFICA(d.entidades().size() == 2);
+  s.texto("MAIUSCULAS");
+  s.texto("T");
+  s.texto("");
+  const auto* t = std::get_if<doc::Texto>(&d.entidades()[0].g);
+  VERIFICA(t && t->conteudo == "RUA DA CONCEI\xC3\x87\xC3\x83O");
+  s.texto("MINUSCULAS");
+  s.texto("T");
+  s.texto("");
+  t = std::get_if<doc::Texto>(&d.entidades()[0].g);
+  VERIFICA(t && t->conteudo == "rua da concei\xC3\xA7\xC3\xA3o");
+  VERIFICA(std::get_if<doc::Linha>(&d.entidades()[1].g));
+}

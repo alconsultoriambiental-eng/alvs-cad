@@ -29,6 +29,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     substituir (SUBSTITUIR/FIND): troca um trecho em todos os textos do desenho de uma vez (camadas travadas ficam);
     texto acompanhando a linha (TEXTOLINHA): clique numa linha, polilinha ou arco e depois nos textos, que giram
     para a mesma direção, sempre legíveis (nomes de rua, de rio);
+    maiúsculas e minúsculas (MAIUSCULAS/TCASE, MINUSCULAS): trocam a caixa dos textos selecionados, mantendo os acentos;
     numerar (NUMERAR/TCOUNT): escreve números em sequência onde se clica, a partir de um modelo
     (NUMERAR Lote 7 dá Lote 7, Lote 8...; NUMERAR L-1 dá L-1, L-2...);
     retângulo (REC/RET) por dois cantos, também com @largura altura.
