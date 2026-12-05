@@ -204,4 +204,22 @@ std::string formatar(double v, int casas) {
   return s;
 }
 
+std::string numeroBR(double v, int casas) {
+  if (!std::isfinite(v)) return "–";
+  char buf[64];
+  std::snprintf(buf, sizeof buf, "%.*f", casas, std::abs(v));
+  std::string s(buf);
+  for (auto& c : s) if (c == ',') c = '.';
+  const size_t ponto = s.find('.');
+  std::string inteiro = s.substr(0, ponto), frac = ponto == std::string::npos ? "" : s.substr(ponto + 1);
+  std::string agrupado;
+  for (size_t i = 0; i < inteiro.size(); ++i) {
+    if (i && (inteiro.size() - i) % 3 == 0) agrupado += '.';
+    agrupado += inteiro[i];
+  }
+  std::string r = (v < 0 && std::abs(v) >= 0.5 * std::pow(10.0, -casas) ? "-" : "") + agrupado;
+  if (!frac.empty()) r += "," + frac;
+  return r;
+}
+
 }  // namespace alvs::texto

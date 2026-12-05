@@ -29,6 +29,7 @@ add_library(alvs_core STATIC
   src/zip.cpp
   src/projeto.cpp
   src/dxf.cpp
+  src/memorial.cpp
 )
 
 target_include_directories(alvs_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

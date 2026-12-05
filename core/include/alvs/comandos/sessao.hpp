@@ -19,7 +19,7 @@
 namespace alvs::cmd {
 
 /// Pedidos que só a interface sabe atender (diálogos de arquivo, enquadramento da vista).
-enum class Pedido { ZoomExtensao, ZoomMais, ZoomMenos, Abrir, Salvar, SalvarComo, Exportar, InserirImagem, Importar, ExportarGis, Aprender };
+enum class Pedido { ZoomExtensao, ZoomMais, ZoomMenos, Abrir, Salvar, SalvarComo, Exportar, InserirImagem, Importar, ExportarGis, Aprender, SalvarMemorial };
 
 class Sessao {
  public:
@@ -78,6 +78,8 @@ class Sessao {
   /// Estilo das cotas (DIMSCALE muda a escala; DIMDEC as casas decimais).
   doc::EstiloCota estiloCota;
   doc::EstiloHachura estiloHachura;
+  /// Último memorial descritivo e quadro de vértices gerados pelo comando MEMORIAL (a interface grava em arquivo).
+  std::string memorialTexto, memorialQuadro, memorialNome;
   /// Prévia da cota com o cursor na posição da linha de cota (depois das duas origens).
   std::vector<doc::Geometria> previaCota(geo::Vec2 cursor) const;
   /// Camada e cor dos objetos novos (comandos LA A nome e COR n).
@@ -103,6 +105,7 @@ class Sessao {
   void quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2);
   void unirSelecao();
   void hachurarSelecao();
+  void gerarMemorial();
   bool ajustarHachura(const std::vector<std::string>& args);
   void aplicarEdicao(const doc::Afim& t, bool copiar, const char* nome);
   void pontoEdicao(geo::Vec2 p);

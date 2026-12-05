@@ -100,6 +100,11 @@ jobs:
           grep -q 'IMAGEDEF' com-imagem.dxf
           "$APP" com-imagem.dxf --exportar dxf-imagem.pdf
           test -s dxf-imagem.pdf
+          # Memorial descritivo e quadro de vértices de uma poligonal desenhada pela linha de comando.
+          "$APP" --memorial memorial.txt --executar "FUSO 24S|PL|543806,12 9438711,5|544047,79 9438693,6|544120,3 9438450,2|543900 9438380,9|C|MEMORIAL Sitio Teste|T|"
+          grep -q 'ponto inicial da descri' memorial.txt
+          grep -q 'EPSG 31984' memorial.txt
+          ls memorial*.csv
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

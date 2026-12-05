@@ -6,28 +6,13 @@
 
 #include "alvs/comandos/entrada.hpp"
 #include "alvs/documento/aparar.hpp"
+#include "alvs/levantamento/memorial.hpp"
 #include "alvs/geometria/poligono.hpp"
 #include "alvs/texto/texto.hpp"
 
 namespace alvs::cmd {
 
-std::string nf(double v, int casas) {
-  if (!std::isfinite(v)) return "–";
-  char buf[64];
-  std::snprintf(buf, sizeof buf, "%.*f", casas, std::abs(v));
-  std::string s(buf);
-  for (auto& c : s) if (c == ',') c = '.';
-  const size_t ponto = s.find('.');
-  std::string inteiro = s.substr(0, ponto), frac = ponto == std::string::npos ? "" : s.substr(ponto + 1);
-  std::string agrupado;
-  for (size_t i = 0; i < inteiro.size(); ++i) {
-    if (i && (inteiro.size() - i) % 3 == 0) agrupado += '.';
-    agrupado += inteiro[i];
-  }
-  std::string r = (v < 0 && std::abs(v) >= 0.5 * std::pow(10.0, -casas) ? "-" : "") + agrupado;
-  if (!frac.empty()) r += "," + frac;
-  return r;
-}
+std::string nf(double v, int casas) { return texto::numeroBR(v, casas); }
 
 std::vector<std::string> Sessao::consumirMensagens() {
   std::vector<std::string> m;
@@ -552,7 +537,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "hachura";
+         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -622,6 +607,7 @@ void Sessao::selecionarEm(geo::Vec2 p) {
 void Sessao::comecarEdicao() {
   if (atual_ == "unir") { unirSelecao(); return; }
   if (atual_ == "hachura") { hachurarSelecao(); return; }
+  if (atual_ == "memorial") { gerarMemorial(); return; }
   if (atual_ == "matriz") {
     etapa_ = Etapa::Matriz;
     matriz_.passo = 0;
@@ -1231,6 +1217,44 @@ void Sessao::hachurarSelecao() {
   }
   doc_.confirmar();
   escrever("Hachura com " + std::to_string(linhas.size()) + " linhas em " + std::to_string(contornos.size()) + " contorno(s).");
+  encerrar();
+}
+
+void Sessao::gerarMemorial() {
+  const doc::Entidade* alvo = nullptr;
+  size_t fechadas = 0;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id); e && std::holds_alternative<doc::Polilinha>(e->g) && std::get<doc::Polilinha>(e->g).fechada) {
+      ++fechadas;
+      if (!alvo) alvo = e;
+    }
+  if (!alvo) { escrever("Selecione uma polilinha fechada (o perímetro do imóvel ou da área)."); encerrar(); return; }
+  if (!fuso) { escrever("Defina antes o fuso UTM do desenho (ex.: FUSO 23S)."); encerrar(); return; }
+  const auto& pl = std::get<doc::Polilinha>(alvo->g);
+  const auto v = levantamento::ordenarHorario(levantamento::limparVertices(pl.v));
+  if (v.size() < 3) { escrever("A polilinha precisa de pelo menos três vértices distintos."); encerrar(); return; }
+  // Nome: o digitado no comando; senão um atributo NOME da feição; senão a camada.
+  std::string nome;
+  for (const auto& a : argsOriginais_) nome += (nome.empty() ? "" : " ") + a;
+  if (nome.empty())
+    for (const auto& [campo, valor] : alvo->atributos)
+      if (texto::maiusculaSemAcento(campo) == "NOME" || texto::maiusculaSemAcento(campo) == "DENOMINACAO") { nome = valor; break; }
+  if (nome.empty()) nome = alvo->camada != "0" ? alvo->camada : "Poligonal";
+  const auto c = levantamento::calcular(v, *fuso, hemisferio);
+  levantamento::DadosMemorial dm;
+  dm.denominacao = nome;
+  dm.fuso = *fuso;
+  dm.hemisferio = hemisferio;
+  memorialTexto = levantamento::memorialDescritivo(c, dm);
+  memorialQuadro = levantamento::quadroVerticesCsv(c);
+  memorialNome = nome;
+  escrever("Memorial de " + nome + ": " + std::to_string(c.vertices.size()) + " vértices, área " + nf(c.ha, 4) + " ha (" + nf(c.area, 2) +
+           " m²), perímetro " + nf(c.perimetro, 2) + " m. Vértices em sentido horário a partir do mais ao norte.");
+  if (std::any_of(pl.bulge.begin(), pl.bulge.end(), [](double b) { return b != 0; }))
+    escrever("Aviso: os trechos curvos foram descritos como retos (de vértice a vértice).");
+  if (c.autoIntersecoes) escrever("Aviso: o perímetro se cruza (" + std::to_string(c.autoIntersecoes) + " cruzamentos); confira os vértices.");
+  if (fechadas > 1) escrever("Havia mais de uma polilinha fechada selecionada; o memorial é só da primeira.");
+  pedir(Pedido::SalvarMemorial);
   encerrar();
 }
 

@@ -2,6 +2,7 @@
 
 #include <QApplication>
 #include <QCloseEvent>
+#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFontDatabase>
@@ -135,8 +136,38 @@ void Janela::montarMenus() {
 }
 
 void Janela::executarRoteiro(const QStringList& itens) {
+  emRoteiro_ = true;
   for (const auto& t : itens) executar(t);
+  emRoteiro_ = false;
   planta_->enquadrar();
+}
+
+void Janela::salvarMemorial() {
+  QString c = memorialEm_;
+  if (c.isEmpty()) {
+    if (emRoteiro_) return;
+    const QString pasta = arquivo_.isEmpty() ? QString() : QFileInfo(arquivo_).path() + "/";
+    QString nome = QString::fromStdString(sessao_.memorialNome).trimmed();
+    for (QChar& ch : nome)
+      if (QString("\\/:*?\"<>|").contains(ch)) ch = '_';
+    c = QFileDialog::getSaveFileName(this, "Salvar memorial descritivo", pasta + "Memorial " + nome + ".txt", "Texto (*.txt)");
+    if (c.isEmpty()) return;
+  }
+  if (QFileInfo(c).suffix().toLower() != "txt") c += ".txt";
+  const QString csv = QFileInfo(c).path() + "/" + QFileInfo(c).completeBaseName() + " - vértices.csv";
+  auto gravar = [&](const QString& caminho, const std::string& conteudo, bool bom) {
+    QFile f(caminho);
+    if (!f.open(QIODevice::WriteOnly)) return false;
+    if (bom) f.write("\xEF\xBB\xBF");
+    f.write(conteudo.data(), qint64(conteudo.size()));
+    return f.error() == QFileDevice::NoError;
+  };
+  // O quadro já vem com BOM; o memorial ganha um para o Bloco de Notas antigo reconhecer os acentos.
+  if (!gravar(c, sessao_.memorialTexto, true) || !gravar(csv, sessao_.memorialQuadro, false)) {
+    escrever("Não foi possível gravar o memorial em " + c);
+    return;
+  }
+  escrever("Memorial salvo em " + c + " e quadro de vértices em " + csv + ".");
 }
 
 void Janela::escrever(const QString& linha) { historico_->appendPlainText(linha); }
@@ -161,6 +192,7 @@ void Janela::depoisDoComando() {
       case cmd::Pedido::InserirImagem: escolherImagem(); break;
       case cmd::Pedido::Importar: escolherGis(); break;
       case cmd::Pedido::ExportarGis: escolherExportarGis(); break;
+      case cmd::Pedido::SalvarMemorial: salvarMemorial(); break;
       case cmd::Pedido::Aprender:
         if (sessao_.licaoPedida > 0) aprender_->abrirLicao(sessao_.licaoPedida - 1);
         aprender_->show();

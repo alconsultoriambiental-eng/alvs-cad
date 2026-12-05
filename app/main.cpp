@@ -10,6 +10,7 @@
 //   --executar  roda comandos separados por | como se fossem digitados (Enter vazio = item vazio)
 //   --captura   salva a imagem da janela e fecha (teste de fumaça na integração contínua)
 //   --salvar    grava o desenho (.alvs ou .dxf) depois do roteiro
+//   --memorial  onde gravar o memorial descritivo (.txt, e o quadro de vértices .csv ao lado) do comando MEMORIAL
 //   --importar  importa Shapefile, GeoJSON ou KML antes do roteiro
 //   --imagem    insere uma imagem de fundo (TIFF, GeoTIFF, PNG, JPG) antes do roteiro
 //   --exportar  grava o desenho numa folha A3 em PDF, SVG ou PNG, ou em Shapefile, GeoPackage, GeoJSON ou KML
@@ -24,7 +25,7 @@ int main(int argc, char** argv) {
   // Ortofotos passam fácil dos 256 MB que o Qt aceita por padrão numa imagem.
   QImageReader::setAllocationLimit(4096);
 
-  QString arquivo, roteiro, captura, exportacao, imagem, gisArq, salvarEm;
+  QString arquivo, roteiro, captura, exportacao, imagem, gisArq, salvarEm, memorial;
   const QStringList args = app.arguments();
   for (int i = 1; i < args.size(); ++i) {
     if (args[i] == "--executar" && i + 1 < args.size()) roteiro = args[++i];
@@ -33,6 +34,7 @@ int main(int argc, char** argv) {
     else if (args[i] == "--imagem" && i + 1 < args.size()) imagem = args[++i];
     else if (args[i] == "--importar" && i + 1 < args.size()) gisArq = args[++i];
     else if (args[i] == "--salvar" && i + 1 < args.size()) salvarEm = args[++i];
+    else if (args[i] == "--memorial" && i + 1 < args.size()) memorial = args[++i];
     else arquivo = args[i];
   }
 
@@ -42,7 +44,12 @@ int main(int argc, char** argv) {
   if (!arquivo.isEmpty()) j.abrirArquivo(arquivo);
   if (!imagem.isEmpty() && !j.inserirImagem(imagem)) return 4;
   if (!gisArq.isEmpty() && !j.importarGis(gisArq)) return 5;
+  if (!memorial.isEmpty()) j.definirMemorialEm(memorial);
   if (!roteiro.isEmpty()) j.executarRoteiro(roteiro.split('|'));
+  if (!memorial.isEmpty() && exportacao.isEmpty() && captura.isEmpty() && salvarEm.isEmpty()) {
+    j.descartarAlteracoes();
+    return QFileInfo::exists(memorial) ? 0 : 7;
+  }
   if (!salvarEm.isEmpty()) {
     if (!j.gravarEm(salvarEm)) return 6;
     if (exportacao.isEmpty() && captura.isEmpty()) return 0;  // só gravar: fecha
