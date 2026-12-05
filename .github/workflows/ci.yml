@@ -239,6 +239,11 @@ jobs:
           "$APP" --executar "PL|0 0|10 0|10 10||VERTICES|T|" --salvar vert.alvs
           test "$(grep -c '^PONTO	VERTICES' vert.alvs)" = 3
           grep -q '^ATR	PONTO	V3' vert.alvs
+          # Exportar pontos em CSV PNEZD (lido de volta pelo mesmo programa).
+          "$APP" --executar "PL|500000 7500000|500010 7500000|500010 7500010||VERTICES|T|" --exportar pts.csv
+          grep -q '^V3,7500010.000,500010.000,' pts.csv
+          "$APP" --importar pts.csv --salvar pts.alvs
+          test "$(grep -c '^PONTO' pts.alvs)" = 3
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

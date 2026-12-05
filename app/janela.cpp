@@ -118,7 +118,7 @@ void Janela::montarMenus() {
   arquivo->addAction("Salvar &como (projeto ou DXF)…", QKeySequence::SaveAs, this, [this] { salvarComo(); });
   arquivo->addAction("Inserir &imagem de fundo…", this, [this] { escolherImagem(); });
   arquivo->addAction("Importar &GIS (Shapefile, GeoPackage, GeoJSON, KML)…", this, [this] { escolherGis(); });
-  arquivo->addAction("Exportar GIS (Shapefile, GeoPackage, GeoJSON, KML)…", this, [this] { escolherExportarGis(); });
+  arquivo->addAction("Exportar GIS (Shapefile, GeoPackage, GeoJSON, KML, pontos CSV)…", this, [this] { escolherExportarGis(); });
   arquivo->addAction("&Exportar PDF, SVG ou PNG…", QKeySequence::Print, this, [this] { exportar(); });
   arquivo->addSeparator();
   arquivo->addAction("Sai&r", QKeySequence::Quit, this, [this] { close(); });
@@ -590,20 +590,40 @@ bool Janela::exportarLandXml(const QString& caminho) {
 void Janela::escolherExportarGis() {
   QString filtro;
   const QString sugestao = arquivo_.isEmpty() ? "desenho.shp" : QFileInfo(arquivo_).path() + "/" + QFileInfo(arquivo_).completeBaseName() + ".shp";
-  QString c = QFileDialog::getSaveFileName(this, "Exportar GIS", sugestao, "Shapefile (*.shp);;GeoPackage (*.gpkg);;GeoJSON (*.geojson);;KML (*.kml);;LandXML: pontos e superfície (*.xml)", &filtro);
+  QString c = QFileDialog::getSaveFileName(this, "Exportar GIS", sugestao, "Shapefile (*.shp);;GeoPackage (*.gpkg);;GeoJSON (*.geojson);;KML (*.kml);;LandXML: pontos e superfície (*.xml);;Pontos PNEZD (*.csv)", &filtro);
   if (c.isEmpty()) return;
   const QString ext = filtro.startsWith("GeoJSON")      ? "geojson"
                       : filtro.startsWith("KML")        ? "kml"
                       : filtro.startsWith("GeoPackage") ? "gpkg"
                       : filtro.startsWith("LandXML")    ? "xml"
+                      : filtro.startsWith("Pontos")     ? "csv"
                                                         : "shp";
   if (QFileInfo(c).suffix().isEmpty()) c += "." + ext;
   exportarGis(c);
   depoisDoComando();
 }
 
+bool Janela::exportarPontosCsv(const QString& caminho) {
+  // PNEZD com vírgula separadora e ponto decimal (o que o Civil 3D, coletoras e GPS de RTK leem).
+  const auto pontos = levantamento::pontosDoDesenho(doc_, sessao_.selecao());
+  if (pontos.empty()) {
+    escrever("Não há pontos para exportar (crie com PONTO, VERTICES ou importe um .csv de pontos).");
+    return false;
+  }
+  QSaveFile f(caminho);
+  const std::string csv = levantamento::pontosParaCsv(pontos);
+  if (!f.open(QIODevice::WriteOnly) || f.write(csv.data(), qint64(csv.size())) != qint64(csv.size()) || !f.commit()) {
+    escrever("Não foi possível gravar " + caminho);
+    return false;
+  }
+  escrever(QString("%1 pontos gravados em %2 (PNEZD: ponto, norte, este, cota, descrição).").arg(pontos.size()).arg(caminho));
+  return true;
+}
+
 bool Janela::exportarGis(const QString& caminho) {
-  if (QFileInfo(caminho).suffix().toLower() == "xml") return exportarLandXml(caminho);
+  const QString sufixo = QFileInfo(caminho).suffix().toLower();
+  if (sufixo == "xml") return exportarLandXml(caminho);
+  if (sufixo == "csv" || sufixo == "txt") return exportarPontosCsv(caminho);
   gis::OpcoesExportacao o;
   o.fuso = sessao_.fuso;
   o.hemisferio = sessao_.hemisferio;

@@ -35,6 +35,7 @@ class Janela : public QMainWindow {
   /// Exporta os selecionados (ou tudo) para Shapefile, GeoJSON ou KML, pelo tipo do arquivo.
   bool exportarGis(const QString& caminho);
   bool exportarLandXml(const QString& caminho);
+  bool exportarPontosCsv(const QString& caminho);
   /// Grava no caminho (.alvs = projeto completo; .dxf = DXF R12) e passa a usá-lo como arquivo atual.
   bool gravarEm(const QString& caminho);
 
