@@ -140,6 +140,9 @@ jobs:
           # Mapa de declividade.
           "$APP" --importar tests/dados/terreno.csv --executar "DECLIVIDADE|T|" --salvar declividade.alvs
           grep -q 'DECLIVIDADE 8-20% ondulado' declividade.alvs
+          # Texto e retângulo pela linha de comando.
+          "$APP" --executar "RET|0 0|@100 50|TEXTO 6|10 30|Área de estudo|Escala 1:1000|" --salvar texto.alvs
+          grep -q 'Escala 1:1000' texto.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

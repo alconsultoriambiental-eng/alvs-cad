@@ -55,6 +55,8 @@ const std::vector<Comando>& comandos() {
       {"linha", {"L", "LINE", "LINHA"}, "Desenhar linhas, segmento a segmento"},
       {"polilinha", {"PL", "PLINE", "POLILINHA"}, "Desenhar polilinha (C fecha)"},
       {"circulo", {"C", "CIRCLE", "CIRCULO"}, "Círculo por centro e raio"},
+      {"retangulo", {"REC", "RECTANG", "RECTANGLE", "RETANGULO", "RET"}, "Retângulo por dois cantos opostos (polilinha fechada)"},
+      {"texto", {"T", "TEXT", "TEXTO", "DT", "DTEXT", "MT", "MTEXT"}, "Texto de uma ou mais linhas no ponto clicado (TEXTO altura rotação)"},
       {"distancia", {"DI", "DIST", "DISTANCIA"}, "Medir distância, azimute, rumo, Δx e Δy entre dois pontos"},
       {"coordenada", {"ID", "COORDENADA"}, "Ler as coordenadas de um ponto"},
       {"area", {"AA", "AREA"}, "Medir área e perímetro por pontos"},
