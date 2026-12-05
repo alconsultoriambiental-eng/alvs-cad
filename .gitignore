@@ -7,3 +7,4 @@ out/
 CMakeUserPresets.json
 .DS_Store
 tela.png
+.claude/settings.local.json
