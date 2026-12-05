@@ -235,6 +235,10 @@ jobs:
           # Dividir área: o quadrado de 100 x 100 vira dois lotes (2.500 e 7.500 m²).
           "$APP" --executar "PL|0 0|100 0|100 100|0 100|F|DIVIDIRAREA 2500|T||0 0|100 0|50 10" --salvar div.alvs
           test "$(grep -c '^POLI' div.alvs)" = 2
+          # Vértices: três pontos (V1 a V3) nos vértices da polilinha.
+          "$APP" --executar "PL|0 0|10 0|10 10||VERTICES|T|" --salvar vert.alvs
+          test "$(grep -c '^PONTO	VERTICES' vert.alvs)" = 3
+          grep -q '^ATR	PONTO	V3' vert.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

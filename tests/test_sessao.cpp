@@ -6,6 +6,7 @@
 #include "alvs/comandos/sessao.hpp"
 #include "alvs/documento/hachura.hpp"
 #include "alvs/documento/operacoes.hpp"
+#include "alvs/levantamento/pontos.hpp"
 #include "teste.hpp"
 
 using namespace alvs;
@@ -1178,4 +1179,28 @@ TESTE("Sessão: DIVIDIRAREA separa a área pedida por reta paralela; U desfaz") 
   s.texto("50 10");
   VERIFICA(contem(s.consumirMensagens(), "precisa ser menor"));
   VERIFICA(d.entidades().size() == 1);
+}
+
+TESTE("Sessão: VERTICES cria pontos numerados nos vértices sem repetir; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "LOTES", 256, doc::Polilinha{{{0, 0}, {10, 0}, {10, 10}, {0, 10}}, {0, 0, 0, 0}, true, 0}});
+  d.adicionar({0, "CERCA", 256, doc::Linha{{10, 10}, {20, 10}, 0, 0}});  // (10,10) já existe
+  s.texto("VERTICES");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "5 pontos criados (V1 a V5) na camada VERTICES."));
+  const auto pts = levantamento::pontosDoDesenho(d);
+  VERIFICA(pts.size() == 5);
+  VERIFICA(pts[0].id == "V1" && pts[0].descricao == "LOTES");
+  VERIFICA(pts[4].id == "V5" && pts[4].e == 20 && pts[4].descricao == "CERCA");
+  // Outra vez só na linha: a numeração continua.
+  s.texto("VERTICES");
+  s.ponto({15, 10});
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "(V6 a V7)"));
+  s.texto("U");
+  s.texto("U");
+  VERIFICA(levantamento::pontosDoDesenho(d).empty());
 }

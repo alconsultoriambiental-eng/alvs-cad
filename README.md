@@ -50,6 +50,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     linhas importadas de GIS ou GPS com milhares de pontos; a linha nova não se afasta da original mais que a tolerância.
   - Dividir área (DIVIDIRAREA m²): selecione o lote, Enter, dê a direção do corte (dois pontos) e clique do lado que
     fica com a área pedida; o lote vira dois, cortado por uma reta paralela à direção (desmembramento).
+  - Vértices (VERTICES): cria um ponto numerado (V1, V2...) em cada vértice das linhas e polilinhas selecionadas,
+    sem repetir, na camada VERTICES; com TABELAPONTOS vira a tabela de coordenadas.
   - Alinhar (AL): selecione, Enter, e dê dois pares de pontos (origem e destino); o desenho é movido e girado para
     encaixar, e com S também escalado. Útil para levar um croqui ou planta para as coordenadas certas.
   - Copiar propriedades (MA): selecione os objetos que vão mudar, Enter, e clique no modelo; eles passam para a
