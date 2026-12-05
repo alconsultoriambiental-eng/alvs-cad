@@ -204,6 +204,49 @@ TESTE("Sessão: RET desenha retângulo fechado por dois cantos, também com @lar
   VERIFICA(d.entidades().size() == 1);
 }
 
+TESTE("Sess\xC3\xA3o: TIN tamb\xC3\xA9m usa curvas de n\xC3\xADvel desenhadas com cota (ELEVACAO)") {
+  doc::Documento d;
+  Sessao s(d);
+  // Duas curvas retas: cota 100 em y = 0 e cota 110 em y = 10. Sem pontos soltos.
+  s.texto("PL");
+  for (const char* p : {"0 0", "10 0", "20 0"}) s.texto(p);
+  s.texto("");
+  s.texto("ELEVACAO 100");
+  s.texto("U");
+  s.texto("");
+  s.texto("PL");
+  for (const char* p : {"0 10", "10 10", "20 10"}) s.texto(p);
+  s.texto("");
+  s.texto("ELEVACAO 110");
+  s.texto("U");
+  s.texto("");
+  s.consumirMensagens();
+  s.texto("TIN");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "6 v\xC3\xA9rtices de curvas de n\xC3\xADvel"));
+  size_t arestas = 0;
+  for (const auto& e : d.entidades())
+    if (e.camada == "TIN")
+      if (const auto* l = std::get_if<doc::Linha>(&e.g)) {
+        ++arestas;
+        // Cada ponta tem a cota da sua curva.
+        VERIFICA(std::abs(l->za - (l->a.y < 5 ? 100 : 110)) < 1e-9);
+        VERIFICA(std::abs(l->zb - (l->b.y < 5 ? 100 : 110)) < 1e-9);
+      }
+  VERIFICA(arestas > 0);
+  // Curvas sem cota (elevação 0) não formam superfície.
+  doc::Documento d2;
+  Sessao s2(d2);
+  s2.texto("REC");
+  s2.texto("0 0");
+  s2.texto("10 10");
+  s2.texto("TIN");
+  s2.texto("T");
+  s2.texto("");
+  VERIFICA(contem(s2.consumirMensagens(), "curvas de n\xC3\xADvel com cota"));
+}
+
 TESTE("Sess\xC3\xA3o: ELEVACAO d\xC3\xA1 a cota a pontos, linhas e polilinhas, e um desfazer volta tudo") {
   doc::Documento d;
   Sessao s(d);

@@ -3673,6 +3673,20 @@ void Sessao::gerarSuperficie() {
   for (doc::Id id : selecao_)
     if (const auto* e = doc_.procurar(id))
       if (const auto* q = std::get_if<doc::Ponto>(&e->g)) { p.push_back(q->p); z.push_back(q->z); }
+  // Curvas de nível desenhadas (polilinhas ou linhas com cota, veja ELEVACAO) também entram com seus vértices.
+  // No PERFIL e nas SEÇÕES, a linha ou polilinha serve de eixo: ali só os pontos formam a superfície.
+  size_t deCurvas = 0;
+  if (atual_ != "perfil" && atual_ != "secoes")
+    for (doc::Id id : selecao_)
+      if (const auto* e = doc_.procurar(id)) {
+        if (const auto* pl = std::get_if<doc::Polilinha>(&e->g); pl && pl->elevacao != 0) {
+          for (auto q : pl->v) { p.push_back(q); z.push_back(pl->elevacao); ++deCurvas; }
+        } else if (const auto* l = std::get_if<doc::Linha>(&e->g); l && (l->za != 0 || l->zb != 0)) {
+          p.push_back(l->a); z.push_back(l->za);
+          p.push_back(l->b); z.push_back(l->zb);
+          deCurvas += 2;
+        }
+      }
   // PERFIL: o eixo é a primeira linha ou polilinha da seleção.
   std::vector<geo::Vec2> eixo;
   geo::Vec2 mn{std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}, mx = mn * -1.0;
@@ -3694,7 +3708,7 @@ void Sessao::gerarSuperficie() {
     }
   if (atual_ == "perfil" && eixo.empty()) { escrever("Selecione também o eixo do perfil: uma linha ou polilinha."); encerrar(); return; }
   if (atual_ == "secoes" && eixo.empty()) { escrever("Selecione também o eixo das seções: uma linha ou polilinha."); encerrar(); return; }
-  if (p.size() < 3) { escrever("Selecione pelo menos três pontos com cota (importe com IMPORTAR um .csv de pontos)."); encerrar(); return; }
+  if (p.size() < 3) { escrever("Selecione pelo menos três pontos com cota (importe com IMPORTAR um .csv de pontos) ou curvas de n\xC3\xADvel com cota (ELEVACAO)."); encerrar(); return; }
   const auto tin = superficie::triangular(p, z, tinArestaMaxima);
   if (tin.t.empty()) { escrever("Não deu para formar triângulos: os pontos estão alinhados ou a aresta máxima é pequena demais."); encerrar(); return; }
   const std::string limite = tinArestaMaxima > 0 ? " (aresta máxima " + nf(tinArestaMaxima, 2) + ")" : "";
@@ -3753,7 +3767,7 @@ void Sessao::gerarSuperficie() {
     }
     doc_.confirmar();
     escrever("TIN com " + std::to_string(tin.t.size()) + " triângulos e " + std::to_string(as.size()) + " arestas na camada TIN, de " +
-             std::to_string(tin.p.size()) + " pontos" + limite + ".");
+             std::to_string(tin.p.size()) + " pontos" + (deCurvas ? " (" + std::to_string(deCurvas) + " v\xC3\xA9rtices de curvas de n\xC3\xADvel)" : std::string()) + limite + ".");
     encerrar();
     return;
   }
