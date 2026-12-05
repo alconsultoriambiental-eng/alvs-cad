@@ -10,6 +10,7 @@
 
 #include "alvs/documento/documento.hpp"
 #include "alvs/documento/aderencia.hpp"
+#include "alvs/documento/alcas.hpp"
 #include "alvs/documento/operacoes.hpp"
 #include "alvs/geodesia/utm.hpp"
 
@@ -55,6 +56,16 @@ class Sessao {
   /// Prévia do comando de edição com o cursor neste ponto (mover, copiar, girar, escala, espelhar).
   std::optional<doc::Afim> previa(geo::Vec2 cursor) const;
 
+  // ---------------------------------------------------------------- alças (grips)
+  /// Acima disto, os objetos selecionados não mostram alças (como GRIPOBJLIMIT do AutoCAD).
+  static constexpr size_t LIMITE_ALCAS = 200;
+  /// As alças estão visíveis (seleção pequena, sem comando, ou esticando uma)?
+  bool mostraAlcas() const { return (atual_.empty() || atual_ == "esticar") && !selecao_.empty() && selecao_.size() <= LIMITE_ALCAS; }
+  /// Alça sendo arrastada: objeto e índice.
+  std::optional<std::pair<doc::Id, size_t>> alcaAtiva() const { return alca_; }
+  /// Objeto como fica se a alça ativa for solta no cursor.
+  std::optional<doc::Geometria> previaAlca(geo::Vec2 cursor) const;
+
   bool orto = false;
   bool aderencia = true;
   /// Quais aderências estão ligadas (comando OS com o nome do modo liga e desliga cada uma).
@@ -90,6 +101,7 @@ class Sessao {
   void aceitarPonto(geo::Vec2 p);
   void relatarDistancia(geo::Vec2 a, geo::Vec2 b);
   bool ehCanto(const std::string& id) const;
+  std::optional<std::pair<doc::Id, size_t>> alcaEm(geo::Vec2 p) const;
   void textoCanto(const std::string& s, const std::string& opc);
   void pontoCanto(geo::Vec2 p);
 
@@ -102,6 +114,7 @@ class Sessao {
   std::optional<geo::Vec2> canto_;
   double distDeslocar_ = 0;
   std::optional<doc::Id> objDeslocar_;
+  std::optional<std::pair<doc::Id, size_t>> alca_;
   // Aparar, estender, concordar e chanfrar: primeira linha escolhida e medidas (guardadas entre usos).
   std::optional<doc::Id> objCanto_;
   geo::Vec2 cliqueCanto_;

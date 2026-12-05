@@ -221,6 +221,32 @@ void Planta::paintEvent(QPaintEvent*) {
     }
   }
 
+  // Alças dos selecionados: quadrados azuis; a que está sendo arrastada fica vermelha.
+  if (sessao_.mostraAlcas()) {
+    const auto ativa = sessao_.alcaAtiva();
+    if (ativa && cursor_) {
+      if (auto prev = sessao_.previaAlca(*cursor_)) {
+        QPen p(QColor(255, 255, 255, 150));
+        p.setCosmetic(true);
+        g.setPen(p);
+        desenhar(*prev);
+      }
+    }
+    g.setPen(QPen(QColor(20, 40, 90), 1));
+    for (doc::Id id : sel) {
+      const doc::Entidade* e = doc_.procurar(id);
+      if (!e) continue;
+      const auto pts = doc::alcas(e->g);
+      for (size_t i = 0; i < pts.size(); ++i) {
+        const bool quente = ativa && ativa->first == id && ativa->second == i;
+        g.setBrush(quente ? QColor(230, 60, 60) : QColor(60, 130, 255));
+        const QPointF t = paraTela(pts[i]);
+        g.drawRect(QRectF(t.x() - 4, t.y() - 4, 8, 8));
+      }
+    }
+    g.setBrush(Qt::NoBrush);
+  }
+
   // Janela de seleção: azul contínua (janela, da esquerda para a direita) ou verde tracejada (cruzamento).
   if (auto canto = sessao_.cantoJanela(); canto && cursor_) {
     const bool cruzando = cursor_->x < canto->x;

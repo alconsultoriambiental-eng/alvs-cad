@@ -51,6 +51,7 @@ std::string Sessao::aviso() const {
     return "Clique do lado para onde deslocar:";
   }
   if (etapa_ == Etapa::ApagarOriginais) return "Apagar os originais? [Sim/Não] <Não>:";
+  if (atual_ == "esticar") return "Novo ponto da alça (Esc cancela):";
   if (atual_ == "aparar") return "Clique no trecho a aparar (Enter conclui):";
   if (atual_ == "estender") return "Clique perto da ponta a estender (Enter conclui):";
   if (atual_ == "concordar") {
@@ -78,7 +79,8 @@ std::string Sessao::aviso() const {
 bool Sessao::mostraElastico() const {
   if (pts_.empty()) return false;
   if (ehEdicao(atual_)) return etapa_ == Etapa::Pontos;
-  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo";
+  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" ||
+         atual_ == "esticar";
 }
 
 void Sessao::cancelar() {
@@ -98,13 +100,14 @@ void Sessao::cancelar() {
 
 void Sessao::encerrar() {
   if (ehEdicao(atual_)) selecao_.clear();
-  if (!atual_.empty()) ultimo_ = atual_;
+  if (!atual_.empty() && atual_ != "esticar") ultimo_ = atual_;  // Enter não repete o arraste de alça
   atual_.clear();
   pts_.clear();
   etapa_ = Etapa::Pontos;
   canto_.reset();
   objDeslocar_.reset();
   objCanto_.reset();
+  alca_.reset();
 }
 
 void Sessao::texto(const std::string& entrada) {
@@ -229,6 +232,16 @@ void Sessao::texto(const std::string& entrada) {
 }
 
 void Sessao::ponto(geo::Vec2 p) {
+  // Clique numa alça de um objeto selecionado (sem comando): começa a esticar.
+  if (atual_.empty() && !canto_ && mostraAlcas()) {
+    if (auto a = alcaEm(p)) {
+      alca_ = a;
+      atual_ = "esticar";
+      etapa_ = Etapa::Pontos;
+      pts_ = {doc::alcas(doc_.procurar(a->first)->g)[a->second]};
+      return;
+    }
+  }
   if (atual_.empty() || etapa_ == Etapa::Selecionar) {
     selecionarEm(p);
     return;
@@ -378,6 +391,16 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   if (orto && !pts_.empty() && atual_ != "circulo") p = ortogonal(pts_.back(), p);
   if (ehCanto(atual_)) {
     pontoCanto(p);
+    return;
+  }
+  if (atual_ == "esticar") {
+    const doc::Entidade* e = alca_ ? doc_.procurar(alca_->first) : nullptr;
+    const auto g = e ? doc::moverAlca(e->g, alca_->second, p) : std::nullopt;
+    if (!g) { escrever("Assim o objeto ficaria degenerado; escolha outro ponto."); return; }
+    doc_.iniciar("Esticar");
+    doc_.substituir(alca_->first, *g);
+    doc_.confirmar();
+    encerrar();  // a seleção continua, para editar outra alça
     return;
   }
   if (ehEdicao(atual_) || atual_ == "deslocar") {
@@ -655,6 +678,29 @@ std::optional<doc::Afim> Sessao::previa(geo::Vec2 cursor) const {
   if (atual_ == "escala") return doc::Afim::escala(base, geo::distancia(base, cursor));
   if (atual_ == "espelhar") return doc::Afim::espelho(base, cursor);
   return std::nullopt;
+}
+
+// ------------------------------------------------------------------ alças
+
+std::optional<std::pair<doc::Id, size_t>> Sessao::alcaEm(geo::Vec2 p) const {
+  std::optional<std::pair<doc::Id, size_t>> melhor;
+  double dMelhor = tolerancia;
+  for (doc::Id id : selecao_) {
+    const doc::Entidade* e = doc_.procurar(id);
+    if (!e || !editavel(*e)) continue;
+    const auto pts = doc::alcas(e->g);
+    for (size_t i = 0; i < pts.size(); ++i) {
+      const double d = geo::distancia(p, pts[i]);
+      if (d <= dMelhor) { dMelhor = d; melhor = std::pair{id, i}; }
+    }
+  }
+  return melhor;
+}
+
+std::optional<doc::Geometria> Sessao::previaAlca(geo::Vec2 cursor) const {
+  if (atual_ != "esticar" || !alca_) return std::nullopt;
+  const doc::Entidade* e = doc_.procurar(alca_->first);
+  return e ? doc::moverAlca(e->g, alca_->second, cursor) : std::nullopt;
 }
 
 // ------------------------------------------------------------------ aparar, estender, concordar, chanfrar
