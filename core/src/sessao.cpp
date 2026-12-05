@@ -122,7 +122,9 @@ std::string Sessao::aviso() const {
   if (atual_ == "arco" && arcoCentro_) return n == 0 ? "Centro do arco:" : (n == 1 ? "In\xC3\xAD""cio do arco (d\xC3\xA1 o raio):" : "Fim do arco (sentido anti-hor\xC3\xA1rio; s\xC3\xB3 a dire\xC3\xA7\xC3\xA3o conta):");
   if (atual_ == "arco") return n == 0 ? "Início do arco ou [C = centro, início e fim]:" : (n == 1 ? "Ponto do arco:" : "Fim do arco:");
   if (atual_ == "elipse") return n == 0 ? "Centro da elipse:" : (n == 1 ? "Fim do primeiro eixo:" : "Outro semieixo (número ou ponto):");
-  if (atual_ == "poligono") return n == 0 ? "Centro do polígono de " + std::to_string(poligonoLados) + " lados:" : "Vértice (ou raio):";
+  if (atual_ == "poligono" && poligonoModo_ == 2) return n == 0 ? "Primeira ponta do lado:" : "Segunda ponta do lado (ou comprimento; o pol\xC3\xADgono fica \xC3\xA0 esquerda):";
+  if (atual_ == "poligono" && poligonoModo_ == 1) return n == 0 ? "Centro do pol\xC3\xADgono circunscrito de " + std::to_string(poligonoLados) + " lados:" : "Meio de um lado (ou raio do c\xC3\xADrculo inscrito):";
+  if (atual_ == "poligono") return n == 0 ? "Centro do polígono de " + std::to_string(poligonoLados) + " lados ou [C = circunscrito, L = pelo lado]:" : "Vértice (ou raio):";
   if (atual_ == "carimbo") return "Canto inferior esquerdo da folha " + folhaFormato + " em 1:" + nf(folhaEscala, 0) + ":";
   if (atual_ == "ponto") return "Ponto (clique, x y ou x y z; cota " + nf(pontoCota, 3) + "; Enter conclui):";
   if (atual_ == "norte") return "Ponto da seta do norte (escala 1:" + nf(folhaEscala, 0) + "):";
@@ -199,6 +201,7 @@ void Sessao::encerrar() {
   copiaEdicao_ = false;
   arcoCentro_ = false;
   circuloModo_ = 0;
+  poligonoModo_ = 0;
 }
 
 void Sessao::texto(const std::string& entrada) {
@@ -477,11 +480,15 @@ void Sessao::texto(const std::string& entrada) {
     escrever("São precisos pelo menos 3 pontos para fechar.");
     return;
   }
+  if (atual_ == "poligono" && pts_.empty() && (opc == "C" || opc == "I" || opc == "L" || opc == "E" || opc == "LADO" || opc == "EDGE")) {
+    poligonoModo_ = opc == "C" ? 1 : opc == "I" ? 0 : 2;
+    return;
+  }
   if (atual_ == "poligono" && pts_.size() == 1 && s.find_first_of(" ;") == std::string::npos) {
     const double r = numeroDigitado(s);
     if (std::isfinite(r)) {
-      if (!(r > 0)) { escrever("O raio precisa ser maior que zero."); return; }
-      aceitarPonto(pts_[0] + geo::Vec2{0, r});  // vértice para cima
+      if (!(r > 0)) { escrever(poligonoModo_ == 2 ? "O lado precisa ser maior que zero." : "O raio precisa ser maior que zero."); return; }
+      aceitarPonto(pts_[0] + (poligonoModo_ == 2 ? geo::Vec2{r, 0} : geo::Vec2{0, r}));  // lado na horizontal; vértice (ou meio do lado) para cima
       return;
     }
   }
@@ -993,9 +1000,20 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   }
   if (atual_ == "poligono") {
     if (pts_.empty()) { pts_.push_back(p); return; }
-    const geo::Vec2 c = pts_[0], v = p - c;
+    if (geo::quase(pts_[0], p)) { escrever(poligonoModo_ == 2 ? "As pontas do lado coincidem." : "O ponto coincide com o centro."); return; }
+    const double meioAngulo = geo::PI / poligonoLados;
+    geo::Vec2 c = pts_[0], v = p - c;
+    if (poligonoModo_ == 1) {
+      // Circunscrito: o clique é o meio de um lado; o vértice fica meio ângulo adiante, a apótema ÷ cos.
+      v = geo::girar(v, meioAngulo) / std::cos(meioAngulo);
+    } else if (poligonoModo_ == 2) {
+      // Pelo lado: o centro fica à esquerda do lado, à distância da apótema.
+      const geo::Vec2 lado = p - pts_[0];
+      const double apotema = geo::norma(lado) / (2 * std::tan(meioAngulo));
+      c = (pts_[0] + p) * 0.5 + geo::perpendicular(geo::unitario(lado)) * apotema;
+      v = pts_[0] - c;
+    }
     const double r = geo::norma(v);
-    if (!(r > 0)) { escrever("O vértice coincide com o centro."); return; }
     doc::Polilinha pl;
     for (int k = 0; k < poligonoLados; ++k) {
       const double t = 2 * geo::PI * k / poligonoLados, co = std::cos(t), si = std::sin(t);

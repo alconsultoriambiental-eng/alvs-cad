@@ -1634,3 +1634,32 @@ TESTE("Sessão: O com a opção A apaga o original (e a opção fica valendo); U
   s.texto("");
   VERIFICA(d.entidades().size() == 2);
 }
+
+TESTE("Sessão: POLIGONO circunscrito (C) e pelo lado (L); a opção não fica para o próximo") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("POLIGONO 4");
+  VERIFICA(contem({s.aviso()}, "C = circunscrito, L = pelo lado"));
+  s.texto("C");
+  s.texto("0 0");
+  s.texto("5");  // círculo inscrito de raio 5: quadrado de lado 10
+  const auto& q = std::get<doc::Polilinha>(d.entidades()[0].g);
+  PERTO(std::abs(doc::areaDe(d.entidades()[0].g)), 100.0, 1e-9);
+  PERTO(std::max(q.v[0].x, q.v[0].y), 5.0, 1e-9);
+  // Hexágono pelo lado (0,0)-(10,0): fica para cima (à esquerda do lado), com área 3√3/2 · 10².
+  s.texto("POLIGONO 6");
+  s.texto("L");
+  s.texto("0 0");
+  s.texto("10");
+  const auto& h = std::get<doc::Polilinha>(d.entidades()[1].g);
+  PERTO(h.v[0].x, 0.0, 1e-9);
+  PERTO(h.v[1].x, 10.0, 1e-9);
+  PERTO(h.v[1].y, 0.0, 1e-9);
+  PERTO(std::abs(doc::areaDe(d.entidades()[1].g)), 1.5 * std::sqrt(3.0) * 100, 1e-9);
+  for (const auto& v : h.v) VERIFICA(v.y >= -1e-9);
+  // Sem opção: inscrito pelo vértice, como antes.
+  s.texto("POLIGONO 4");
+  s.texto("0 0");
+  s.texto("5");
+  PERTO(std::abs(doc::areaDe(d.entidades()[2].g)), 50.0, 1e-9);
+}
