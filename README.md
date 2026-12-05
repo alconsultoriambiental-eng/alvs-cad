@@ -26,6 +26,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     linha, arco e polilinha até o próximo objeto; concordar (FILLET) e chanfrar (CHAMFER) duas linhas, ou todos os vértices de uma polilinha (clique nela).
   - Texto (T/TEXTO altura rotação): uma ou mais linhas no ponto clicado, cada Enter desce uma linha (como o DTEXT);
     retângulo (REC/RET) por dois cantos, também com @largura altura.
+  - Arco (A/ARCO) por três pontos (início, ponto do arco, fim) e polígono regular (POL/POLIGONO lados) inscrito,
+    por centro e vértice ou raio digitado.
   - Matriz (AR/ARRAY): retangular (linhas, colunas e espaçamentos) e polar (centro, itens, ângulo).
   - Cotas (DLI/DIMLINEAR e DAL/DIMALIGNED) no estilo da NBR 10126: linhas de chamada afastadas, traços oblíquos e valor com vírgula decimal; DIMSCALE N ajusta à escala 1:N da folha e DIMDEC n às casas decimais.
   - Quebrar (BR/BREAK; @ no segundo ponto quebra no ponto; QP/BREAKATPOINT) e unir (J/JOIN): linhas colineares viram uma linha; linhas, arcos e polilinhas abertas encadeados viram uma polilinha.

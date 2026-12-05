@@ -197,3 +197,88 @@ TESTE("Sessão: RET desenha retângulo fechado por dois cantos, também com @lar
   VERIFICA(contem(s.consumirMensagens(), "sem largura ou sem altura"));
   VERIFICA(d.entidades().size() == 1);
 }
+
+TESTE("Sessão: ARCO por três pontos, nos dois sentidos, e recusa pontos alinhados") {
+  doc::Documento d;
+  Sessao s(d);
+  // Anti-horário: (10,0) → (0,10) → (−10,0), semicírculo de cima.
+  s.texto("A");
+  s.texto("10 0");
+  s.texto("0 10");
+  s.texto("-10 0");
+  // Horário: (−10,0) → (0,−10)… não: passando por (0,10) ao contrário é o mesmo arco.
+  s.texto("A");
+  s.texto("-10 0");
+  s.texto("0 10");
+  s.texto("10 0");
+  VERIFICA(d.entidades().size() == 2);
+  for (const auto& e : d.entidades()) {
+    const auto* a = std::get_if<doc::Arco>(&e.g);
+    VERIFICA(a != nullptr);
+    if (!a) continue;
+    PERTO(a->r, 10.0, 1e-9);
+    PERTO(a->anguloInicial, 0.0, 1e-9);
+    PERTO(a->anguloFinal, 180.0, 1e-9);
+  }
+  VERIFICA(contem(s.consumirMensagens(), "comprimento 31,416"));
+  s.texto("A");
+  s.texto("0 0");
+  s.texto("1 1");
+  s.texto("2 2");
+  VERIFICA(contem(s.consumirMensagens(), "alinhados"));
+  VERIFICA(s.emComando());
+  s.cancelar();
+  VERIFICA(d.entidades().size() == 2);
+}
+
+TESTE("Sessão: POLIGONO regular inscrito por centro e vértice, ou por raio digitado") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("POLIGONO 4");
+  s.texto("0 0");
+  s.texto("10 0");
+  VERIFICA(d.entidades().size() == 1);
+  if (!d.entidades().empty()) {
+    const auto* pl = std::get_if<doc::Polilinha>(&d.entidades()[0].g);
+    VERIFICA(pl && pl->fechada && pl->v.size() == 4);
+    if (pl) {
+      PERTO(geo::area(pl->v), 200.0, 1e-9);
+      PERTO(pl->v[1].y, 10.0, 1e-9);
+    }
+  }
+  s.texto("POL");  // os lados ficam: 4
+  s.texto("0 0");
+  s.texto("5");
+  VERIFICA(d.entidades().size() == 2);
+  if (d.entidades().size() == 2) {
+    const auto* pl = std::get_if<doc::Polilinha>(&d.entidades()[1].g);
+    VERIFICA(pl && pl->v.size() == 4);
+    if (pl) PERTO(pl->v[0].y, 5.0, 1e-12);
+  }
+  s.consumirMensagens();
+  s.texto("POLIGONO 2");
+  VERIFICA(contem(s.consumirMensagens(), "Use POLIGONO"));
+  VERIFICA(!s.emComando());
+}
+
+TESTE("Sessão: no raio do círculo, \"x y\" é ponto (não o número sem espaços)") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("C");
+  s.texto("0 0");
+  s.texto("10 0");
+  VERIFICA(d.entidades().size() == 1);
+  if (!d.entidades().empty()) {
+    const auto* c = std::get_if<doc::Circulo>(&d.entidades()[0].g);
+    VERIFICA(c != nullptr);
+    if (c) PERTO(c->r, 10.0, 1e-12);
+  }
+  s.texto("C");
+  s.texto("0 0");
+  s.texto("7,5");
+  VERIFICA(d.entidades().size() == 2);
+  if (d.entidades().size() == 2) {
+    const auto* c = std::get_if<doc::Circulo>(&d.entidades()[1].g);
+    if (c) PERTO(c->r, 7.5, 1e-12);
+  }
+}
