@@ -163,6 +163,7 @@ std::string Sessao::aviso() const {
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
   if (atual_ == "coordenada") return "Ponto:";
   if (atual_ == "contorno") return "Clique dentro da área fechada (Enter conclui):";
+  if (atual_ == "semelhantes") return "Clique no objeto modelo (mesmo tipo e mesma camada):";
   if (atual_ == "marcacentro") return "Clique no c\xC3\xADrculo ou arco (Enter conclui):";
   if (atual_ == "incluirvertice") return "Clique no trecho da polilinha onde entra o v\xC3\xA9rtice (Enter conclui):";
   if (atual_ == "tirarvertice") return "Clique no v\xC3\xA9rtice a tirar (Enter conclui):";
@@ -315,6 +316,13 @@ void Sessao::texto(const std::string& entrada) {
     const auto p = interpretarPonto(s, std::nullopt);  // coordenada digitada vale como clique
     if (p.ok) aceitarPonto(p.p);
     else escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if (atual_ == "semelhantes") {
+    if (s.empty()) { encerrar(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever(p.erro);
     return;
   }
   if (atual_ == "marcacentro") {
@@ -1180,6 +1188,20 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     doc_.confirmar();
     if (const auto* t = std::get_if<doc::Texto>(&partes.back())) escrever("Cota: " + t->conteudo);
     encerrar();
+    return;
+  }
+  if (atual_ == "semelhantes") {
+    const auto id = objetoEm(p);
+    const auto* m = id ? doc_.procurar(*id) : nullptr;
+    if (!m) { escrever("A\xC3\xAD n\xC3\xA3o h\xC3\xA1 objeto: clique em cima de um."); return; }
+    const std::string camada = m->camada;
+    const size_t tipo = m->g.index();
+    std::vector<doc::Id> ids;
+    for (const auto& e : doc_.entidades())
+      if (e.g.index() == tipo && e.camada == camada && editavel(e)) ids.push_back(e.id);
+    selecao_.clear();
+    acrescentar(ids, "semelhan\xC3\xA7a");
+    encerrar();  // a seleção fica, pronta para o próximo comando
     return;
   }
   if (atual_ == "marcacentro") {
