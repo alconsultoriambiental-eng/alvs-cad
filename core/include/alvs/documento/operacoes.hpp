@@ -72,4 +72,9 @@ std::vector<Geometria> explodir(const Geometria& g);
 /// DIVIDIR ou MEDIR, que contam a partir do início. Outros tipos: nullopt (arco e círculo são sempre anti-horários).
 std::optional<Geometria> inverter(const Geometria& g);
 
+/// Alonga (delta > 0) ou encurta (delta < 0) a ponta mais próxima de `perto` de uma linha, de um arco (ao longo
+/// da curva) ou de uma polilinha aberta cujo trecho da ponta seja reto. nullopt se o objeto não serve, se o
+/// trecho sumiria (comprimento ≤ 0) ou se o arco passaria de uma volta.
+std::optional<Geometria> alongar(const Geometria& g, geo::Vec2 perto, double delta);
+
 }  // namespace alvs::doc

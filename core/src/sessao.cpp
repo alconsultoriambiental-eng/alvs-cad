@@ -83,6 +83,10 @@ std::string Sessao::aviso() const {
   if (atual_ == "ponto") return "Ponto (clique, x y ou x y z; cota " + nf(pontoCota, 3) + "; Enter conclui):";
   if (atual_ == "norte") return "Ponto da seta do norte (escala 1:" + nf(folhaEscala, 0) + "):";
   if (atual_ == "escalagrafica") return "Canto inferior esquerdo da escala gráfica (1:" + nf(folhaEscala, 0) + "):";
+  if (atual_ == "alongar") {
+    if (alongarDelta == 0) return "Quanto alongar (número; negativo encurta):";
+    return "Clique perto da ponta a " + std::string(alongarDelta > 0 ? "alongar " : "encurtar ") + nf(std::abs(alongarDelta), 3) + " (Enter conclui):";
+  }
   if (atual_ == "editartexto") {
     const auto* e = textoEditado_ ? doc_.procurar(*textoEditado_) : nullptr;
     const auto* t = e ? std::get_if<doc::Texto>(&e->g) : nullptr;
@@ -196,6 +200,20 @@ void Sessao::texto(const std::string& entrada) {
   if (atual_ == "deslocar" && etapa_ == Etapa::Objeto) {
     if (s.empty()) { encerrar(); return; }
     escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if (atual_ == "alongar") {
+    if (s.empty()) { encerrar(); return; }
+    if (s.find_first_of(" ;") == std::string::npos) {
+      const double d = numeroDigitado(s);
+      if (std::isfinite(d) && d != 0) { alongarDelta = d; return; }
+      escrever("Digite um número diferente de zero (negativo encurta).");
+      return;
+    }
+    if (alongarDelta == 0) { escrever("Digite primeiro quanto alongar."); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever(p.erro);
     return;
   }
   if (atual_ == "editartexto") {
@@ -584,6 +602,15 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     }
     if (!ok) { escrever("Use CARIMBO [A0 a A4] [escala, ex.: 1000 ou 1:1000]. Ex.: CARIMBO A1 1:2000"); encerrar(); return; }
   }
+  if (id == "alongar" && !args.empty()) {
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : NAN;
+    if (!std::isfinite(d) || d == 0) {
+      escrever("Use ALONGAR [distância diferente de zero; negativa encurta]. Ex.: ALONGAR 5");
+      encerrar();
+      return;
+    }
+    alongarDelta = d;
+  }
   if (id == "poligono" && !args.empty()) {
     long long n = 0;
     if (args.size() > 1 || !texto::lerInt(args[0], n) || n < 3 || n > 1024) {
@@ -746,6 +773,22 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   }
   if (atual_ == "ponto") {
     criarPonto(p, pontoCota);
+    return;
+  }
+  if (atual_ == "alongar") {
+    if (alongarDelta == 0) { escrever("Digite primeiro quanto alongar."); return; }
+    const auto id = objetoEm(p);
+    const auto* e = id ? doc_.procurar(*id) : nullptr;
+    if (!e) { escrever("Aí não há objeto: clique perto da ponta de uma linha, arco ou polilinha aberta."); return; }
+    auto g = doc::alongar(e->g, p, alongarDelta);
+    if (!g) {
+      escrever("Não dá para alongar este objeto nesta ponta (círculo, polilinha fechada ou com a ponta curva, ou o trecho sumiria).");
+      return;
+    }
+    doc_.iniciar(alongarDelta > 0 ? "Alongar" : "Encurtar");
+    doc_.substituir(*id, std::move(*g));
+    doc_.confirmar();
+    escrever("Comprimento agora " + nf(doc::comprimento(doc_.procurar(*id)->g), 3) + ".");
     return;
   }
   if (atual_ == "editartexto") {

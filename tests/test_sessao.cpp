@@ -629,3 +629,55 @@ TESTE("Sessão: INV inverte a seleção e U desfaz") {
   l = std::get_if<doc::Linha>(&d.entidades()[0].g);
   VERIFICA(l && l->a.x == 0);
 }
+
+TESTE("Alongar: linha, arco e polilinha aberta pela ponta mais próxima") {
+  auto l = doc::alongar(doc::Linha{{0, 0}, {10, 0}, 0, 0}, {9, 1}, 5);
+  const auto* li = l ? std::get_if<doc::Linha>(&*l) : nullptr;
+  VERIFICA(li && li->a.x == 0);
+  if (li) PERTO(li->b.x, 15.0, 1e-12);
+  l = doc::alongar(doc::Linha{{0, 0}, {10, 0}, 0, 0}, {1, 0}, -4);  // encurta pelo início
+  li = l ? std::get_if<doc::Linha>(&*l) : nullptr;
+  VERIFICA(li && li->b.x == 10);
+  if (li) PERTO(li->a.x, 4.0, 1e-12);
+  VERIFICA(!doc::alongar(doc::Linha{{0, 0}, {10, 0}, 0, 0}, {10, 0}, -10).has_value());  // sumiria
+  // Arco de raio 10 de 0° a 90°: alongar o fim em 10·π/2 leva a 180°.
+  auto a = doc::alongar(doc::Arco{{0, 0}, 10, 0, 90}, {0, 10}, 10 * geo::PI / 2);
+  const auto* ar = a ? std::get_if<doc::Arco>(&*a) : nullptr;
+  VERIFICA(ar && ar->anguloInicial == 0);
+  if (ar) PERTO(ar->anguloFinal, 180.0, 1e-9);
+  a = doc::alongar(doc::Arco{{0, 0}, 10, 0, 90}, {10, 0}, 10 * geo::PI / 4);  // pelo início: recua 45°
+  ar = a ? std::get_if<doc::Arco>(&*a) : nullptr;
+  if (ar) PERTO(ar->anguloInicial, -45.0, 1e-9);
+  VERIFICA(!doc::alongar(doc::Arco{{0, 0}, 10, 0, 270}, {0, -10}, 10 * geo::PI).has_value());  // passaria de uma volta
+  // Polilinha: só a ponta reta.
+  doc::Polilinha pl{{{0, 0}, {10, 0}, {10, 10}}, {0, 0, 0}, false, 0};
+  auto p = doc::alongar(pl, {10, 9}, 2);
+  const auto* pp = p ? std::get_if<doc::Polilinha>(&*p) : nullptr;
+  VERIFICA(pp && pp->v.size() == 3);
+  if (pp) PERTO(pp->v[2].y, 12.0, 1e-12);
+  pl.bulge = {0, 1, 0};
+  VERIFICA(!doc::alongar(pl, {10, 9}, 2).has_value());
+  VERIFICA(!doc::alongar(doc::Circulo{{0, 0}, 5}, {5, 0}, 1).has_value());
+}
+
+TESTE("Sessão: ALONGAR 5 alonga as pontas clicadas; número troca a distância; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Linha{{0, 0}, {100, 0}, 0, 0}});
+  s.texto("ALONGAR 5");
+  s.ponto({99, 0});
+  VERIFICA(contem(s.consumirMensagens(), "Comprimento agora 105"));
+  s.texto("-10");
+  VERIFICA(s.aviso().find("encurtar 10") != std::string::npos);
+  s.texto("0.5 0");  // coordenada digitada vale como clique
+  s.texto("");
+  VERIFICA(!s.emComando());
+  const auto* l = std::get_if<doc::Linha>(&d.entidades()[0].g);
+  VERIFICA(l != nullptr);
+  if (l) { PERTO(l->a.x, 10.0, 1e-9); PERTO(l->b.x, 105.0, 1e-9); }
+  s.texto("U");
+  l = std::get_if<doc::Linha>(&d.entidades()[0].g);
+  if (l) PERTO(l->a.x, 0.0, 1e-9);
+  s.texto("ALONGAR 0");
+  VERIFICA(!s.emComando());
+}
