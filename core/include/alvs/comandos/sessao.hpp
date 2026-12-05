@@ -85,6 +85,8 @@ class Sessao {
   int curvasMestra = 5;
   /// Cota de referência do comando VOLUME (NaN = cota de equilíbrio, em que corte = aterro).
   double volumeCota = 0;
+  /// Exagero vertical do comando PERFIL (escala vertical ÷ horizontal).
+  double perfilExagero = 10;
   /// Prévia da cota com o cursor na posição da linha de cota (depois das duas origens).
   std::vector<doc::Geometria> previaCota(geo::Vec2 cursor) const;
   /// Camada e cor dos objetos novos (comandos LA A nome e COR n).

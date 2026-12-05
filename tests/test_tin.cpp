@@ -242,3 +242,72 @@ TESTE("VOLUME pela linha de comando: cota digitada, equilíbrio e uso errado") {
   VERIFICA(saida.find("Use VOLUME") != std::string::npos);
   VERIFICA(d.entidades().size() == antes);  // só mede, não desenha
 }
+
+TESTE("Perfil: exato num plano, quebra fora da superfície e estacas acumuladas") {
+  // Plano z = 100 + 0,1 x + 0,05 y num quadrado 0..50.
+  std::vector<geo::Vec2> p;
+  std::vector<double> z;
+  for (int i = 0; i <= 5; ++i)
+    for (int j = 0; j <= 5; ++j) { p.push_back({i * 10.0, j * 10.0 + 0.01 * i}); z.push_back(100 + i * 1.0 + 0.05 * p.back().y); }
+  const auto tin = superficie::triangular(p, z);
+  const auto pf = superficie::perfil(tin, {{5, 5}, {45, 5}, {45, 45}});
+  VERIFICA(pf.size() == 1);
+  if (pf.size() == 1) {
+    VERIFICA(pf[0].size() > 6);  // cruza várias arestas
+    PERTO(pf[0].front().distancia, 0.0, 1e-12);
+    PERTO(pf[0].back().distancia, 80.0, 1e-9);
+    for (const auto& q : pf[0]) {
+      const double x = q.distancia <= 40 ? 5 + q.distancia : 45, y = q.distancia <= 40 ? 5 : 5 + (q.distancia - 40);
+      PERTO(q.cota, 100 + 0.1 * x + 0.05 * y, 1e-9);
+    }
+  }
+  // Eixo que sai e volta para a superfície (aresta máxima abre um buraco no meio): duas partes.
+  std::vector<geo::Vec2> q{{0, 0}, {10, 0}, {0, 10}, {10, 10}, {40, 0}, {50, 0}, {40, 10}, {50, 10}};
+  std::vector<double> zq(q.size(), 5.0);
+  const auto duas = superficie::triangular(q, zq, 15);
+  const auto pf2 = superficie::perfil(duas, {{1, 5}, {49, 5}});
+  VERIFICA(pf2.size() == 2);
+  if (pf2.size() == 2) {
+    PERTO(pf2[0].front().distancia, 0.0, 1e-12);
+    PERTO(pf2[1].back().distancia, 48.0, 1e-9);
+    VERIFICA(pf2[0].back().distancia < 10 && pf2[1].front().distancia > 38);
+  }
+}
+
+TESTE("PERFIL pela linha de comando: exige eixo, desenha terreno, grade e estacas; U desfaz") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  std::vector<levantamento::PontoLevantado> pts;
+  for (int i = 0; i <= 6; ++i)
+    for (int j = 0; j <= 6; ++j) pts.push_back({std::to_string(i * 7 + j), i * 10.0, j * 10.0 + 0.01 * i, 50 + i * 0.5, ""});
+  levantamento::inserirPontos(d, pts);
+  const size_t soPontos = d.entidades().size();
+  s.selecionarTudo();
+  s.texto("PERFIL");
+  VERIFICA(d.entidades().size() == soPontos);  // sem eixo, recusa
+  bool pediuEixo = false;
+  for (const auto& m : s.consumirMensagens()) pediuEixo |= m.find("eixo do perfil") != std::string::npos;
+  VERIFICA(pediuEixo);
+  doc::Polilinha eixo;
+  eixo.v = {{5, 5}, {55, 5}};
+  eixo.bulge = {0, 0};
+  d.adicionar({0, "0", 256, eixo});
+  const size_t antes = d.entidades().size();
+  s.selecionarTudo();
+  s.texto("PERFIL 10");
+  size_t terreno = 0, estacas = 0;
+  for (const auto& e : d.entidades()) {
+    if (e.camada == "PERFIL TERRENO") {
+      ++terreno;
+      const auto* pl = std::get_if<doc::Polilinha>(&e.g);
+      VERIFICA(pl && pl->v.size() >= 2);
+      // Plano z = 50 + 0,05 x: a 10× de exagero, a linha sobe 0,5 por metro.
+      if (pl) PERTO((pl->v.back().y - pl->v.front().y) / (pl->v.back().x - pl->v.front().x), 0.5, 1e-9);
+    }
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) estacas += t->conteudo.find("+0,00") != std::string::npos;
+  }
+  VERIFICA(terreno == 1);
+  VERIFICA(estacas == 3);  // 0, 20 e 40 m (o fim, 50 m, é 2+10,00)
+  s.texto("U");
+  VERIFICA(d.entidades().size() == antes);
+}

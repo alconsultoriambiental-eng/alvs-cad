@@ -38,6 +38,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     com saldo e a cota de equilíbrio (corte = aterro); VOLUME sem cota usa a de equilíbrio.
   - LandXML 1.2 (.xml), o formato de troca do Civil 3D: IMPORTAR lê CgPoints e vértices de superfícies (pés viram
     metros); EXPGIS grava os pontos (selecionados ou todos) e a superfície TIN com o EPSG do fuso.
+  - Perfil longitudinal (PERFIL exagero): selecione os pontos e o eixo (linha ou polilinha); desenha o terreno
+    pela TIN com grade de cotas, estacas de 20 m e exagero vertical (padrão 10×), nas camadas PERFIL.
   - Hachura (H/HATCH): linhas paralelas recortadas pelos contornos fechados selecionados, com ilhas vazias; H ângulo espaçamento X (cruzada) ou S (simples).
   - Camadas (LA): criar, tornar atual, cor, desligar, travar e mover os selecionados; COR para a cor dos
     objetos novos ou dos selecionados. Nomes com acento, sem diferenciar maiúsculas.
