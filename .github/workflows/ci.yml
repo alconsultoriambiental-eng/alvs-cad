@@ -256,6 +256,9 @@ jobs:
           # Altura de texto: o texto de altura 1 passa a 3, no mesmo lugar.
           "$APP" --executar "TEXTO 1|0 0|Lote||ALTURATEXTO 3|T|" --salvar at.alvs
           grep -q "$(printf 'TEXTO\t0\t256\t0\t0\t3\t0\tLote')" at.alvs
+          # Quebrar nas interseções: duas linhas em cruz viram quatro.
+          "$APP" --executar "L|0 5|10 5||L|5 0|5 10||QT|T|" --salvar qt.alvs
+          test "$(grep -c '^LINHA' qt.alvs)" = 4
           # Incluir vértice em (5, 0) e tirar o canto (10, 10) do quadrado.
           "$APP" --executar "REC|0 0|10 10|IV|5 0||TV|10 10|" --salvar iv.alvs
           grep -q "$(printf 'POLI\t0\t256\t1\t0\t4\t0\t0\t0\t5\t0\t0\t10\t0\t0\t0\t10\t0')" iv.alvs

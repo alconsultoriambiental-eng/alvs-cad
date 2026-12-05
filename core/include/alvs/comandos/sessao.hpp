@@ -164,6 +164,7 @@ class Sessao {
   void copiarPropriedades(doc::Id modelo);
   void simplificarSelecao();
   void mudarAlturaTextos();
+  void quebrarNasIntersecoes();
   /// INCLUIRVERTICE / TIRARVERTICE: um clique inclui ou tira um vértice da polilinha mais perto.
   void editarVertice(geo::Vec2 p, bool incluir);
   void criarContorno(geo::Vec2 p);

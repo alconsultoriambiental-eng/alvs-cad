@@ -120,6 +120,7 @@ const std::vector<Comando>& comandos() {
       {"rotulos", {"ROTULOS", "RÓTULOS", "ROTULAR", "ROT", "LABELS", "COGOLABEL"}, "Rótulos de número, cota e descrição dos pontos selecionados (ROTULOS altura)"},
       {"incluirvertice", {"INCLUIRVERTICE", "ADDVERTEX", "IV"}, "Inclui um vértice na polilinha, no ponto clicado do trecho (vários cliques; Enter conclui)"},
       {"tirarvertice", {"TIRARVERTICE", "REMOVEVERTEX", "TV"}, "Tira o vértice clicado da polilinha; o trecho que fica é reto (vários cliques; Enter conclui)"},
+      {"quebrartodos", {"QUEBRARTODOS", "BREAKALL", "QT"}, "Quebra linhas, arcos e polilinhas abertas da seleção onde se cruzam (útil antes de CONTORNO e em redes)"},
       {"alturatexto", {"ALTURATEXTO", "SCALETEXT", "ALTTEXTO"}, "Muda a altura dos textos selecionados (ALTURATEXTO altura), sem tirar do lugar"},
       {"duplicados", {"OVERKILL", "DUPLICADOS", "LIMPARDUP"}, "Apaga objetos repetidos (mesmo tipo, camada, cor e posição), comum em arquivos importados"},
       {"vertices", {"VERTICES", "VÉRTICES", "PONTOSVERTICES"}, "Cria um ponto numerado (V1, V2...) em cada vértice das linhas e polilinhas selecionadas"},

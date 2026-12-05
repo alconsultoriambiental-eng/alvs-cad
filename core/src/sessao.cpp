@@ -1158,7 +1158,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1256,6 +1256,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "vertices") { pontosNosVertices(); return; }
   if (atual_ == "duplicados") { apagarDuplicados(); return; }
   if (atual_ == "alturatexto") { mudarAlturaTextos(); return; }
+  if (atual_ == "quebrartodos") { quebrarNasIntersecoes(); return; }
   if (atual_ == "faixa") { desenharFaixa(); return; }
   if (atual_ == "buffer") { desenharBuffer(); return; }
   if (atual_ == "grade") { gradeCoordenadas(); return; }
@@ -2128,6 +2129,54 @@ void Sessao::editarVertice(geo::Vec2 p, bool incluir) {
   escrever(std::string(incluir ? "V\xC3\xA9rtice inclu\xC3\xAD""do" : "V\xC3\xA9rtice tirado") + ": a polilinha tem agora " +
            std::to_string(novo->v.size()) + " v\xC3\xA9rtices" +
            (novo->fechada ? " e \xC3\xA1rea " + nf(std::abs(doc::areaDe(*novo)), 3) : "") + ".");
+}
+
+void Sessao::quebrarNasIntersecoes() {
+  // Cada linha, arco e polilinha aberta é quebrada onde cruza ou toca outro objeto da seleção
+  // (como o BREAKALL das Express Tools). Círculos e contornos fechados servem de corte, mas ficam inteiros.
+  std::vector<doc::Entidade> objs;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id)) objs.push_back(*e);
+  auto quebravel = [](const doc::Geometria& g) {
+    if (std::holds_alternative<doc::Linha>(g) || std::holds_alternative<doc::Arco>(g)) return true;
+    const auto* p = std::get_if<doc::Polilinha>(&g);
+    return p && !p->fechada;
+  };
+  size_t objetosQuebrados = 0, pedacosNovos = 0;
+  doc_.iniciar("Quebrar nas interse\xC3\xA7\xC3\xB5""es");
+  for (size_t i = 0; i < objs.size(); ++i) {
+    if (!quebravel(objs[i].g)) continue;
+    std::vector<geo::Vec2> pontos;
+    for (size_t j = 0; j < objs.size(); ++j)
+      if (j != i)
+        for (const auto& x : doc::intersecoes(objs[i].g, objs[j].g)) pontos.push_back(x);
+    std::vector<doc::Geometria> pedacos{objs[i].g};
+    for (const auto& x : pontos) {
+      for (size_t k = 0; k < pedacos.size(); ++k) {
+        if (doc::distancia(x, pedacos[k]) > 1e-7) continue;
+        const auto r = doc::quebrar(pedacos[k], x, x);
+        if (!r.mudou || r.pedacos.size() != 2) continue;  // ponto na ponta: não corta
+        pedacos[k] = r.pedacos[0];
+        pedacos.insert(pedacos.begin() + long(k) + 1, r.pedacos[1]);
+        break;
+      }
+    }
+    if (pedacos.size() < 2) continue;
+    doc_.substituir(objs[i].id, pedacos[0]);
+    for (size_t k = 1; k < pedacos.size(); ++k) {
+      doc::Entidade c = objs[i];
+      c.g = pedacos[k];
+      ultimaCriada_ = doc_.adicionar(std::move(c));
+    }
+    ++objetosQuebrados;
+    pedacosNovos += pedacos.size() - 1;
+  }
+  doc_.confirmar();
+  escrever(objetosQuebrados == 0 ? std::string("Nenhuma interse\xC3\xA7\xC3\xA3o fora das pontas: nada foi quebrado.")
+                                 : std::to_string(objetosQuebrados) + (objetosQuebrados == 1 ? " objeto quebrado" : " objetos quebrados") +
+                                       " nas interse\xC3\xA7\xC3\xB5""es; " + std::to_string(pedacosNovos) + " peda\xC3\xA7o(s) novo(s).");
+  selecao_.clear();
+  encerrar();
 }
 
 void Sessao::mudarAlturaTextos() {
