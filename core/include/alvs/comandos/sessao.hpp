@@ -138,6 +138,8 @@ class Sessao {
   bool ehEdicao(const std::string& id) const;
   void selecionarEm(geo::Vec2 p);
   void selecionarTodos();
+  /// ESTIRAR (STRETCH): aplica o deslocamento base → destino ao que a janela (pts_[0], pts_[1]) pega.
+  void estirar(geo::Vec2 destino);
   void acrescentar(const std::vector<doc::Id>& ids, const char* como);
   void filtrarSelecao();
   void comecarEdicao();

@@ -133,6 +133,11 @@ std::string Sessao::aviso() const {
     const auto* t = e ? std::get_if<doc::Texto>(&e->g) : nullptr;
     return t ? "Novo texto (atual: " + t->conteudo + "; Enter mantém):" : "Clique no texto a editar (Enter conclui):";
   }
+  if (atual_ == "estirar")
+    return n == 0 ? "Primeiro canto da janela (o que ela pegar estica; o que estiver inteiro dentro anda):"
+         : n == 1 ? "Canto oposto da janela:"
+         : n == 2 ? "Ponto base:"
+                  : "Segundo ponto (ou @dx dy):";
   if (atual_ == "retangulo") return n == 0 ? "Primeiro canto:" : "Canto oposto (ou @largura altura):";
   if (atual_ == "texto") return n == 0 ? "Ponto de inserção do texto (altura " + nf(textoAltura, 2) + "):" : "Texto (Enter conclui; clique para mudar o ponto):";
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
@@ -147,7 +152,7 @@ bool Sessao::mostraElastico() const {
   if (pts_.empty()) return false;
   if (ehEdicao(atual_)) return etapa_ == Etapa::Pontos;
   return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" || atual_ == "arco" || atual_ == "poligono" || atual_ == "elipse" || atual_ == "rotcoord" || (atual_ == "cotaangular" && pts_.size() < 3) ||
-         atual_ == "esticar" || ((atual_ == "cotalinear" || atual_ == "cotaalinhada") && pts_.size() == 1);
+         atual_ == "esticar" || (atual_ == "estirar" && pts_.size() != 2) || ((atual_ == "cotalinear" || atual_ == "cotaalinhada") && pts_.size() == 1);
 }
 
 void Sessao::cancelar() {
@@ -818,6 +823,16 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     encerrar();
     return;
   }
+  if (atual_ == "estirar") {
+    if (pts_.size() == 1 && (std::abs(p.x - pts_[0].x) < 1e-12 || std::abs(p.y - pts_[0].y) < 1e-12)) {
+      escrever("A janela ficaria sem largura ou sem altura.");
+      return;
+    }
+    if (pts_.size() < 3) { pts_.push_back(p); return; }
+    estirar(p);
+    encerrar();
+    return;
+  }
   if (atual_ == "esticar") {
     const doc::Entidade* e = alca_ ? doc_.procurar(alca_->first) : nullptr;
     const auto g = e ? doc::moverAlca(e->g, alca_->second, p) : std::nullopt;
@@ -1053,6 +1068,39 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     encerrar();
     return;
   }
+}
+
+void Sessao::estirar(geo::Vec2 destino) {
+  geo::Caixa j;
+  j.incluir(pts_[0]);
+  j.incluir(pts_[1]);
+  const geo::Vec2 delta = destino - pts_[2];
+  std::vector<std::pair<doc::Id, doc::Geometria>> novos;
+  int inteiros = 0, degenerados = 0;
+  doc_.naRegiao(j, [&](const doc::Entidade& e) {
+    if (!editavel(e) || !doc::tocaJanela(e.g, j)) return;
+    const auto g = doc::esticarNaJanela(e.g, j, delta);
+    if (!g) {
+      // Pegou o objeto, mas nada mudou nele: só é problema se algum vértice estava na janela.
+      bool algumDentro = false;
+      for (const auto& v : doc::alcas(e.g)) algumDentro = algumDentro || (v.x >= j.min.x && v.x <= j.max.x && v.y >= j.min.y && v.y <= j.max.y);
+      if (algumDentro && !geo::quase(delta, {0, 0})) ++degenerados;
+      return;
+    }
+    if (doc::dentroDaJanela(e.g, j)) ++inteiros;
+    novos.emplace_back(e.id, *g);
+  });
+  if (novos.empty()) {
+    escrever(degenerados ? "Assim os objetos ficariam degenerados; nada foi esticado." : "Nenhum vértice dentro da janela: nada foi esticado.");
+    return;
+  }
+  doc_.iniciar("Estirar");
+  for (const auto& [id, g] : novos) doc_.substituir(id, g);
+  doc_.confirmar();
+  const size_t n = novos.size();
+  escrever(std::to_string(n) + (n == 1 ? " objeto alterado" : " objetos alterados") + " (" + std::to_string(inteiros) + " movido(s) inteiro(s), " +
+           std::to_string(n - inteiros) + " esticado(s)); deslocamento " + nf(geo::distancia({0, 0}, delta), 3) + "." +
+           (degenerados ? " " + std::to_string(degenerados) + " ficaria(m) degenerado(s) e n\xC3\xA3o mudou(aram)." : ""));
 }
 
 void Sessao::relatarDistancia(geo::Vec2 a, geo::Vec2 b) {

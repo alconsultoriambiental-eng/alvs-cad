@@ -256,6 +256,9 @@ jobs:
           # Apagar repetidos: a mesma linha desenhada duas vezes (ao contrário) fica uma só.
           "$APP" --executar "L|0 0|10 0||L|10 0|0 0||OVERKILL|T|" --salvar ok.alvs
           test "$(grep -c '^LINHA' ok.alvs)" = 1
+          # Estirar (STRETCH): a janela pega a ponta direita do retângulo, que anda 5 para a direita.
+          "$APP" --executar "REC|0 0|10 5|S|8 -1|12 6|0 0|@5 0" --salvar s.alvs
+          grep -q "$(printf '\t15\t0\t0\t15\t5\t')" s.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

@@ -1320,3 +1320,41 @@ TESTE("Sessão: OVERKILL apaga objetos repetidos (também ao contrário) e mant�
   s.texto("");
   VERIFICA(contem(s.consumirMensagens(), "Nenhum objeto repetido."));
 }
+
+TESTE("Sessão: S (STRETCH) estica pela janela, move o que está inteiro dentro e ignora camada travada; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Polilinha{{{0, 0}, {10, 0}, {10, 5}, {0, 5}}, {}, true, 0}});
+  d.adicionar({0, "0", 256, doc::Circulo{{11, 2}, 0.5}});  // inteiro dentro: anda
+  d.adicionar({0, "0", 256, doc::Circulo{{13, 2}, 2}});    // centro fora: fica
+  d.adicionar({0, "0", 256, doc::Texto{{9, 1}, 1, 0, "A"}});
+  d.adicionar({0, "0", 256, doc::Linha{{0, 10}, {10, 10}, 0, 0}});  // fora da janela
+  s.texto("LA N TRAV");
+  s.texto("LA TRAVA TRAV");
+  d.adicionar({0, "TRAV", 256, doc::Linha{{0, 3}, {10, 3}, 0, 0}});  // travada: fica
+  s.consumirMensagens();
+  s.texto("S");
+  VERIFICA(s.comandoAtual() == "estirar");
+  s.texto("12 6");
+  s.texto("8 -1");
+  VERIFICA(s.aviso() == "Ponto base:");
+  s.texto("0 0");
+  s.texto("@5 0");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "3 objetos alterados (2 movido(s) inteiro(s), 1 esticado(s))"));
+  const auto& pl = std::get<doc::Polilinha>(d.entidades()[0].g);
+  VERIFICA(pl.v[1].x == 15 && pl.v[2].x == 15 && pl.v[0].x == 0 && pl.v[3].x == 0);
+  VERIFICA(std::get<doc::Circulo>(d.entidades()[1].g).c.x == 16);
+  VERIFICA(std::get<doc::Circulo>(d.entidades()[2].g).c.x == 13);
+  VERIFICA(std::get<doc::Texto>(d.entidades()[3].g).p.x == 14);
+  VERIFICA(std::get<doc::Linha>(d.entidades()[5].g).b.x == 10);
+  s.texto("U");
+  VERIFICA(std::get<doc::Polilinha>(d.entidades()[0].g).v[1].x == 10);
+  // Janela que não pega vértice nenhum.
+  s.texto("S");
+  s.texto("4 -1");
+  s.texto("6 6");
+  s.texto("0 0");
+  s.texto("1 1");
+  VERIFICA(contem(s.consumirMensagens(), "nada foi esticado"));
+}
