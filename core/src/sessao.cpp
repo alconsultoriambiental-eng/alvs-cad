@@ -388,7 +388,7 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   }
   canto_.reset();
   if (id == "hachura" && !ajustarHachura(args)) return;
-  if ((id == "tin" || id == "curvas" || id == "volume" || id == "perfil") && !ajustarSuperficie(id, args)) return;
+  if ((id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes") && !ajustarSuperficie(id, args)) return;
   if (ehEdicao(id)) {
     atual_ = id;
     filtrarSelecao();
@@ -540,7 +540,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil";
+         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -611,7 +611,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "unir") { unirSelecao(); return; }
   if (atual_ == "hachura") { hachurarSelecao(); return; }
   if (atual_ == "memorial") { gerarMemorial(); return; }
-  if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume" || atual_ == "perfil") { gerarSuperficie(); return; }
+  if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume" || atual_ == "perfil" || atual_ == "secoes") { gerarSuperficie(); return; }
   if (atual_ == "matriz") {
     etapa_ = Etapa::Matriz;
     matriz_.passo = 0;
@@ -1265,6 +1265,18 @@ void Sessao::gerarMemorial() {
 bool Sessao::ajustarSuperficie(const std::string& id, const std::vector<std::string>& args) {
   // TIN [aresta máxima] · CURVAS [intervalo] [mestra a cada] [aresta máxima] · VOLUME [cota] [aresta máxima]
   std::vector<double> v;
+  if (id == "secoes") {
+    double* alvo[] = {&secoesMeiaLargura, &secoesIntervalo, &secoesExagero, &tinArestaMaxima};
+    for (size_t i = 0; i < args.size(); ++i) {
+      const double d = numeroDigitado(args[i]);
+      if (!std::isfinite(d) || d <= 0 || i > 3) {
+        escrever("Use SECOES [meia largura] [intervalo] [exagero vertical] [aresta máxima]. Ex.: SECOES 15 20 2 (selecione os pontos e o eixo).");
+        return false;
+      }
+      *alvo[i] = d;
+    }
+    return true;
+  }
   if (id == "perfil") {
     for (size_t i = 0; i < args.size(); ++i) {
       const double d = numeroDigitado(args[i]);
@@ -1337,6 +1349,7 @@ void Sessao::gerarSuperficie() {
       }
     }
   if (atual_ == "perfil" && eixo.empty()) { escrever("Selecione também o eixo do perfil: uma linha ou polilinha."); encerrar(); return; }
+  if (atual_ == "secoes" && eixo.empty()) { escrever("Selecione também o eixo das seções: uma linha ou polilinha."); encerrar(); return; }
   if (p.size() < 3) { escrever("Selecione pelo menos três pontos com cota (importe com IMPORTAR um .csv de pontos)."); encerrar(); return; }
   const auto tin = superficie::triangular(p, z, tinArestaMaxima);
   if (tin.t.empty()) { escrever("Não deu para formar triângulos: os pontos estão alinhados ou a aresta máxima é pequena demais."); encerrar(); return; }
@@ -1416,6 +1429,84 @@ void Sessao::gerarSuperficie() {
     escrever("Perfil de " + nf(comp, 2) + " m (" + std::to_string(estacas) + " estacas de 20 m), cotas de " + nf(zmin, 3) + " a " +
              nf(zmax, 3) + ", exagero vertical " + nf(ex, 1) + "×, abaixo do desenho (camadas PERFIL, PERFIL GRADE e PERFIL TERRENO).");
     if (partes.size() > 1) escrever("O eixo sai da superfície em " + std::to_string(partes.size() - 1) + " trecho(s): o perfil fica interrompido ali.");
+    encerrar();
+    return;
+  }
+  if (atual_ == "secoes") {
+    const double L = secoesMeiaLargura, ex = secoesExagero;
+    const auto secoes = superficie::secoesTransversais(tin, eixo, secoesIntervalo, L);
+    size_t comTerreno = 0;
+    for (const auto& sc : secoes) comTerreno += !sc.partes.empty();
+    if (comTerreno == 0) { escrever("Nenhuma seção cruza a superfície dos pontos selecionados."); encerrar(); return; }
+    auto nomeEstaca = [&](double d) {
+      const int n = int(std::floor(d / 20 + 1e-9));
+      return std::to_string(n) + "+" + nf(std::max(0.0, d - 20.0 * n), 2);
+    };
+    doc_.iniciar("Seções transversais");
+    if (!doc_.camada("SECOES")) doc_.definirCamada(doc::Camada{"SECOES", 7});
+    if (!doc_.camada("SECOES TERRENO")) doc_.definirCamada(doc::Camada{"SECOES TERRENO", 3});
+    if (!doc_.camada("SECOES PLANTA")) doc_.definirCamada(doc::Camada{"SECOES PLANTA", 1});
+    auto add = [&](const std::string& camada, doc::Geometria g) {
+      doc::Entidade e;
+      e.camada = camada;
+      e.g = std::move(g);
+      ultimaCriada_ = doc_.adicionar(std::move(e));
+    };
+    const double h = std::max(L / 20, 0.2);  // altura do texto
+    // Quadro de seções à direita do desenho, em colunas de até 8, de cima para baixo.
+    const double folga = 0.1 * std::max(mx.x - mn.x, mx.y - mn.y) + 10;
+    const double colunaLarg = 2 * L + h * 12;
+    double x0 = mx.x + folga + h * 8, y = mx.y;
+    size_t naColuna = 0, desenhadas = 0;
+    double zmin = std::numeric_limits<double>::infinity(), zmax = -zmin;
+    for (const auto& sc : secoes) {
+      // Em planta: a linha da seção e a estaca na ponta esquerda.
+      add("SECOES PLANTA", doc::Linha{sc.esquerda, sc.direita, 0, 0});
+      add("SECOES PLANTA", doc::Texto{sc.esquerda + geo::Vec2{h * 0.3, h * 0.3}, h * 0.6, 0, nomeEstaca(sc.estaca)});
+      if (sc.partes.empty()) continue;
+      double a = std::numeric_limits<double>::infinity(), b = -a;
+      for (const auto& pt : sc.partes)
+        for (const auto& q : pt) { a = std::min(a, q.cota); b = std::max(b, q.cota); }
+      zmin = std::min(zmin, a);
+      zmax = std::max(zmax, b);
+      // Faixa de cotas "redonda" (passo 1, 2 ou 5 × 10^k) com folga, e altura mínima de um passo.
+      double passo = std::pow(10.0, std::floor(std::log10(std::max(b - a, 0.1) / 2)));
+      for (double m : {1.0, 2.0, 5.0, 10.0}) if ((b - a) / (passo * m) <= 4) { passo *= m; break; }
+      const double zbase = std::floor(a / passo) * passo - passo;
+      const double ztopo = std::ceil(b / passo) * passo + passo;
+      const double altura = (ztopo - zbase) * ex;
+      if (naColuna == 8) { naColuna = 0; x0 += colunaLarg; y = mx.y; }
+      const geo::Vec2 o{x0 + L, y - altura};  // o eixo (afastamento 0) na cota zbase
+      auto P = [&](double af, double z) { return geo::Vec2{o.x + af, o.y + (z - zbase) * ex}; };
+      doc::Polilinha moldura;
+      moldura.v = {P(-L, zbase), P(L, zbase), P(L, ztopo), P(-L, ztopo)};
+      moldura.bulge.assign(4, 0.0);
+      moldura.fechada = true;
+      add("SECOES", moldura);
+      add("SECOES", doc::Linha{P(0, zbase), P(0, ztopo), 0, 0});
+      add("SECOES", doc::Texto{P(-L, zbase) + geo::Vec2{-h * 6, 0}, h * 0.8, 0, nf(zbase, passo < 1 ? 2 : 0)});
+      add("SECOES", doc::Texto{P(-L, ztopo) + geo::Vec2{-h * 6, -h * 0.8}, h * 0.8, 0, nf(ztopo, passo < 1 ? 2 : 0)});
+      add("SECOES", doc::Texto{P(-L, zbase) + geo::Vec2{0, -h * 1.6}, h, 0,
+                               "Estaca " + nomeEstaca(sc.estaca) + [&] {
+                                 const auto zc = superficie::cotaEm(tin, sc.centro);
+                                 return zc ? "  eixo " + nf(*zc, 3) : std::string("  eixo fora da superfície");
+                               }()});
+      for (const auto& pt : sc.partes) {
+        doc::Polilinha pl;
+        for (const auto& q : pt) pl.v.push_back(P(q.distancia, q.cota));
+        pl.bulge.assign(pl.v.size(), 0.0);
+        add("SECOES TERRENO", pl);
+      }
+      y -= altura + h * 4;
+      ++naColuna;
+      ++desenhadas;
+    }
+    doc_.confirmar();
+    escrever(std::to_string(desenhadas) + " seções transversais de " + nf(2 * L, 2) + " m a cada " + nf(secoesIntervalo, 2) +
+             " m, cotas de " + nf(zmin, 3) + " a " + nf(zmax, 3) + ", exagero vertical " + nf(ex, 1) +
+             "×, à direita do desenho (camadas SECOES, SECOES TERRENO e SECOES PLANTA).");
+    if (desenhadas < secoes.size())
+      escrever(std::to_string(secoes.size() - desenhadas) + " seção(ões) fora da superfície ficaram só em planta.");
     encerrar();
     return;
   }

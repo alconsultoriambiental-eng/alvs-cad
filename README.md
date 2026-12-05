@@ -40,6 +40,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     metros); EXPGIS grava os pontos (selecionados ou todos) e a superfície TIN com o EPSG do fuso.
   - Perfil longitudinal (PERFIL exagero): selecione os pontos e o eixo (linha ou polilinha); desenha o terreno
     pela TIN com grade de cotas, estacas de 20 m e exagero vertical (padrão 10×), nas camadas PERFIL.
+  - Seções transversais (SECOES meia-largura intervalo exagero): perpendiculares ao eixo a cada intervalo e no fim,
+    marcadas em planta e desenhadas em quadros à direita do desenho, com a cota do eixo em cada estaca.
   - Hachura (H/HATCH): linhas paralelas recortadas pelos contornos fechados selecionados, com ilhas vazias; H ângulo espaçamento X (cruzada) ou S (simples).
   - Camadas (LA): criar, tornar atual, cor, desligar, travar e mover os selecionados; COR para a cor dos
     objetos novos ou dos selecionados. Nomes com acento, sem diferenciar maiúsculas.

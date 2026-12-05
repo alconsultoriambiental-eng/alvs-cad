@@ -497,4 +497,41 @@ std::vector<std::vector<PontoPerfil>> perfil(const Tin& tin, const std::vector<V
   return partes;
 }
 
+std::vector<SecaoTransversal> secoesTransversais(const Tin& tin, const std::vector<Vec2>& eixo, double intervalo,
+                                                 double meiaLargura) {
+  std::vector<SecaoTransversal> r;
+  if (eixo.size() < 2 || !(intervalo > 0) || !(meiaLargura > 0)) return r;
+  double total = 0;
+  for (size_t k = 0; k + 1 < eixo.size(); ++k) total += geo::distancia(eixo[k], eixo[k + 1]);
+  if (total < 1e-12) return r;
+  std::vector<double> estacas;
+  for (double d = 0; d < total - 1e-9; d += intervalo) estacas.push_back(d);
+  estacas.push_back(total);
+  size_t k = 0;
+  double base = 0;  // distância até eixo[k]
+  for (double d : estacas) {
+    // Avança até o segmento que contém d (pula segmentos de comprimento zero).
+    while (k + 2 < eixo.size() && base + geo::distancia(eixo[k], eixo[k + 1]) < d - 1e-9) {
+      base += geo::distancia(eixo[k], eixo[k + 1]);
+      ++k;
+    }
+    size_t j = k;
+    while (j + 2 < eixo.size() && geo::distancia(eixo[j], eixo[j + 1]) < 1e-12) ++j;
+    const Vec2 a = eixo[j], b = eixo[j + 1];
+    const double comp = geo::distancia(a, b);
+    if (comp < 1e-12) continue;
+    const Vec2 t = (b - a) * (1.0 / comp), n{-t.y, t.x};  // n aponta para a esquerda
+    SecaoTransversal s;
+    s.estaca = d;
+    s.centro = a + t * std::clamp(d - base, 0.0, comp);
+    s.esquerda = s.centro + n * meiaLargura;
+    s.direita = s.centro - n * meiaLargura;
+    s.partes = perfil(tin, {s.esquerda, s.direita});
+    for (auto& pt : s.partes)
+      for (auto& q : pt) q.distancia -= meiaLargura;
+    r.push_back(std::move(s));
+  }
+  return r;
+}
+
 }  // namespace alvs::superficie

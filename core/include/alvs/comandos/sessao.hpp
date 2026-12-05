@@ -87,6 +87,8 @@ class Sessao {
   double volumeCota = 0;
   /// Exagero vertical do comando PERFIL (escala vertical ÷ horizontal).
   double perfilExagero = 10;
+  /// SECOES: meia largura (para cada lado do eixo), intervalo entre seções e exagero vertical.
+  double secoesMeiaLargura = 20, secoesIntervalo = 20, secoesExagero = 1;
   /// Prévia da cota com o cursor na posição da linha de cota (depois das duas origens).
   std::vector<doc::Geometria> previaCota(geo::Vec2 cursor) const;
   /// Camada e cor dos objetos novos (comandos LA A nome e COR n).

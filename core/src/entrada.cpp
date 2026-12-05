@@ -83,6 +83,7 @@ const std::vector<Comando>& comandos() {
       {"curvas", {"CURVAS", "CN", "CURVASDENIVEL", "CONTOUR"}, "Curvas de nível dos pontos selecionados (CURVAS intervalo mestra-a-cada aresta-máxima)"},
       {"volume", {"VOLUME", "VOL", "CORTEATERRO", "TERRAPLENAGEM"}, "Corte e aterro dos pontos selecionados até uma cota (VOLUME cota aresta-máxima; sem cota, a de equilíbrio)"},
       {"perfil", {"PERFIL", "PERFILLONGITUDINAL", "PROFILE", "PF"}, "Perfil do terreno ao longo de uma linha ou polilinha, com os pontos selecionados (PERFIL exagero-vertical aresta-máxima)"},
+      {"secoes", {"SECOES", "SEÇÕES", "SECAO", "SECOESTRANSVERSAIS", "SECTIONS", "ST"}, "Seções transversais ao eixo selecionado, com os pontos (SECOES meia-largura intervalo exagero aresta-máxima)"},
       {"zoom", {"Z", "ZOOM"}, "Z E enquadra tudo; Z + aproxima; Z - afasta"},
       {"desfazer", {"U", "UNDO", "DESFAZER"}, "Desfazer a última alteração (Ctrl+Z)"},
       {"refazer", {"REDO", "REFAZER"}, "Refazer o que foi desfeito (Ctrl+Y)"},

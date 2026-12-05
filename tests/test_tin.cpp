@@ -311,3 +311,89 @@ TESTE("PERFIL pela linha de comando: exige eixo, desenha terreno, grade e estaca
   s.texto("U");
   VERIFICA(d.entidades().size() == antes);
 }
+
+TESTE("Seções transversais: perpendiculares ao eixo, afastamento com sinal e cota exata num plano") {
+  // Plano z = 100 + 0,1 x + 0,05 y num quadrado 0..50.
+  std::vector<geo::Vec2> p;
+  std::vector<double> z;
+  for (int i = 0; i <= 5; ++i)
+    for (int j = 0; j <= 5; ++j) { p.push_back({i * 10.0, j * 10.0 + 0.01 * i}); z.push_back(100 + 0.1 * p.back().x + 0.05 * p.back().y); }
+  const auto tin = superficie::triangular(p, z);
+  // Eixo em L: 5,25 → 35,25 → 35,45 (50 m); seções a cada 20 m: estacas 0, 20, 40 e 50.
+  const auto sc = superficie::secoesTransversais(tin, {{5, 25}, {35, 25}, {35, 45}}, 20, 4);
+  VERIFICA(sc.size() == 4);
+  if (sc.size() == 4) {
+    PERTO(sc[0].estaca, 0.0, 1e-12);
+    PERTO(sc[3].estaca, 50.0, 1e-9);
+    // Estaca 20 cai no 1º trecho (x = 25), estaca 40 no 2º (y = 35).
+    PERTO(sc[1].centro.x, 25.0, 1e-9);
+    PERTO(sc[2].centro.y, 35.0, 1e-9);
+    PERTO(sc[2].centro.x, 35.0, 1e-9);
+    // No 1º trecho (indo para +x) a esquerda é +y; no 2º (indo para +y) a esquerda é −x.
+    PERTO(sc[1].esquerda.y, 29.0, 1e-9);
+    PERTO(sc[2].esquerda.x, 31.0, 1e-9);
+    for (const auto& s : sc) {
+      VERIFICA(s.partes.size() == 1);
+      if (s.partes.size() != 1) continue;
+      PERTO(s.partes[0].front().distancia, -4.0, 1e-9);
+      PERTO(s.partes[0].back().distancia, 4.0, 1e-9);
+      const geo::Vec2 u = (s.direita - s.esquerda) * (1.0 / 8);
+      for (const auto& q : s.partes[0]) {
+        const geo::Vec2 c = s.centro + u * q.distancia;
+        PERTO(q.cota, 100 + 0.1 * c.x + 0.05 * c.y, 1e-9);
+      }
+    }
+  }
+  // Seção que sai da superfície fica vazia; argumentos inválidos não geram nada.
+  const auto fora = superficie::secoesTransversais(tin, {{100, 100}, {120, 100}}, 10, 3);
+  VERIFICA(fora.size() == 3);
+  for (const auto& s : fora) VERIFICA(s.partes.empty());
+  VERIFICA(superficie::secoesTransversais(tin, {{5, 5}, {5, 5}}, 10, 3).empty());
+  VERIFICA(superficie::secoesTransversais(tin, {{5, 5}, {45, 5}}, 0, 3).empty());
+}
+
+TESTE("SECOES pela linha de comando: exige eixo, desenha planta, quadros e terreno; U desfaz") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  std::vector<levantamento::PontoLevantado> pts;
+  for (int i = 0; i <= 6; ++i)
+    for (int j = 0; j <= 6; ++j) pts.push_back({std::to_string(i * 7 + j), i * 10.0, j * 10.0 + 0.01 * i, 50 + j * 0.5, ""});
+  levantamento::inserirPontos(d, pts);
+  const size_t soPontos = d.entidades().size();
+  s.selecionarTudo();
+  s.texto("SECOES");
+  VERIFICA(d.entidades().size() == soPontos);
+  bool pediuEixo = false;
+  for (const auto& m : s.consumirMensagens()) pediuEixo |= m.find("eixo das seções") != std::string::npos;
+  VERIFICA(pediuEixo);
+  s.texto("SECOES 10 x");
+  bool uso = false;
+  for (const auto& m : s.consumirMensagens()) uso |= m.find("Use SECOES") != std::string::npos;
+  VERIFICA(uso);
+  doc::Linha eixo{{5, 30}, {55, 30}, 0, 0};
+  d.adicionar({0, "0", 256, eixo});
+  const size_t antes = d.entidades().size();
+  s.selecionarTudo();
+  s.texto("SECOES 10 20 2");
+  size_t planta = 0, terreno = 0, rotulos = 0;
+  for (const auto& e : d.entidades()) {
+    if (e.camada == "SECOES PLANTA" && std::holds_alternative<doc::Linha>(e.g)) ++planta;
+    if (e.camada == "SECOES TERRENO") {
+      ++terreno;
+      const auto* pl = std::get_if<doc::Polilinha>(&e.g);
+      VERIFICA(pl && pl->v.size() >= 2);
+      // Plano z = 50 + 0,05 y; eixo para +x, então a esquerda (afastamento −) é +y e a seção desce para a direita:
+      // inclinação −0,05 por metro, 2× de exagero = −0,1.
+      if (pl) PERTO((pl->v.back().y - pl->v.front().y) / (pl->v.back().x - pl->v.front().x), -0.1, 1e-9);
+    }
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) rotulos += t->conteudo.rfind("Estaca ", 0) == 0;
+  }
+  VERIFICA(planta == 4);  // 0, 20, 40 e 50 m
+  VERIFICA(terreno == 4);
+  VERIFICA(rotulos == 4);
+  bool resumo = false;
+  for (const auto& m : s.consumirMensagens()) resumo |= m.find("4 seções transversais") != std::string::npos;
+  VERIFICA(resumo);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == antes);
+}
