@@ -428,6 +428,19 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     }
     if (!ok) { escrever("Use GRADE [intervalo] [C = cruzetas | L = linhas]. Ex.: GRADE 50 L (sem intervalo, escolhe um redondo)."); return; }
   }
+  if (id == "dividir") {
+    long long n = 0;
+    if (args.size() != 1 || !texto::lerInt(args[0], n) || n < 2 || n > 100000) {
+      escrever("Use DIVIDIR partes (de 2 a 100.000). Ex.: DIVIDIR 5");
+      return;
+    }
+    dividirPartes = int(n);
+  }
+  if (id == "medir") {
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
+    if (!(d > 0)) { escrever("Use MEDIR distância. Ex.: MEDIR 20 (um ponto a cada 20 m, como estacas)."); return; }
+    medirDistancia = d;
+  }
   if (id == "tabelapontos") {
     tabelaAltura = 0;
     if (args.size() > 1 || (args.size() == 1 && !(numeroDigitado(args[0]) > 0))) {
@@ -679,7 +692,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "dividir" || id == "medir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -749,6 +762,7 @@ void Sessao::selecionarEm(geo::Vec2 p) {
 void Sessao::comecarEdicao() {
   if (atual_ == "unir") { unirSelecao(); return; }
   if (atual_ == "explodir") { explodirSelecao(); return; }
+  if (atual_ == "dividir" || atual_ == "medir") { marcarAoLongo(); return; }
   if (atual_ == "hachura") { hachurarSelecao(); return; }
   if (atual_ == "memorial") { gerarMemorial(); return; }
   if (atual_ == "rotulos") { rotularPontos(); return; }
@@ -1290,6 +1304,49 @@ void Sessao::quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2) {
   }
   doc_.confirmar();
   escrever(r.pedacos.size() == 2 ? "Objeto quebrado em dois." : r.pedacos.empty() ? "O objeto saiu inteiro." : "Trecho retirado.");
+  encerrar();
+}
+
+void Sessao::marcarAoLongo() {
+  const bool dividir = atual_ == "dividir";
+  size_t objetos = 0, pontos = 0;
+  bool demais = false;
+  doc_.iniciar(dividir ? "Dividir" : "Medir");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e) continue;
+    const doc::Geometria g = e->g;
+    const double total = doc::comprimento(g);
+    if (!(total > 0)) continue;
+    const bool fechado = std::holds_alternative<doc::Circulo>(g) ||
+                         (std::holds_alternative<doc::Polilinha>(g) && std::get<doc::Polilinha>(g).fechada);
+    std::vector<double> ds;
+    if (dividir) {
+      // Aberto: os pontos internos (partes − 1). Fechado: também o do início, que é o mesmo do fim.
+      for (int k = fechado ? 0 : 1; k < dividirPartes; ++k) ds.push_back(total * k / dividirPartes);
+    } else {
+      const double n = std::floor(total / medirDistancia + 1e-9);
+      if (n > 100000) { demais = true; continue; }
+      for (int k = 1; k <= int(n); ++k) {
+        const double d = medirDistancia * k;
+        if (fechado && d > total - 1e-9) break;  // no fechado o fim é o próprio início
+        ds.push_back(std::min(d, total));
+      }
+    }
+    for (double d : ds)
+      if (const auto q = doc::pontoNaDistancia(g, d)) {
+        doc::Entidade n = novaEntidade();
+        n.g = doc::Ponto{*q, 0};
+        ultimaCriada_ = doc_.adicionar(std::move(n));
+        ++pontos;
+      }
+    ++objetos;
+  }
+  doc_.confirmar();
+  if (demais) escrever("Algum objeto daria mais de 100.000 pontos com essa distância e ficou de fora.");
+  if (objetos == 0) escrever("Nada a marcar: selecione linhas, polilinhas, arcos ou círculos.");
+  else escrever(std::to_string(pontos) + " pontos em " + std::to_string(objetos) + (objetos == 1 ? " objeto" : " objetos") +
+                (dividir ? " (" + std::to_string(dividirPartes) + " partes iguais)." : " (a cada " + nf(medirDistancia, 3) + ")."));
   encerrar();
 }
 

@@ -57,6 +57,12 @@ struct TrechoCurvo {
 };
 TrechoCurvo trechoCurvo(geo::Vec2 a, geo::Vec2 b, double bulge);
 
+/// Comprimento de linha, polilinha (com trechos curvos e o de fechamento), arco e círculo; 0 para os demais.
+double comprimento(const Geometria& g);
+/// Ponto à distância `d` do início, ao longo do objeto (arco e círculo no sentido anti-horário, círculo a partir de 0°).
+/// nullopt fora de [0, comprimento] ou para objetos sem comprimento.
+std::optional<geo::Vec2> pontoNaDistancia(const Geometria& g, double d);
+
 /// Explode a polilinha nos seus trechos: linhas para os retos e arcos (anti-horários) para os curvos,
 /// com o trecho de fechamento se for fechada. Trechos de comprimento zero ficam de fora.
 /// Outros tipos de objeto não se explodem: vetor vazio.

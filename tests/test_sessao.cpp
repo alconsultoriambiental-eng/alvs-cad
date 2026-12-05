@@ -331,3 +331,56 @@ TESTE("Sessão: X explode polilinha fechada com trecho curvo em linhas e arco, m
     }
   }
 }
+
+TESTE("Comprimento e ponto ao longo: linha, polilinha com trecho curvo, arco e círculo") {
+  doc::Polilinha pl;
+  pl.v = {{0, 0}, {10, 0}, {10, 10}};
+  pl.bulge = {0, 1, 0};  // meia-volta de raio 5 entre (10,0) e (10,10), anti-horário: passa por x = 15
+  const double L = 10 + geo::PI * 5;
+  PERTO(doc::comprimento(pl), L, 1e-9);
+  const auto meio = doc::pontoNaDistancia(pl, 10 + geo::PI * 2.5);
+  VERIFICA(meio.has_value());
+  if (meio) { PERTO(meio->x, 15.0, 1e-9); PERTO(meio->y, 5.0, 1e-9); }
+  const auto fim = doc::pontoNaDistancia(pl, L);
+  if (fim) { PERTO(fim->x, 10.0, 1e-9); PERTO(fim->y, 10.0, 1e-9); }
+  VERIFICA(!doc::pontoNaDistancia(pl, L + 1));
+  const doc::Arco a{{0, 0}, 2, 350, 10};  // atravessa o 0°: 20°
+  PERTO(doc::comprimento(a), geo::rad(20) * 2, 1e-12);
+  const auto q = doc::pontoNaDistancia(a, geo::rad(10) * 2);
+  if (q) { PERTO(q->x, 2.0, 1e-12); PERTO(q->y, 0.0, 1e-12); }
+  PERTO(doc::comprimento(doc::Circulo{{0, 0}, 1}), 2 * geo::PI, 1e-12);
+  PERTO(doc::comprimento(doc::Texto{}), 0.0, 0);
+}
+
+TESTE("Sessão: DIVIDIR e MEDIR marcam pontos ao longo dos objetos selecionados") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Linha{{0, 0}, {100, 0}, 0, 0}});
+  d.adicionar({0, "0", 256, doc::Circulo{{0, 50}, 10}});
+  s.selecionarTudo();
+  s.texto("DIVIDIR 4");
+  std::vector<geo::Vec2> pts;
+  for (const auto& e : d.entidades())
+    if (const auto* p = std::get_if<doc::Ponto>(&e.g)) pts.push_back(p->p);
+  VERIFICA(pts.size() == 3 + 4);  // linha aberta: 3 internos; círculo fechado: 4
+  if (pts.size() == 7) {
+    PERTO(pts[0].x, 25.0, 1e-12);
+    PERTO(pts[2].x, 75.0, 1e-12);
+    PERTO(pts[3].x, 10.0, 1e-12);  // círculo começa em 0°
+    PERTO(pts[4].y, 60.0, 1e-9);
+  }
+  VERIFICA(contem(s.consumirMensagens(), "7 pontos em 2 objetos"));
+  s.texto("U");
+  s.selecionarTudo();
+  s.texto("MEDIR 20");
+  size_t n = 0;
+  for (const auto& e : d.entidades()) n += std::holds_alternative<doc::Ponto>(e.g);
+  VERIFICA(n == 5 + 3);  // linha: 20, 40, 60, 80 e 100; círculo (62,8): 20, 40, 60
+  s.texto("U");
+  s.consumirMensagens();
+  s.texto("DIVIDIR 1");
+  VERIFICA(contem(s.consumirMensagens(), "Use DIVIDIR"));
+  s.texto("MEDIR");
+  VERIFICA(contem(s.consumirMensagens(), "Use MEDIR"));
+  VERIFICA(d.entidades().size() == 2);
+}
