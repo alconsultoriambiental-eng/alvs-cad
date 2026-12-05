@@ -44,6 +44,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     pontos, numa camada própria ("FAIXA 30,00 m"): APP de curso d'água e de nascente, faixa de domínio, servidão.
   - Buffer (BUFFER distância): área fechada em volta de linhas (pontas arredondadas), pontos e contornos, unindo o que se
     sobrepõe, com a área em m² e hectares (polígono da APP de rios e nascentes). Usa o Clipper (licença Boost).
+  - Sobreposição (SOBREPOSICAO): selecione os lotes, Enter, clique na referência (APP, reserva legal, faixa) e Enter;
+    desenha a parte de cada lote que cai dentro, informa área dentro, fora e porcentagem e monta um quadro com o total.
   - Estaqueamento (ESTACAS [intervalo]): traço e número de cada estaca do eixo (20 m por padrão), à esquerda do sentido
     do eixo, com a estaca final fracionária (ex.: 13 + 10,04), na camada ESTAQUEAMENTO.
   - Rótulo de área (RAREA): área exata (com os trechos curvos) e perímetro no meio de polilinhas fechadas e círculos,

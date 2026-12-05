@@ -148,6 +148,8 @@ class Sessao {
   void estaquear();
   void desenharFaixa();
   void desenharBuffer();
+  void sobrepor();
+  std::string nomeDoContorno(const std::vector<geo::Vec2>& poli, geo::Vec2 centro, size_t n) const;
   /// Tabela com título, cabeçalho e linhas; canto superior esquerdo em `o`, texto de altura `h`.
   void desenharTabela(const std::string& titulo, const std::string& camada, const std::vector<std::string>& cab,
                       const std::vector<std::vector<std::string>>& linhas, double h, geo::Vec2 o);
@@ -197,6 +199,7 @@ class Sessao {
   std::optional<doc::Id> objDeslocar_;
   std::optional<std::pair<doc::Id, size_t>> alca_;
   std::optional<std::pair<geo::Vec2, double>> cotaCirculo_;  ///< DRA/DDI: centro e raio do objeto escolhido
+  std::vector<doc::Id> lotesSobrepor_, referencias_;  ///< SOBREPOSICAO: áreas a conferir e contornos de referência
   std::optional<doc::Id> textoEditado_;  ///< ED: o texto escolhido, à espera do novo conteúdo
   // Aparar, estender, concordar e chanfrar: primeira linha escolhida e medidas (guardadas entre usos).
   std::optional<doc::Id> objCanto_;
