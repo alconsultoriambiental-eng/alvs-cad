@@ -1556,7 +1556,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1658,6 +1658,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "isolar") { isolarCamadas(); return; }
   if (atual_ == "contar") { contarSelecao(); return; }
   if (atual_ == "fecharpl") { fecharPolilinhas(); return; }
+  if (atual_ == "abrirpl") { abrirPolilinhas(); return; }
   if (atual_ == "copiarcamada") { copiarParaCamada(); return; }
   if (atual_ == "elevacao") { mudarElevacao(); return; }
   if (atual_ == "quebrartodos") { quebrarNasIntersecoes(); return; }
@@ -2749,6 +2750,30 @@ void Sessao::copiarParaCamada() {
   doc_.confirmar();
   escrever(std::to_string(copias.size()) + (copias.size() == 1 ? " objeto copiado" : " objetos copiados") + " para a camada " + nome +
            (nova ? " (criada agora)." : "."));
+  selecao_.clear();
+  encerrar();
+}
+
+void Sessao::abrirPolilinhas() {
+  // O trecho de fechamento continua desenhado: o primeiro vértice entra de novo no fim (com o bojo dele, se era arco).
+  size_t n = 0, outros = 0;
+  doc_.iniciar("Abrir polilinha");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    const auto* pl = e ? std::get_if<doc::Polilinha>(&e->g) : nullptr;
+    if (!pl || !pl->fechada || pl->v.size() < 2) { ++outros; continue; }
+    doc::Polilinha novo = *pl;
+    novo.bulge.resize(novo.v.size(), 0.0);
+    novo.v.push_back(novo.v.front());
+    novo.bulge.push_back(0.0);
+    novo.fechada = false;
+    doc_.substituir(id, novo);
+    ++n;
+  }
+  doc_.confirmar();
+  escrever(n == 0 ? "Nenhuma polilinha fechada na sele\xC3\xA7\xC3\xA3o."
+                  : std::to_string(n) + (n == 1 ? " polilinha aberta" : " polilinhas abertas") + " (o desenho n\xC3\xA3o muda; a \xC3\xA1rea deixa de contar)." +
+                        (outros ? " " + std::to_string(outros) + " objeto(s) ficaram como estavam." : ""));
   selecao_.clear();
   encerrar();
 }

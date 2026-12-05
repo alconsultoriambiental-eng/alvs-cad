@@ -176,6 +176,8 @@ class Sessao {
   void contarSelecao();
   /// FECHARPL: fecha as polilinhas abertas da seleção.
   void fecharPolilinhas();
+  /// ABRIRPL: abre as polilinhas fechadas da seleção, sem mudar o desenho.
+  void abrirPolilinhas();
   /// COPIARCAMADA: cópias dos selecionados, no mesmo lugar, na camada copiarCamadaDestino_.
   void copiarParaCamada();
   std::string copiarCamadaDestino_;
