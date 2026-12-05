@@ -77,6 +77,7 @@ std::string Sessao::aviso() const {
   if (atual_ == "polilinha") return n == 0 ? "Primeiro ponto:" : (n >= 2 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto:");
   if (atual_ == "circulo") return n == 0 ? "Centro:" : "Raio (número ou ponto):";
   if (atual_ == "arco") return n == 0 ? "Início do arco:" : (n == 1 ? "Ponto do arco:" : "Fim do arco:");
+  if (atual_ == "elipse") return n == 0 ? "Centro da elipse:" : (n == 1 ? "Fim do primeiro eixo:" : "Outro semieixo (número ou ponto):");
   if (atual_ == "poligono") return n == 0 ? "Centro do polígono de " + std::to_string(poligonoLados) + " lados:" : "Vértice (ou raio):";
   if (atual_ == "carimbo") return "Canto inferior esquerdo da folha " + folhaFormato + " em 1:" + nf(folhaEscala, 0) + ":";
   if (atual_ == "ponto") return "Ponto (clique, x y ou x y z; cota " + nf(pontoCota, 3) + "; Enter conclui):";
@@ -98,7 +99,7 @@ std::string Sessao::aviso() const {
 bool Sessao::mostraElastico() const {
   if (pts_.empty()) return false;
   if (ehEdicao(atual_)) return etapa_ == Etapa::Pontos;
-  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" || atual_ == "arco" || atual_ == "poligono" ||
+  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" || atual_ == "arco" || atual_ == "poligono" || atual_ == "elipse" ||
          atual_ == "esticar" || ((atual_ == "cotalinear" || atual_ == "cotaalinhada") && pts_.size() == 1);
 }
 
@@ -293,6 +294,15 @@ void Sessao::texto(const std::string& entrada) {
     if (std::isfinite(r)) {
       if (!(r > 0)) { escrever("O raio precisa ser maior que zero."); return; }
       aceitarPonto(pts_[0] + geo::Vec2{0, r});  // vértice para cima
+      return;
+    }
+  }
+  if (atual_ == "elipse" && pts_.size() == 2 && s.find_first_of(" ;") == std::string::npos) {
+    const double b = numeroDigitado(s);
+    if (std::isfinite(b)) {
+      if (!(b > 0)) { escrever("O semieixo precisa ser maior que zero."); return; }
+      const geo::Vec2 u = pts_[1] - pts_[0];
+      aceitarPonto(pts_[0] + geo::perpendicular(u) * (b / geo::norma(u)));
       return;
     }
   }
@@ -674,6 +684,40 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     double abertura = std::fmod(a1 - a0, 360.0);
     if (abertura < 0) abertura += 360;
     escrever("Arco de raio " + nf(c->r, 3) + ", ângulo " + nf(abertura, 4) + "°, comprimento " + nf(geo::rad(abertura) * c->r, 3) + ".");
+    encerrar();
+    return;
+  }
+  if (atual_ == "elipse") {
+    if (pts_.empty()) { pts_.push_back(p); return; }
+    if (pts_.size() == 1) {
+      if (!(geo::norma(p - pts_[0]) > 0)) { escrever("O fim do eixo coincide com o centro."); return; }
+      pts_.push_back(p);
+      return;
+    }
+    // O outro semieixo é a distância do centro ao ponto (como no AutoCAD).
+    const geo::Vec2 c = pts_[0], u = pts_[1] - c;
+    const double a = geo::norma(u), b = geo::norma(p - c);
+    if (!(b > 0)) { escrever("O ponto coincide com o centro."); return; }
+    const geo::Vec2 w = geo::perpendicular(u) * (b / a);
+    // Fica como polilinha fechada de 128 lados, igual à ELLIPSE importada do DXF.
+    const int n = 128;
+    doc::Polilinha pl;
+    for (int k = 0; k < n; ++k) {
+      const double t = 2 * geo::PI * k / n;
+      pl.v.push_back(c + u * std::cos(t) + w * std::sin(t));
+    }
+    pl.bulge.assign(pl.v.size(), 0.0);
+    pl.fechada = true;
+    doc::Entidade e = novaEntidade();
+    e.g = std::move(pl);
+    doc_.iniciar("Elipse");
+    ultimaCriada_ = doc_.adicionar(e);
+    doc_.confirmar();
+    // Perímetro pela fórmula de Ramanujan (erro desprezível para desenho).
+    const double h = (a - b) * (a - b) / ((a + b) * (a + b));
+    const double perimetro = geo::PI * (a + b) * (1 + 3 * h / (10 + std::sqrt(4 - 3 * h)));
+    escrever("Elipse de semieixos " + nf(a, 3) + " e " + nf(b, 3) + ", área " + nf(geo::PI * a * b, 3) + ", perímetro " +
+             nf(perimetro, 3) + ".");
     encerrar();
     return;
   }

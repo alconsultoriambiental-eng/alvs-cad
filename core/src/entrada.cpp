@@ -56,6 +56,7 @@ const std::vector<Comando>& comandos() {
       {"polilinha", {"PL", "PLINE", "POLILINHA"}, "Desenhar polilinha (C fecha)"},
       {"circulo", {"C", "CIRCLE", "CIRCULO"}, "Círculo por centro e raio"},
       {"arco", {"A", "ARC", "ARCO"}, "Arco por três pontos: início, um ponto do arco e fim"},
+      {"elipse", {"EL", "ELLIPSE", "ELIPSE"}, "Elipse: centro, fim do primeiro eixo e o outro semieixo (número ou ponto)"},
       {"poligono", {"POL", "POLYGON", "POLIGONO"}, "Polígono regular inscrito: centro e um vértice (POLIGONO lados)"},
       {"carimbo", {"CARIMBO", "FOLHA", "MOLDURA", "LEGENDA", "TITLEBLOCK"}, "Folha ABNT (A0 a A4) com margens da NBR 10068 e carimbo, na escala 1:N, a partir do canto inferior esquerdo (CARIMBO A3 1000)"},
       {"ponto", {"PO", "POINT", "PONTO"}, "Ponto de levantamento clicado ou digitado (x y ou x y z), numerado P1, P2... (PONTO cota)"},
