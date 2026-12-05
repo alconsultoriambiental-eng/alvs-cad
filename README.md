@@ -32,7 +32,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     objetos novos ou dos selecionados. Nomes com acento, sem diferenciar maiúsculas.
   - Alças (grips) nos objetos selecionados: esticar extremos e vértices, mudar o raio, refazer o arco pelos
     três pontos, ou mover pelo meio ou pelo centro.
-  - DXF: leitura de R12 a 2018 (LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE, TEXT, MTEXT, IMAGE e camadas,
+  - DXF: leitura de R12 a 2018 (LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE, TEXT, MTEXT, IMAGE, camadas e
+    blocos: INSERT e MINSERT explodidos com escala, giro, aninhamento e atributos,
     com acentos em Windows-1252 ou \U+) e gravação em DXF 2000 (padrão, com as imagens de fundo como IMAGE
     georreferenciada, caminho relativo à pasta do DXF) ou R12; as duas auditadas sem erros pelo ezdxf.
   - Linha de comando: apelidos de mercado (L, PL, C, DI, ID, AA, E, M, CO, RO, SC, MI, O, Z, U, REDO,
@@ -124,7 +125,7 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 ## Próximos passos da fase 1
 
 1. Renderizador em GPU sobre QRhi.
-2. Mais edição: concordar e chanfrar com arcos e entre linha e polilinha; cotas e hachuras associativas; blocos.
+2. Mais edição: concordar e chanfrar com arcos e entre linha e polilinha; cotas e hachuras associativas; blocos como objetos (hoje são explodidos ao abrir).
 3. Formatos: ECW e mapas online; DWG pelo ODA (ver o plano).
 4. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
 5. Empacotar o ALVS Infra 0.3 como instalável para uso imediato enquanto o núcleo cresce.

@@ -189,3 +189,42 @@ TESTE("DXF 2000 sem imagens nem objetos ainda tem a estrutura mínima") {
   VERIFICA(dxf::ler(s, lido).ok);
   VERIFICA(lido.camada("0") != nullptr);
 }
+
+TESTE("DXF com blocos (feito pelo ezdxf): INSERT, aninhado, MINSERT, escala diferente e atributo") {
+  doc::Documento d;
+  const auto r = dxf::lerArquivo(std::string(ALVS_DADOS_TESTE) + "/blocos.dxf", d);
+  VERIFICA(r.ok);
+  VERIFICA(r.ignorados.empty());
+  VERIFICA(r.insercoes == 4);
+  // Gabarito do próprio ezdxf: 8 círculos + 1 elipse (aqui polilinha) + 9 linhas + 7 polilinhas + 1 atributo.
+  VERIFICA(r.lidas == 26);
+  VERIFICA(contar<doc::Circulo>(d) == 8);
+  VERIFICA(contar<doc::Linha>(d) == 9);
+  VERIFICA(contar<doc::Polilinha>(d) == 8);
+  VERIFICA(contar<doc::Texto>(d) == 1);
+  bool poste = false, aninhado = false, atributo = false, placa = false;
+  for (const auto& e : d.entidades()) {
+    if (const auto* c = std::get_if<doc::Circulo>(&e.g)) {
+      // POSTE girado 90° em (100,50): o círculo da camada 0 e cor DOBLOCO herda camada e cor do INSERT.
+      if (geo::quase(c->c, {100, 50}, 1e-9)) poste = e.camada == "POSTES" && e.cor == 1 && std::abs(c->r - 1) < 1e-12;
+      // POSTE dentro do LOTE (giro 30°, escala 2; o POSTE com escala 0,5): raio 1 em (1,464; 5,464).
+      if (geo::quase(c->c, {4 * std::cos(geo::PI / 6) - 4 * std::sin(geo::PI / 6), 4 * std::sin(geo::PI / 6) + 4 * std::cos(geo::PI / 6)}, 1e-9))
+        aninhado = std::abs(c->r - 1) < 1e-12;
+    } else if (const auto* l = std::get_if<doc::Linha>(&e.g)) {
+      if (geo::quase(l->a, {100, 50}, 1e-9)) placa = e.camada == "PLACAS" && geo::quase(l->b, {100, 52}, 1e-9);
+    } else if (const auto* t = std::get_if<doc::Texto>(&e.g)) {
+      atributo = t->conteudo == "P-07";
+    }
+  }
+  // MINSERT 3 colunas × 2 linhas, a cada 10 e 20: um quadrado do LOTE começando em cada posição.
+  size_t grade = 0;
+  for (const auto& e : d.entidades())
+    if (const auto* pl = std::get_if<doc::Polilinha>(&e.g))
+      for (int c = 0; c < 3; ++c)
+        for (int l = 0; l < 2; ++l) grade += pl->fechada && pl->v.size() == 4 && geo::quase(pl->v[0], {200.0 + 10 * c, 20.0 * l}, 1e-9);
+  VERIFICA(grade == 6);
+  VERIFICA(poste);
+  VERIFICA(aninhado);
+  VERIFICA(placa);
+  VERIFICA(atributo);
+}

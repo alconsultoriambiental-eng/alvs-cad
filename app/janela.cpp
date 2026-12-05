@@ -261,6 +261,7 @@ void Janela::abrirArquivo(const QString& caminho) {
     if (ok) {
       resumo = QString("%1, %2 objetos").arg(QString::fromStdString(r.versao)).arg(r.lidas);
       if (r.imagens) resumo += QString(", %1 imagens de fundo").arg(r.imagens);
+      if (r.insercoes) resumo += QString(", %1 blocos explodidos").arg(r.insercoes);
       dxfR12_ = r.versao == "AC1009";
       for (const auto& im : doc_.imagens())
         if (CacheImagens::global().obter(im.caminho).niveis.empty())

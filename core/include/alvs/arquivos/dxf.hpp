@@ -3,7 +3,8 @@
 // (AutoCAD DXF Reference). Sem código de terceiros.
 //
 // Lidos: LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE/VERTEX/SEQEND (2D e 3D), TEXT, MTEXT, IMAGE (com o
-// arquivo do IMAGEDEF, como imagem de fundo) e a tabela de camadas.
+// arquivo do IMAGEDEF, como imagem de fundo), INSERT e MINSERT (o bloco é explodido em objetos soltos, com escala,
+// giro e blocos aninhados; ATTRIB vira texto) e a tabela de camadas.
 // Os demais tipos são contados em `ignorados`, para o usuário saber o que ficou de fora.
 
 #include <map>
@@ -20,6 +21,7 @@ struct Relatorio {
   std::string versao;  ///< $ACADVER (AC1009 = R12, AC1015 = 2000, AC1032 = 2018...)
   size_t lidas = 0;
   size_t imagens = 0;  ///< IMAGE lidas como imagens de fundo
+  size_t insercoes = 0;  ///< INSERT (blocos) explodidos em objetos soltos
   std::map<std::string, size_t> ignorados;
   bool cp1252 = false;  ///< textos convertidos de Windows-1252 para UTF-8
 };
