@@ -56,11 +56,15 @@ using Geometria = std::variant<Ponto, Linha, Polilinha, Circulo, Arco, Texto>;
 /// Cor no índice ACI (1 a 255); 256 = "da camada".
 inline constexpr int COR_DA_CAMADA = 256;
 
+/// Atributos de uma feição importada de GIS (nome do campo, valor em texto), na ordem do arquivo de origem.
+using Atributos = std::vector<std::pair<std::string, std::string>>;
+
 struct Entidade {
   Id id = 0;
   std::string camada = "0";
   int cor = COR_DA_CAMADA;
   Geometria g;
+  Atributos atributos = {};
 };
 
 struct Camada {

@@ -15,6 +15,8 @@ add_library(alvs_core STATIC
   src/folha.cpp
   src/svg.cpp
   src/georef.cpp
+  src/json.cpp
+  src/gis_importar.cpp
   src/dxf.cpp
 )
 
