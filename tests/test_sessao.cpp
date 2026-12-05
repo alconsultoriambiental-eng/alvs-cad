@@ -2598,3 +2598,32 @@ TESTE("Sess\xC3\xA3o: SOMARTEXTOS soma os n\xC3\xBAmeros dos textos e escreve o 
   s.texto("");
   VERIFICA(d.entidades().size() == 4);
 }
+
+TESTE("Sess\xC3\xA3o: INCREMENTAR soma n ao n\xC3\xBAmero dos textos selecionados") {
+  doc::Documento d;
+  Sessao s(d);
+  const char* textos[] = {"Lote 7", "P-009", "Rua A"};
+  double y = 0;
+  for (const char* t : textos) {
+    s.texto("TEXTO");
+    s.ponto({0, y});
+    s.texto(t);
+    s.texto("");
+    y += 10;
+  }
+  s.texto("INCREMENTAR");
+  s.texto("T");
+  s.texto("");
+  std::vector<std::string> v;
+  for (const auto& e : d.entidades())
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) v.push_back(t->conteudo);
+  VERIFICA(v == std::vector<std::string>({"Lote 8", "P-010", "Rua A"}));
+  s.texto("INCREMENTAR -2");
+  s.texto("T");
+  s.texto("");
+  const auto* t = std::get_if<doc::Texto>(&d.entidades()[0].g);
+  VERIFICA(t && t->conteudo == "Lote 6");
+  s.texto("U");
+  t = std::get_if<doc::Texto>(&d.entidades()[0].g);
+  VERIFICA(t && t->conteudo == "Lote 8");
+}

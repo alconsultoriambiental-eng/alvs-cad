@@ -50,3 +50,16 @@ TESTE("Texto: o \xC3\xBAltimo n\xC3\xBAmero de um texto, no padr\xC3\xA3o brasil
   VERIFICA(ultimoNumero("L-1", v) && v == 1.0);
   VERIFICA(!ultimoNumero("Rua A", v));
 }
+
+TESTE("Texto: somar ao \xC3\xBAltimo inteiro mant\xC3\xA9m os zeros e ignora unidades") {
+  std::string t = "Lote 7";
+  VERIFICA(somarAoUltimoInteiro(t, 1) && t == "Lote 8");
+  t = "P-009";
+  VERIFICA(somarAoUltimoInteiro(t, 1) && t == "P-010");
+  t = "Lote 12 - 300 m2";
+  VERIFICA(somarAoUltimoInteiro(t, 10) && t == "Lote 12 - 310 m2");
+  t = "Q 3";
+  VERIFICA(!somarAoUltimoInteiro(t, -5) && t == "Q 3");
+  t = "Rua A";
+  VERIFICA(!somarAoUltimoInteiro(t, 1));
+}

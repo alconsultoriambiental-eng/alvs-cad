@@ -33,5 +33,8 @@ std::string_view aparar(std::string_view s);
 /// (ponto de milhar e vírgula decimal: "1.234,5" → 1234.5); sem vírgula, o ponto é decimal ("12.5" → 12.5).
 /// Sinal de menos logo antes do número vale. Devolve false se não há número.
 bool ultimoNumero(std::string_view s, double& out);
+/// Soma n ao último número inteiro do texto, mantendo os zeros à esquerda ("Lote 7" +1 → "Lote 8";
+/// "P-009" +1 → "P-010"). Algarismos colados numa letra ("m2") não contam. Devolve false se não há número.
+bool somarAoUltimoInteiro(std::string& s, long long n);
 
 }  // namespace alvs::texto
