@@ -43,7 +43,11 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   cada arquivo vira uma camada e cada objeto guarda os atributos da feição, que o comando LI mostra.
 - **Exportar GIS** (comando EXPGIS): Shapefile (um conjunto por tipo de geometria, com .prj do SIRGAS 2000
   UTM e atributos em UTF-8), GeoJSON e KML (em longitude e latitude), dos selecionados ou de tudo.
-  O comando FUSO define o fuso UTM do desenho (ex.: FUSO 23S).
+  O comando FUSO define o fuso UTM do desenho (ex.: FUSO 23S). KMZ também é lido, com o próprio
+  descompactador ZIP/DEFLATE do núcleo.
+- **Projeto ALVS (.alvs)**: guarda tudo o que o DXF R12 perde (atributos GIS, imagens de fundo com a
+  georreferência, fuso UTM), em texto legível, com números gravados sem perda e gravação atômica
+  (Salvar = Ctrl+S, Salvar como = Ctrl+Shift+S).
 
 ## Desempenho medido (Portão 1)
 
@@ -74,7 +78,8 @@ ctest --test-dir build --output-on-failure
 Sem Qt, o núcleo, os testes e a ferramenta de desempenho compilam normalmente (`-DALVS_APP=OFF`).
 
 O aplicativo aceita, para testes automáticos:
-`"ALVS CAD" desenho.dxf --executar "L|0 0|@100<45|" --captura tela.png`.
+`"ALVS CAD" desenho.dxf --executar "L|0 0|@100<45|" --captura tela.png`, e também
+`--importar dados.shp`, `--imagem foto.tif`, `--salvar projeto.alvs` e `--exportar folha.pdf`.
 
 A integração contínua (GitHub Actions) compila e testa em Windows, macOS e Linux a cada envio e publica
 o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefatos.
@@ -87,7 +92,10 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 | `core/include/alvs/geodesia` | UTM / SIRGAS 2000 |
 | `core/include/alvs/comandos` | Entrada de comandos e pontos; sessão da linha de comando |
 | `core/include/alvs/documento` | Entidades, camadas, transações |
-| `core/include/alvs/arquivos` | DXF |
+| `core/include/alvs/arquivos` | DXF, projeto .alvs, folhas e SVG |
+| `core/include/alvs/gis` | Importar e exportar Shapefile, GeoJSON, KML e KMZ |
+| `core/include/alvs/compressao` | ZIP e DEFLATE |
+| `core/include/alvs/raster` | Cabeçalho GeoTIFF e arquivo de mundo |
 | `app/` | Aplicativo Qt 6 |
 | `tests/` | Testes do núcleo (sem dependências) e arquivos de exemplo |
 | `ferramentas/` | Medição de desempenho |
@@ -97,7 +105,7 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 
 1. Renderizador em GPU sobre QRhi.
 2. Mais edição: aparar, estender, concordar (FILLET), chanfro, alças nos objetos selecionados.
-3. Formatos: KMZ, GeoPackage, BigTIFF, ECW e mapas online;
+3. Formatos: GeoPackage, BigTIFF, ECW e mapas online;
    gravar a imagem de fundo no DXF (IMAGE); DWG pelo ODA (ver o plano).
 4. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
 5. Empacotar o ALVS Infra 0.3 como instalável para uso imediato enquanto o núcleo cresce.

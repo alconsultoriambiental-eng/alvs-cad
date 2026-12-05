@@ -18,6 +18,8 @@ add_library(alvs_core STATIC
   src/json.cpp
   src/gis_importar.cpp
   src/gis_exportar.cpp
+  src/zip.cpp
+  src/projeto.cpp
   src/dxf.cpp
 )
 

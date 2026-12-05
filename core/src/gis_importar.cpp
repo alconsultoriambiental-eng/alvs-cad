@@ -8,6 +8,7 @@
 #include <memory>
 #include <sstream>
 
+#include "alvs/compressao/zip.hpp"
 #include "alvs/texto/json.hpp"
 #include "alvs/texto/texto.hpp"
 
@@ -512,8 +513,25 @@ Relatorio importarArquivo(const std::string& caminho, doc::Documento& d, const O
   }
   if (ext == "geojson" || ext == "json") return importarGeoJson(*conteudo, d, o);
   if (ext == "kml") return importarKml(*conteudo, d, o);
-  if (ext == "kmz") { r.erro = "KMZ (KML compactado) ainda não é lido: descompacte e abra o doc.kml."; return r; }
-  r.erro = "Formato não reconhecido: ." + ext + " (aceitos: .shp, .geojson, .json, .kml).";
+  if (ext == "kmz") {
+    // KMZ = ZIP com um KML principal (doc.kml, ou o primeiro .kml da raiz).
+    zip::Arquivo z(*conteudo);
+    if (!z.ok()) { r.erro = "KMZ inválido: " + z.erro(); return r; }
+    const zip::Entrada* principal = nullptr;
+    for (const auto& e : z.entradas()) {
+      const bool kml = e.nome.size() > 4 && texto::maiusculaSemAcento(e.nome.substr(e.nome.size() - 4)) == ".KML";
+      if (!kml) continue;
+      if (e.nome == "doc.kml") { principal = &e; break; }
+      if (!principal || (principal->nome.find('/') != std::string::npos && e.nome.find('/') == std::string::npos)) principal = &e;
+    }
+    if (!principal) { r.erro = "O KMZ não tem nenhum arquivo .kml dentro."; return r; }
+    const auto kml = z.extrair(*principal);
+    if (!kml) { r.erro = "Não foi possível descompactar " + principal->nome + " do KMZ (arquivo danificado)."; return r; }
+    auto rel = importarKml(*kml, d, o);
+    rel.formato = "KMZ";
+    return rel;
+  }
+  r.erro = "Formato não reconhecido: ." + ext + " (aceitos: .shp, .geojson, .json, .kml, .kmz).";
   return r;
 }
 

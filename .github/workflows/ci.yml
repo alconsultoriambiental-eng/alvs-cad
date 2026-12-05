@@ -83,6 +83,14 @@ jobs:
           test -s saida-gis_poligonos.shp && test -s saida-gis_poligonos.prj
           "$APP" --importar tests/dados/gis/lotes_geo.shp --exportar saida-gis.kml
           grep -q 'Lote São José' saida-gis.kml
+          # Projeto .alvs: grava, reabre e exporta de novo (atributos e fuso preservados).
+          "$APP" --importar tests/dados/gis/lotes_geo.shp --salvar projeto.alvs
+          grep -q '^FUSO' projeto.alvs
+          "$APP" projeto.alvs --exportar reaberto.kml
+          grep -q 'Lote São José' reaberto.kml
+          # KMZ (KML compactado em ZIP).
+          "$APP" --importar tests/dados/gis/exemplo.kmz --exportar folha-kmz.pdf
+          test -s folha-kmz.pdf
 
       - name: Empacotar (Windows)
         if: runner.os == 'Windows'
