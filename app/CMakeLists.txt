@@ -6,6 +6,10 @@ qt_add_executable(alvs_cad
   janela.hpp
   planta.cpp
   planta.hpp
+  exportar.cpp
+  exportar.hpp
+  dialogo_exportar.cpp
+  dialogo_exportar.hpp
 )
 
 target_link_libraries(alvs_cad PRIVATE alvs_core Qt6::Widgets)

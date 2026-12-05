@@ -30,7 +30,9 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
 - **Aplicativo Qt 6** (`app/`): planta com zoom no cursor e deslocamento, aderência a extremos, meios e
   centros (F3), modo ortogonal (F8), elástico dos comandos, seleção com destaque, janela azul e cruzamento
   verde, prévia dos objetos ao mover, copiar, girar, escalar e espelhar, Delete apaga e Ctrl+A seleciona tudo,
-  histórico e linha de comando, abrir e salvar DXF.
+  histórico e linha de comando, abrir e salvar DXF, e exportar a folha em PDF, SVG ou PNG (Ctrl+P ou
+  EXPORTAR): folhas A4 a A0 (NBR 10068), orientação automática, escala ajustada ou 1:N, desenho inteiro
+  ou a vista da tela, cores ACI com a cor 7 em preto no papel.
 
 ## Desempenho medido (Portão 1)
 
@@ -84,6 +86,6 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 
 1. Renderizador em GPU sobre QRhi.
 2. Mais edição: aparar, estender, concordar (FILLET), chanfro, alças nos objetos selecionados.
-3. Formatos: exportar PDF e SVG; imagens raster e GeoTIFF; DWG pelo ODA (ver o plano).
+3. Formatos: imagens raster e GeoTIFF e formatos GIS pela GDAL; DWG pelo ODA (ver o plano).
 4. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
 5. Empacotar o ALVS Infra 0.3 como instalável para uso imediato enquanto o núcleo cresce.
