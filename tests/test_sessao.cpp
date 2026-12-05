@@ -2297,3 +2297,19 @@ TESTE("Sess\xC3\xA3o: DESLIGARCAMADA e TRAVARCAMADA agem na camada do objeto cli
   VERIFICA(d.camada("LOTES") && !d.camada("LOTES")->visivel);
   VERIFICA(d.camada("RUAS") && d.camada("RUAS")->visivel);
 }
+
+TESTE("Sess\xC3\xA3o: LIGARCAMADAS e DESTRAVARCAMADAS desfazem de uma vez o que foi desligado e travado") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("LA N A");
+  s.texto("LA N B");
+  s.texto("LA DESL A");
+  s.texto("LA DESL B");
+  s.texto("LA TRAVA A");
+  VERIFICA(!d.camada("A")->visivel && !d.camada("B")->visivel && d.camada("A")->travada);
+  s.texto("LIGARCAMADAS");
+  VERIFICA(d.camada("A")->visivel && d.camada("B")->visivel);
+  VERIFICA(d.camada("A")->travada);  // ligar não destrava
+  s.texto("DESTRAVARCAMADAS");
+  VERIFICA(!d.camada("A")->travada);
+}
