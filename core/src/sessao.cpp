@@ -82,7 +82,12 @@ std::string Sessao::aviso() const {
   if (atual_ == "mover") return n == 0 ? "Ponto base ou deslocamento:" : "Segundo ponto (Enter usa o primeiro como deslocamento):";
   if (atual_ == "copiar") return n == 0 ? "Ponto base ou deslocamento:" : "Segundo ponto (Enter conclui):";
   if (atual_ == "girar") return n == 0 ? "Ponto base:" : "Ângulo de giro em graus, anti-horário (ou clique):";
-  if (atual_ == "escala") return n == 0 ? "Ponto base:" : "Fator de escala (ou clique):";
+  if (atual_ == "escala") {
+    if (n == 0) return "Ponto base:";
+    if (escalaRef_ == 1) return n == 1 ? "Comprimento de refer\xC3\xAAncia (n\xC3\xBAmero ou primeiro ponto):" : "Segundo ponto da refer\xC3\xAAncia:";
+    if (escalaRef_ == 2) return "Novo comprimento (n\xC3\xBAmero ou ponto, medido do ponto base); refer\xC3\xAAncia " + nf(refComprimento_, 3) + ":";
+    return "Fator de escala (ou clique) ou [R = refer\xC3\xAAncia]:";
+  }
   if (atual_ == "espelhar") return n == 0 ? "Primeiro ponto do eixo de espelhamento:" : "Segundo ponto do eixo:";
   if (atual_ == "dividirarea") {
     if (n == 0) return "Dire\xC3\xA7\xC3\xA3o do corte, primeiro ponto (" + nf(dividirAreaAlvo, 2) + " m\xC2\xB2):";
@@ -165,6 +170,7 @@ void Sessao::encerrar() {
   cotaCirculo_.reset();
   lotesSobrepor_.clear();
   referencias_.clear();
+  escalaRef_ = 0;
 }
 
 void Sessao::texto(const std::string& entrada) {
@@ -340,7 +346,27 @@ void Sessao::texto(const std::string& entrada) {
     concluir();
     return;
   }
-  if (pts_.size() == 1 && (atual_ == "girar" || atual_ == "escala")) {
+  if (atual_ == "escala" && etapa_ == Etapa::Pontos && !pts_.empty()) {
+    // Escala por referência: comprimento que existe → comprimento que deve ter.
+    if (escalaRef_ == 0 && pts_.size() == 1 && (opc == "R" || opc == "REFERENCIA" || opc == "REFERENCE")) {
+      escalaRef_ = 1;
+      return;
+    }
+    // "8 0" é um ponto, não o número 80.
+    const double v = s.find_first_of(" \t") == std::string::npos ? numeroDigitado(s) : std::numeric_limits<double>::quiet_NaN();
+    if (escalaRef_ == 1 && std::isfinite(v)) {
+      if (!(v > 0)) { escrever("O comprimento precisa ser maior que zero."); return; }
+      refComprimento_ = v;
+      escalaRef_ = 2;
+      return;
+    }
+    if (escalaRef_ == 2 && std::isfinite(v)) {
+      if (!(v > 0)) { escrever("O comprimento precisa ser maior que zero."); return; }
+      aplicarEscalaReferencia(v);
+      return;
+    }
+  }
+  if (pts_.size() == 1 && (atual_ == "girar" || atual_ == "escala") && escalaRef_ == 0) {
     double v = numeroDigitado(s);
     if (!std::isfinite(v) && atual_ == "girar") v = interpretarAngulo(s);
     if (std::isfinite(v)) {
@@ -1278,6 +1304,21 @@ void Sessao::pontoEdicao(geo::Vec2 p) {
     encerrar();
     return;
   }
+  if (atual_ == "escala" && escalaRef_ == 1) {
+    pts_.push_back(p);
+    if (pts_.size() == 3) {
+      refComprimento_ = geo::distancia(pts_[1], pts_[2]);
+      if (!(refComprimento_ > 1e-12)) { escrever("Os dois pontos coincidem."); pts_.pop_back(); return; }
+      escalaRef_ = 2;
+    }
+    return;
+  }
+  if (atual_ == "escala" && escalaRef_ == 2) {
+    const double novo = geo::distancia(base, p);
+    if (!(novo > 1e-12)) { escrever("O comprimento precisa ser maior que zero."); return; }
+    aplicarEscalaReferencia(novo);
+    return;
+  }
   if (atual_ == "escala") {
     const double f = geo::distancia(base, p);
     if (!(f > 1e-12)) { escrever("O fator precisa ser maior que zero."); return; }
@@ -1299,7 +1340,10 @@ std::optional<doc::Afim> Sessao::previa(geo::Vec2 cursor) const {
   if (atual_ == "mover" || atual_ == "copiar") return doc::Afim::translacao(cursor - base);
   if (geo::quase(base, cursor)) return std::nullopt;
   if (atual_ == "girar") return doc::Afim::rotacao(base, std::atan2(cursor.y - base.y, cursor.x - base.x));
-  if (atual_ == "escala") return doc::Afim::escala(base, geo::distancia(base, cursor));
+  if (atual_ == "escala") {
+    if (escalaRef_ == 1) return std::nullopt;
+    return doc::Afim::escala(base, geo::distancia(base, cursor) / (escalaRef_ == 2 ? refComprimento_ : 1.0));
+  }
   if (atual_ == "espelhar") return doc::Afim::espelho(base, cursor);
   return std::nullopt;
 }
@@ -2048,6 +2092,13 @@ void Sessao::pontosNosVertices() {
   escrever(std::to_string(n) + (n == 1 ? " ponto criado" : " pontos criados") + " (V" + std::to_string(proximo) + " a V" +
            std::to_string(proximo + int(n) - 1) + ") na camada VERTICES. Use TABELAPONTOS para a tabela de coordenadas.");
   selecao_.clear();
+  encerrar();
+}
+
+void Sessao::aplicarEscalaReferencia(double novo) {
+  const double f = novo / refComprimento_;
+  aplicarEdicao(doc::Afim::escala(pts_[0], f), false, "Escala");
+  escrever("Fator " + nf(f, 6) + " (" + nf(refComprimento_, 3) + " \xE2\x86\x92 " + nf(novo, 3) + ").");
   encerrar();
 }
 

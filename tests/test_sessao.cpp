@@ -1204,3 +1204,37 @@ TESTE("Sessão: VERTICES cria pontos numerados nos vértices sem repetir; U desf
   s.texto("U");
   VERIFICA(levantamento::pontosDoDesenho(d).empty());
 }
+
+TESTE("Sessão: ESCALA com referência (R): comprimento atual para o novo; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Linha{{0, 0}, {8, 0}, 0, 0}});  // planta escaneada: 8 unidades deveriam ser 20 m
+  s.texto("SC");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 0");
+  s.texto("R");
+  s.texto("0 0");
+  s.texto("8 0");
+  s.texto("20");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Fator 2,500000 (8,000 \xE2\x86\x92 20,000)."));
+  PERTO(std::get<doc::Linha>(d.entidades()[0].g).b.x, 20.0, 1e-12);
+  s.texto("U");
+  // Referência digitada e novo comprimento clicado (distância do ponto base).
+  s.texto("SC");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 0");
+  s.texto("R");
+  s.texto("4");
+  s.texto("0 2");
+  PERTO(std::get<doc::Linha>(d.entidades()[0].g).b.x, 4.0, 1e-12);
+  // Sem R continua igual.
+  s.texto("SC");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 0");
+  s.texto("2");
+  PERTO(std::get<doc::Linha>(d.entidades()[0].g).b.x, 8.0, 1e-12);
+}
