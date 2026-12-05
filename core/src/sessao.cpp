@@ -76,6 +76,8 @@ std::string Sessao::aviso() const {
   if (atual_ == "linha") return n == 0 ? "Primeiro ponto:" : (n >= 3 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto (Enter conclui):");
   if (atual_ == "polilinha") return n == 0 ? "Primeiro ponto:" : (n >= 2 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto:");
   if (atual_ == "circulo") return n == 0 ? "Centro:" : "Raio (número ou ponto):";
+  if (atual_ == "retangulo") return n == 0 ? "Primeiro canto:" : "Canto oposto (ou @largura altura):";
+  if (atual_ == "texto") return n == 0 ? "Ponto de inserção do texto (altura " + nf(textoAltura, 2) + "):" : "Texto (Enter conclui; clique para mudar o ponto):";
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
   if (atual_ == "coordenada") return "Ponto:";
   if (atual_ == "area") return n < 3 ? "Ponto do contorno:" : "Próximo ponto (Enter calcula):";
@@ -85,7 +87,7 @@ std::string Sessao::aviso() const {
 bool Sessao::mostraElastico() const {
   if (pts_.empty()) return false;
   if (ehEdicao(atual_)) return etapa_ == Etapa::Pontos;
-  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" ||
+  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" ||
          atual_ == "esticar" || ((atual_ == "cotalinear" || atual_ == "cotaalinhada") && pts_.size() == 1);
 }
 
@@ -181,6 +183,18 @@ void Sessao::texto(const std::string& entrada) {
   if (atual_ == "deslocar" && etapa_ == Etapa::Objeto) {
     if (s.empty()) { encerrar(); return; }
     escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if (atual_ == "texto" && pts_.size() == 1) {
+    if (s.empty()) { encerrar(); return; }
+    doc::Entidade e = novaEntidade();
+    e.g = doc::Texto{pts_[0], textoAltura, textoRotacao, s};
+    doc_.iniciar("Texto");
+    ultimaCriada_ = doc_.adicionar(e);
+    doc_.confirmar();
+    // A próxima linha vai embaixo desta, como no DTEXT (1,6 × a altura, respeitando a rotação).
+    const double a = geo::rad(textoRotacao - 90);
+    pts_[0] = pts_[0] + geo::Vec2{std::cos(a), std::sin(a)} * (1.6 * textoAltura);
     return;
   }
   if (s.empty()) {
@@ -449,6 +463,19 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     }
     return;
   }
+  if (id == "texto") {
+    for (size_t i = 0; i < args.size(); ++i) {
+      double v = numeroDigitado(args[i]);
+      if (!std::isfinite(v) && i == 1) v = interpretarAngulo(args[i]);
+      if (!std::isfinite(v) || (i == 0 && !(v > 0)) || i > 1) {
+        escrever("Use TEXTO [altura] [rotação em graus]. Ex.: TEXTO 2,5 0");
+        encerrar();
+        return;
+      }
+      if (i == 0) textoAltura = v;
+      else textoRotacao = v;
+    }
+  }
   etapa_ = Etapa::Pontos;
 }
 
@@ -504,6 +531,25 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   if (atual_ == "polilinha" || atual_ == "area") {
     if (!pts_.empty() && geo::quase(pts_.back(), p)) { escrever("O ponto coincide com o anterior."); return; }
     pts_.push_back(p);
+    return;
+  }
+  if (atual_ == "texto") {
+    if (pts_.empty()) pts_.push_back(p);
+    else pts_[0] = p;  // clique durante a digitação muda o ponto da próxima linha
+    return;
+  }
+  if (atual_ == "retangulo") {
+    if (pts_.empty()) { pts_.push_back(p); return; }
+    const geo::Vec2 a = pts_[0];
+    if (std::abs(p.x - a.x) < 1e-12 || std::abs(p.y - a.y) < 1e-12) { escrever("O retângulo ficaria sem largura ou sem altura."); return; }
+    doc::Entidade e = novaEntidade();
+    e.g = doc::Polilinha{{a, {p.x, a.y}, p, {a.x, p.y}}, std::vector<double>(4, 0.0), true, 0};
+    doc_.iniciar("Retângulo");
+    ultimaCriada_ = doc_.adicionar(e);
+    doc_.confirmar();
+    escrever("Retângulo de " + nf(std::abs(p.x - a.x), 3) + " × " + nf(std::abs(p.y - a.y), 3) + ", área " +
+             nf(std::abs((p.x - a.x) * (p.y - a.y)), 3) + ".");
+    encerrar();
     return;
   }
   if (atual_ == "circulo") {

@@ -91,6 +91,8 @@ class Sessao {
   double secoesMeiaLargura = 20, secoesIntervalo = 20, secoesExagero = 1;
   /// ROTULOS: altura do texto (0 = automática, pelo tamanho do conjunto de pontos).
   double rotulosAltura = 0;
+  /// TEXTO: altura e rotação (graus, anti-horário) dos textos novos; ficam para o próximo TEXTO.
+  double textoAltura = 2.5, textoRotacao = 0;
   /// TABELAPONTOS: altura do texto da tabela (0 = automática).
   double tabelaAltura = 0;
   /// GRADE: intervalo (0 = automático) e se desenha linhas inteiras em vez de cruzetas.

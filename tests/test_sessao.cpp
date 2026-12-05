@@ -132,3 +132,68 @@ TESTE("Formato brasileiro de números") {
   VERIFICA(nf(0.0004, 3) == "0,000");
   VERIFICA(nf(100, 0) == "100");
 }
+
+TESTE("Sessão: TEXTO escreve linhas uma abaixo da outra, com altura e rotação; Enter conclui") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("TEXTO 2 0");
+  s.ponto({10, 50});
+  s.texto("Lote 12 – Área de preservação");
+  s.texto("Quadra B");
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(d.entidades().size() == 2);
+  if (d.entidades().size() == 2) {
+    const auto* a = std::get_if<doc::Texto>(&d.entidades()[0].g);
+    const auto* b = std::get_if<doc::Texto>(&d.entidades()[1].g);
+    VERIFICA(a && b);
+    if (a && b) {
+      VERIFICA(a->conteudo == "Lote 12 – Área de preservação");
+      PERTO(a->altura, 2.0, 0);
+      PERTO(b->p.x, 10.0, 1e-12);
+      PERTO(b->p.y, 50 - 3.2, 1e-12);
+    }
+  }
+  // Girado 90°: a linha seguinte vai para a direita (+x); a altura fica para o próximo TEXTO.
+  s.texto("TEXTO 1 90");
+  s.ponto({0, 0});
+  s.texto("A");
+  s.ponto({5, 5});  // clique muda o ponto
+  s.texto("B");
+  s.texto("C");
+  s.texto("");
+  const auto& es = d.entidades();
+  VERIFICA(es.size() == 5);
+  if (es.size() == 5) {
+    const auto* c = std::get_if<doc::Texto>(&es[4].g);
+    VERIFICA(c && c->conteudo == "C");
+    if (c) { PERTO(c->p.x, 6.6, 1e-12); PERTO(c->p.y, 5.0, 1e-12); PERTO(c->rotacao, 90.0, 0); }
+  }
+  s.texto("TEXTO");
+  VERIFICA(s.aviso().find("altura 1,00") != std::string::npos);
+  s.texto("");
+  s.consumirMensagens();
+  s.texto("TEXTO -1");
+  VERIFICA(contem(s.consumirMensagens(), "Use TEXTO"));
+  VERIFICA(!s.emComando());
+}
+
+TESTE("Sessão: RET desenha retângulo fechado por dois cantos, também com @largura altura") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("RET");
+  s.ponto({0, 0});
+  s.texto("@20 10");
+  VERIFICA(d.entidades().size() == 1);
+  if (!d.entidades().empty()) {
+    const auto* pl = std::get_if<doc::Polilinha>(&d.entidades()[0].g);
+    VERIFICA(pl && pl->fechada && pl->v.size() == 4);
+    if (pl) PERTO(geo::area(pl->v), 200.0, 1e-9);
+  }
+  VERIFICA(contem(s.consumirMensagens(), "área 200,000"));
+  s.texto("RET");
+  s.ponto({0, 0});
+  s.ponto({5, 0});
+  VERIFICA(contem(s.consumirMensagens(), "sem largura ou sem altura"));
+  VERIFICA(d.entidades().size() == 1);
+}
