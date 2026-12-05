@@ -379,6 +379,10 @@ jobs:
           "$APP" --executar "LA S LOTES|L|0 0|10 0||LA S RUAS|L|0 20|10 20||SELCAMADA LOTES|E" --salvar sc.alvs
           test "$(grep -c '^LINHA' sc.alvs)" = 1
           grep -q "$(printf 'LINHA\tRUAS')" sc.alvs
+          # Selecionar por tipo: SELTIPO TEXTO e E apagam o texto e deixam a linha.
+          "$APP" --executar "TEXTO|0 0|Lote||L|0 5|10 5||SELTIPO TEXTO|E" --salvar st.alvs
+          test "$(grep -c '^LINHA' st.alvs)" = 1
+          if grep -q '^TEXTO' st.alvs; then exit 1; fi
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

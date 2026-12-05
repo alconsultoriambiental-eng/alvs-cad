@@ -713,6 +713,32 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     ultimo_ = id;
     return;
   }
+  if (id == "seltipo") {
+    // Seleciona por tipo (LINHA, POLILINHA, CIRCULO, ARCO, TEXTO, PONTO). Se já há seleção, filtra dentro dela
+    // (assim SELCAMADA LOTES e depois SELTIPO TEXTO pega só os textos de LOTES).
+    std::string t = args.size() == 1 ? texto::maiusculaSemAcento(args[0]) : std::string();
+    if (t.size() > 1 && t.back() == 'S') t.pop_back();  // aceita o plural: LINHAS, TEXTOS...
+    static const std::pair<const char*, size_t> tipos[] = {
+        {"PONTO", 0}, {"POINT", 0}, {"LINHA", 1}, {"LINE", 1}, {"POLILINHA", 2}, {"PL", 2}, {"PLINE", 2}, {"POLYLINE", 2},
+        {"CIRCULO", 3}, {"CIRCLE", 3}, {"ARCO", 4}, {"ARC", 4}, {"TEXTO", 5}, {"TEXT", 5}};
+    std::optional<size_t> tipo;
+    for (const auto& [nome, i] : tipos)
+      if (t == nome) tipo = i;
+    if (!tipo) { escrever("Use SELTIPO tipo: LINHA, POLILINHA, CIRCULO, ARCO, TEXTO ou PONTO (ex.: SELTIPO TEXTO)."); return; }
+    const bool filtrar = !selecao_.empty();
+    std::vector<doc::Id> ids;
+    if (filtrar) {
+      for (doc::Id i : selecao_)
+        if (const auto* e = doc_.procurar(i); e && e->g.index() == *tipo) ids.push_back(i);
+    } else {
+      for (const auto& e : doc_.entidades())
+        if (e.g.index() == *tipo && editavel(e)) ids.push_back(e.id);
+    }
+    selecao_ = ids;
+    escrever(std::to_string(ids.size()) + (ids.size() == 1 ? " objeto selecionado" : " objetos selecionados") +
+             (filtrar ? " (dentro da sele\xC3\xA7\xC3\xA3o anterior)." : " no desenho."));
+    return;
+  }
   if (id == "selcamada") {
     // Seleciona todos os objetos (visíveis e destravados) de uma camada, pelo nome; a seleção fica para o próximo comando.
     std::string nome;
