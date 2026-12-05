@@ -19,6 +19,8 @@ class Janela : public QMainWindow {
   void abrirArquivo(const QString& caminho);
   /// Executa comandos como se fossem digitados, um por item (item vazio = Enter).
   void executarRoteiro(const QStringList& itens);
+  /// Onde gravar o memorial descritivo sem perguntar (linha de comando do sistema, --memorial).
+  void definirMemorialEm(const QString& caminho) { memorialEm_ = caminho; }
   /// Fecha sem perguntar sobre alterações (usado pelo teste de fumaça).
   void descartarAlteracoes() { revisaoSalva_ = doc_.revisao(); }
   /// Exporta o desenho inteiro numa A3 ajustada, sem diálogo (formato pela extensão). Para a linha de comando do sistema.
@@ -43,6 +45,7 @@ class Janela : public QMainWindow {
   void escrever(const QString& linha);
   void abrir();
   bool salvarComo();
+  void salvarMemorial();
   /// Salva no arquivo atual (pergunta o nome só da primeira vez).
   bool salvar();
   void exportar();
@@ -64,6 +67,8 @@ class Janela : public QMainWindow {
   QLabel* coords_ = nullptr;
   QLabel* modos_ = nullptr;
   QString arquivo_;
+  QString memorialEm_;
+  bool emRoteiro_ = false;  ///< comandos vindos de --executar: nada de diálogos
   bool dxfR12_ = false;  ///< salvar DXF em R12 (escolhido no Salvar como, ou o arquivo aberto era R12)
   std::uint64_t revisaoSalva_ = 0;  ///< revisão do documento quando foi aberto ou salvo
 };

@@ -21,6 +21,8 @@ bool lerDouble(std::string_view s, double& out);
 bool lerInt(std::string_view s, long long& out);
 /// Escreve com casas decimais fixas e ponto decimal, sem depender da localidade; remove zeros finais.
 std::string formatar(double v, int casas = 6);
+/// Número no padrão brasileiro: vírgula decimal e ponto de milhar ("1.234,50"); "–" se não for finito.
+std::string numeroBR(double v, int casas = 2);
 
 std::string_view aparar(std::string_view s);
 
