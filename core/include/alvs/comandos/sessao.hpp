@@ -152,6 +152,7 @@ class Sessao {
   void desenharBuffer();
   void sobrepor();
   void aplicarEscalaReferencia(double novo);
+  void aplicarGiroReferencia(double novo);
   void pontosNosVertices();
   void dividirArea(geo::Vec2 lado);
   void alinhar(bool escalar);
@@ -204,8 +205,8 @@ class Sessao {
   std::vector<geo::Vec2> pts_;
   std::optional<doc::Id> ultimaCriada_;
   Etapa etapa_ = Etapa::Pontos;
-  int escalaRef_ = 0;  ///< ESCALA por referência: 1 = pedindo o comprimento atual, 2 = o novo
-  double refComprimento_ = 0;
+  int escalaRef_ = 0;  ///< ESCALA ou GIRAR por referência: 1 = pedindo o valor atual, 2 = o novo
+  double refComprimento_ = 0;  ///< comprimento (ESCALA) ou ângulo em graus (GIRAR) de referência
   std::vector<doc::Id> selecao_;
   std::optional<geo::Vec2> canto_;
   double distDeslocar_ = 0;

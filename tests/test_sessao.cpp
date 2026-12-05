@@ -1238,3 +1238,33 @@ TESTE("Sessão: ESCALA com referência (R): comprimento atual para o novo; U des
   s.texto("2");
   PERTO(std::get<doc::Linha>(d.entidades()[0].g).b.x, 8.0, 1e-12);
 }
+
+TESTE("Sessão: GIRAR com referência (R): alinha uma direção do desenho a outra; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Linha{{0, 0}, {10, 10}, 0, 0}});  // a 45°: deve ficar na horizontal
+  s.texto("RO");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 0");
+  s.texto("R");
+  s.texto("0 0");
+  s.texto("10 10");
+  s.texto("0");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Giro de -45,0000\xC2\xB0 (45,0000\xC2\xB0 \xE2\x86\x92 0,0000\xC2\xB0)."));
+  const auto& l = std::get<doc::Linha>(d.entidades()[0].g);
+  PERTO(l.b.x, std::sqrt(200.0), 1e-9);
+  PERTO(l.b.y, 0.0, 1e-9);
+  s.texto("U");
+  // Referência digitada e novo ângulo clicado: de 45° para 90° (vertical).
+  s.texto("RO");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 0");
+  s.texto("R");
+  s.texto("45");
+  s.texto("0 5");
+  PERTO(std::get<doc::Linha>(d.entidades()[0].g).b.x, 0.0, 1e-9);
+  PERTO(std::get<doc::Linha>(d.entidades()[0].g).b.y, std::sqrt(200.0), 1e-9);
+}

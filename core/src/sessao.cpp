@@ -81,7 +81,12 @@ std::string Sessao::aviso() const {
   }
   if (atual_ == "mover") return n == 0 ? "Ponto base ou deslocamento:" : "Segundo ponto (Enter usa o primeiro como deslocamento):";
   if (atual_ == "copiar") return n == 0 ? "Ponto base ou deslocamento:" : "Segundo ponto (Enter conclui):";
-  if (atual_ == "girar") return n == 0 ? "Ponto base:" : "Ângulo de giro em graus, anti-horário (ou clique):";
+  if (atual_ == "girar") {
+    if (n == 0) return "Ponto base:";
+    if (escalaRef_ == 1) return n == 1 ? "\xC3\x82ngulo de refer\xC3\xAAncia (graus ou primeiro ponto):" : "Segundo ponto da refer\xC3\xAAncia:";
+    if (escalaRef_ == 2) return "Novo \xC3\xA2ngulo (graus ou ponto); refer\xC3\xAAncia " + nf(refComprimento_, 4) + "\xC2\xB0:";
+    return "\xC3\x82ngulo de giro em graus, anti-hor\xC3\xA1rio (ou clique) ou [R = refer\xC3\xAAncia]:";
+  }
   if (atual_ == "escala") {
     if (n == 0) return "Ponto base:";
     if (escalaRef_ == 1) return n == 1 ? "Comprimento de refer\xC3\xAAncia (n\xC3\xBAmero ou primeiro ponto):" : "Segundo ponto da refer\xC3\xAAncia:";
@@ -364,6 +369,22 @@ void Sessao::texto(const std::string& entrada) {
       if (!(v > 0)) { escrever("O comprimento precisa ser maior que zero."); return; }
       aplicarEscalaReferencia(v);
       return;
+    }
+  }
+  if (atual_ == "girar" && etapa_ == Etapa::Pontos && !pts_.empty()) {
+    // Giro por referência: ângulo que existe → ângulo que deve ter (graus, anti-horário a partir do leste).
+    if (escalaRef_ == 0 && pts_.size() == 1 && (opc == "R" || opc == "REFERENCIA" || opc == "REFERENCE")) {
+      escalaRef_ = 1;
+      return;
+    }
+    if (escalaRef_ > 0) {
+      double v = s.find_first_of(" \t") == std::string::npos ? numeroDigitado(s) : std::numeric_limits<double>::quiet_NaN();
+      if (!std::isfinite(v) && s.find_first_of(" \t") == std::string::npos) v = interpretarAngulo(s);
+      if (std::isfinite(v)) {
+        if (escalaRef_ == 1) { refComprimento_ = v; escalaRef_ = 2; }
+        else aplicarGiroReferencia(v);
+        return;
+      }
     }
   }
   if (pts_.size() == 1 && (atual_ == "girar" || atual_ == "escala") && escalaRef_ == 0) {
@@ -1298,7 +1319,21 @@ void Sessao::pontoEdicao(geo::Vec2 p) {
     if (atual_ == "mover") encerrar();
     return;
   }
-  if (atual_ == "girar") {
+  if (atual_ == "girar" && escalaRef_ == 1) {
+    pts_.push_back(p);
+    if (pts_.size() == 3) {
+      if (geo::quase(pts_[1], pts_[2])) { escrever("Os dois pontos coincidem."); pts_.pop_back(); return; }
+      refComprimento_ = geo::graus(std::atan2(pts_[2].y - pts_[1].y, pts_[2].x - pts_[1].x));
+      escalaRef_ = 2;
+    }
+    return;
+  }
+  if (atual_ == "girar" && escalaRef_ == 2) {
+    if (geo::quase(base, p)) { escrever("Clique fora do ponto base para dar a direção."); return; }
+    aplicarGiroReferencia(geo::graus(std::atan2(p.y - base.y, p.x - base.x)));
+    return;
+  }
+  if (atual_ == "girar") {  // sem referência
     if (geo::quase(base, p)) { escrever("Clique fora do ponto base para dar a direção."); return; }
     aplicarEdicao(doc::Afim::rotacao(base, std::atan2(p.y - base.y, p.x - base.x)), false, "Girar");
     encerrar();
@@ -1339,7 +1374,10 @@ std::optional<doc::Afim> Sessao::previa(geo::Vec2 cursor) const {
   const geo::Vec2 base = pts_[0];
   if (atual_ == "mover" || atual_ == "copiar") return doc::Afim::translacao(cursor - base);
   if (geo::quase(base, cursor)) return std::nullopt;
-  if (atual_ == "girar") return doc::Afim::rotacao(base, std::atan2(cursor.y - base.y, cursor.x - base.x));
+  if (atual_ == "girar") {
+    if (escalaRef_ == 1) return std::nullopt;
+    return doc::Afim::rotacao(base, std::atan2(cursor.y - base.y, cursor.x - base.x) - (escalaRef_ == 2 ? geo::rad(refComprimento_) : 0.0));
+  }
   if (atual_ == "escala") {
     if (escalaRef_ == 1) return std::nullopt;
     return doc::Afim::escala(base, geo::distancia(base, cursor) / (escalaRef_ == 2 ? refComprimento_ : 1.0));
@@ -2092,6 +2130,15 @@ void Sessao::pontosNosVertices() {
   escrever(std::to_string(n) + (n == 1 ? " ponto criado" : " pontos criados") + " (V" + std::to_string(proximo) + " a V" +
            std::to_string(proximo + int(n) - 1) + ") na camada VERTICES. Use TABELAPONTOS para a tabela de coordenadas.");
   selecao_.clear();
+  encerrar();
+}
+
+void Sessao::aplicarGiroReferencia(double novo) {
+  double g = novo - refComprimento_;
+  while (g <= -180) g += 360;
+  while (g > 180) g -= 360;
+  aplicarEdicao(doc::Afim::rotacao(pts_[0], geo::rad(g)), false, "Girar");
+  escrever("Giro de " + nf(g, 4) + "\xC2\xB0 (" + nf(refComprimento_, 4) + "\xC2\xB0 \xE2\x86\x92 " + nf(novo, 4) + "\xC2\xB0).");
   encerrar();
 }
 
