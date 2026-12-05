@@ -842,6 +842,15 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!(d > 0)) { escrever("Use DIVIDIRAREA \xC3\xA1rea em m\xC2\xB2. Ex.: DIVIDIRAREA 5000 (separa 0,5 ha do lote)."); return; }
     dividirAreaAlvo = d;
   }
+  if (id == "copiarcamada") {
+    const auto& orig = argsOriginais_.size() == args.size() ? argsOriginais_ : args;
+    std::string nome;
+    for (const auto& a : orig) nome += (nome.empty() ? "" : " ") + a;
+    if (nome.empty()) { escrever("Use COPIARCAMADA nome (a camada que recebe as c\xC3\xB3pias). Ex.: COPIARCAMADA APP"); return; }
+    for (const auto& [n, c0] : doc_.camadas())
+      if (texto::maiusculaSemAcento(n) == texto::maiusculaSemAcento(nome)) nome = n;
+    copiarCamadaDestino_ = nome;
+  }
   if (id == "elevacao") {
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
     if (!std::isfinite(d)) { escrever("Use ELEVACAO cota (o Z dos objetos selecionados). Ex.: ELEVACAO 845,5"); return; }
@@ -1506,7 +1515,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1608,6 +1617,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "isolar") { isolarCamadas(); return; }
   if (atual_ == "contar") { contarSelecao(); return; }
   if (atual_ == "fecharpl") { fecharPolilinhas(); return; }
+  if (atual_ == "copiarcamada") { copiarParaCamada(); return; }
   if (atual_ == "elevacao") { mudarElevacao(); return; }
   if (atual_ == "quebrartodos") { quebrarNasIntersecoes(); return; }
   if (atual_ == "angulos") { rotularAngulosInternos(); return; }
@@ -2675,6 +2685,29 @@ void Sessao::mudarElevacao() {
   doc_.confirmar();
   escrever(std::to_string(n) + (n == 1 ? " objeto passou" : " objetos passaram") + " para a cota " + nf(z, 3) + "." +
            (outros ? " " + std::to_string(outros) + " objeto(s) sem cota (c\xC3\xADrculo, arco, texto...) ficaram como estavam." : ""));
+  selecao_.clear();
+  encerrar();
+}
+
+void Sessao::copiarParaCamada() {
+  const std::string& nome = copiarCamadaDestino_;
+  const doc::Camada* c = doc_.camada(nome);
+  if (c && c->travada) { escrever("A camada " + nome + " est\xC3\xA1 travada: destrave com LA DESTRAVA " + nome + "."); selecao_.clear(); encerrar(); return; }
+  const bool nova = !c;
+  if (nova) doc_.definirCamada(doc::Camada{nome, 7, true, false});
+  std::vector<doc::Entidade> copias;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id)) {
+      doc::Entidade x = *e;
+      x.id = 0;
+      x.camada = nome;
+      copias.push_back(std::move(x));
+    }
+  doc_.iniciar("Copiar para camada");
+  for (auto& x : copias) ultimaCriada_ = doc_.adicionar(std::move(x));
+  doc_.confirmar();
+  escrever(std::to_string(copias.size()) + (copias.size() == 1 ? " objeto copiado" : " objetos copiados") + " para a camada " + nome +
+           (nova ? " (criada agora)." : "."));
   selecao_.clear();
   encerrar();
 }

@@ -522,6 +522,29 @@ TESTE("Sess\xC3\xA3o: FECHAR fecha polilinhas abertas, tirando o v\xC3\xA9rtice 
   VERIFICA(a && !a->fechada);
 }
 
+TESTE("Sess\xC3\xA3o: COPIARCAMADA copia os selecionados para outra camada, criando-a se preciso") {
+  doc::Documento d;
+  Sessao s(d);
+  for (const char* c : {"REC", "0 0", "10 10", "C", "20 0", "3"}) s.texto(c);
+  s.consumirMensagens();
+  s.texto("COPIARCAMADA \xC3\x81rea de APP");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "2 objetos copiados para a camada \xC3\x81rea de APP (criada agora)."));
+  VERIFICA(d.entidades().size() == 4);
+  VERIFICA(d.camada("\xC3\x81rea de APP") != nullptr);
+  size_t naNova = 0;
+  for (const auto& e : d.entidades()) naNova += e.camada == "\xC3\x81rea de APP";
+  VERIFICA(naNova == 2);
+  // Sem acento e em maiúsculas, acha a mesma camada.
+  s.texto("COPIARCAMADA AREA DE APP");
+  s.texto("U");
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "1 objeto copiado para a camada \xC3\x81rea de APP."));
+  d.desfazer();
+  VERIFICA(d.entidades().size() == 4);
+}
+
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
   doc::Documento d;
   Sessao s(d);

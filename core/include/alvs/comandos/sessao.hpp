@@ -176,6 +176,9 @@ class Sessao {
   void contarSelecao();
   /// FECHARPL: fecha as polilinhas abertas da seleção.
   void fecharPolilinhas();
+  /// COPIARCAMADA: cópias dos selecionados, no mesmo lugar, na camada copiarCamadaDestino_.
+  void copiarParaCamada();
+  std::string copiarCamadaDestino_;
   /// ELEVACAO: põe a cota elevacaoNova em pontos, linhas (as duas pontas) e polilinhas da seleção.
   void mudarElevacao();
   void quebrarNasIntersecoes();

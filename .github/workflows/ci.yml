@@ -332,6 +332,10 @@ jobs:
           # Fechar polilinha aberta: o terceiro campo passa a 1 (fechada).
           "$APP" --executar "PL|0 0|10 0|10 10||FECHAR|U|" --salvar fpl.alvs
           grep -q "$(printf 'POLI\t0\t256\t1\t0\t3\t')" fpl.alvs
+          # Copiar para camada: o retângulo fica na 0 e ganha uma cópia na camada APP (criada).
+          "$APP" --executar "REC|0 0|10 10|COPIARCAMADA APP|T|" --salvar cpc.alvs
+          test "$(grep -c '^POLI	0	' cpc.alvs)" = 1
+          test "$(grep -c '^POLI	APP	' cpc.alvs)" = 1
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
