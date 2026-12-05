@@ -247,6 +247,9 @@ jobs:
           # Escala por referência: a linha de 8 passa a ter 20.
           "$APP" --executar "L|0 0|8 0||SC|T||0 0|R|0 0|8 0|20" --salvar scr.alvs
           grep -q '^LINHA	0	256	0	0	20	0	' scr.alvs
+          # Giro por referência: a linha a 45° fica na horizontal.
+          "$APP" --executar "L|0 0|10 10||RO|T||0 0|R|0 0|10 10|0" --salvar ror.alvs
+          grep -q '^LINHA	0	256	0	0	14.142135623730' ror.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
