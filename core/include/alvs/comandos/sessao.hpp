@@ -174,6 +174,8 @@ class Sessao {
   void isolarCamadas();
   /// CONTAR: quantos objetos da seleção há em cada camada, por tipo.
   void contarSelecao();
+  /// FECHARPL: fecha as polilinhas abertas da seleção.
+  void fecharPolilinhas();
   /// ELEVACAO: põe a cota elevacaoNova em pontos, linhas (as duas pontas) e polilinhas da seleção.
   void mudarElevacao();
   void quebrarNasIntersecoes();
