@@ -339,6 +339,9 @@ jobs:
           # Ponto por latitude e longitude (GMS) no fuso 23: Brasília, E 186 142,5 e N 8 253 205,3.
           "$APP" --executar "FUSO 23|PONTOGEO|15 46 48,36 S 47 55 45,12 W|" --salvar pgeo.alvs
           awk -F'\t' '$1=="PONTO" && $4>186142.4 && $4<186142.6 && $5>8253205.2 && $5<8253205.4 {ok=1} END {exit !ok}' pgeo.alvs
+          # Rampa entre dois pontos com cota: só mede (não cria nada) e não pode travar o programa.
+          "$APP" --executar "PO|0 0 100|40 30 105||RAMPA|0 0|40 30" --salvar rampa.alvs
+          test "$(grep -c '^PONTO' rampa.alvs)" = 2
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

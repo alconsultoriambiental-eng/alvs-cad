@@ -581,6 +581,25 @@ TESTE("Sess\xC3\xA3o: PONTOGEO cria o ponto em UTM no fuso do desenho") {
   VERIFICA(contem(s.consumirMensagens(), "N\xC3\xA3o entendi a latitude"));
 }
 
+TESTE("Sess\xC3\xA3o: RAMPA d\xC3\xA1 a inclina\xC3\xA7\xC3\xA3o entre dois pontos com cota") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("PO");
+  s.texto("0 0 100");
+  s.texto("40 30 105");
+  s.texto("");
+  s.consumirMensagens();
+  s.texto("RAMPA");
+  s.ponto({20, 20});  // no vazio: recusa
+  VERIFICA(contem(s.consumirMensagens(), "n\xC3\xA3o h\xC3\xA1 ponto com cota"));
+  s.ponto({0, 0});
+  s.ponto({40, 30});
+  const auto m = s.consumirMensagens();
+  VERIFICA(contem(m, "Dist\xC3\xA2ncia horizontal 50,000"));
+  VERIFICA(contem(m, "Desn\xC3\xADvel 5,000"));
+  VERIFICA(contem(m, "Inclina\xC3\xA7\xC3\xA3o 10,00% (5,71\xC2\xB0, 1:10,0, subindo)"));
+}
+
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
   doc::Documento d;
   Sessao s(d);

@@ -122,6 +122,7 @@ const std::vector<Comando>& comandos() {
       {"volume", {"VOLUME", "VOL", "CORTEATERRO", "TERRAPLENAGEM"}, "Corte e aterro dos pontos selecionados até uma cota (VOLUME cota aresta-máxima; sem cota, a de equilíbrio)"},
       {"perfil", {"PERFIL", "PERFILLONGITUDINAL", "PROFILE", "PF"}, "Perfil do terreno ao longo de uma linha ou polilinha, com os pontos selecionados (PERFIL exagero-vertical aresta-máxima)"},
       {"secoes", {"SECOES", "SEÇÕES", "SECAO", "SECOESTRANSVERSAIS", "SECTIONS", "ST"}, "Seções transversais ao eixo selecionado, com os pontos (SECOES meia-largura intervalo exagero aresta-máxima)"},
+      {"rampa", {"RAMPA", "GREIDE", "DECLIVE"}, "Entre dois pontos com cota: distância horizontal, diferença de nível, inclinação (%, graus e 1:n) e distância inclinada"},
       {"declividade", {"DECLIVIDADE", "DECL", "SLOPE", "INCLINACAO", "MAPADECLIVIDADE"}, "Mapa de declividade dos pontos selecionados por classe de relevo da Embrapa, com áreas e APP > 45° (DECLIVIDADE aresta-máxima)"},
       {"rotulos", {"ROTULOS", "RÓTULOS", "ROTULAR", "ROT", "LABELS", "COGOLABEL"}, "Rótulos de número, cota e descrição dos pontos selecionados (ROTULOS altura)"},
       {"marcacentro", {"MARCACENTRO", "CENTERMARK", "DIMCENTER", "DCE", "MC"}, "Marca de centro: cruz pelo centro do c\xC3\xADrculo ou arco clicado (v\xC3\xA1rios cliques; Enter conclui)"},
