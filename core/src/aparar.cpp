@@ -249,6 +249,87 @@ ResultadoAparar aparar(const Geometria& alvo, Vec2 clique, const std::vector<con
   return r;
 }
 
+namespace {
+
+/// Concordar (chanfro = false) ou chanfrar todos os vértices possíveis da polilinha.
+CantosPolilinha cantosPolilinha(const Polilinha& p, bool chanfro, double raio, double d1, double d2) {
+  CantosPolilinha r;
+  const size_t n = p.v.size();
+  auto bulge = [&](size_t i) { return i < p.bulge.size() ? p.bulge[i] : 0.0; };
+  if (n < 3) { r.p = p; return r; }
+  const size_t trechos = p.fechada ? n : n - 1;
+
+  // Quanto cada vértice "come" de cada trecho vizinho (entrada e saída) e se o canto se faz.
+  struct Canto { bool faz = false; double entra = 0, sai = 0, giro = 0; };
+  std::vector<Canto> cs(n);
+  for (size_t i = 0; i < n; ++i) {
+    if (!p.fechada && (i == 0 || i == n - 1)) continue;
+    const size_t a = (i + n - 1) % n, b = (i + 1) % n;
+    if (bulge(a) != 0 || bulge(i) != 0) continue;  // só entre trechos retos
+    const Vec2 u1 = p.v[i] - p.v[a], u2 = p.v[b] - p.v[i];
+    const double l1 = geo::norma(u1), l2 = geo::norma(u2);
+    if (l1 < 1e-12 || l2 < 1e-12) continue;
+    const Vec2 e1 = u1 / l1, e2 = u2 / l2;
+    const double giro = std::atan2(geo::vetorial(e1, e2), geo::escalar(e1, e2));  // deflexão com sinal
+    if (std::abs(giro) < 1e-9 || std::abs(giro) > geo::PI - 1e-9) continue;     // colinear ou volta para trás
+    Canto c;
+    c.giro = giro;
+    if (chanfro) { c.entra = d1; c.sai = d2; }
+    else c.entra = c.sai = raio * std::tan(std::abs(giro) / 2);
+    c.faz = true;
+    cs[i] = c;
+  }
+  // Cada trecho precisa comportar o que as duas pontas comem; se não, os cantos das duas pontas não se fazem.
+  for (size_t t = 0; t < trechos; ++t) {
+    const size_t i = t, j = (t + 1) % n;
+    const double comp = geo::distancia(p.v[i], p.v[j]);
+    const double usa = (cs[i].faz ? cs[i].sai : 0) + (cs[j].faz ? cs[j].entra : 0);
+    if (usa > comp + 1e-9) {
+      if (cs[i].faz) { cs[i].faz = false; ++r.semEspaco; }
+      if (cs[j].faz) { cs[j].faz = false; ++r.semEspaco; }
+    }
+  }
+  r.p.fechada = p.fechada;
+  r.p.elevacao = p.elevacao;
+  for (size_t i = 0; i < n; ++i) {
+    const Canto& c = cs[i];
+    if (!c.faz) {
+      r.p.v.push_back(p.v[i]);
+      r.p.bulge.push_back(bulge(i));
+      continue;
+    }
+    const size_t a = (i + n - 1) % n, b = (i + 1) % n;
+    const Vec2 e1 = geo::unitario(p.v[i] - p.v[a]), e2 = geo::unitario(p.v[b] - p.v[i]);
+    r.p.v.push_back(p.v[i] - e1 * c.entra);
+    r.p.bulge.push_back(chanfro ? 0.0 : std::tan(c.giro / 4));
+    r.p.v.push_back(p.v[i] + e2 * c.sai);
+    r.p.bulge.push_back(0.0);
+    ++r.feitos;
+  }
+  // Pontos repetidos (canto que come o trecho inteiro) somem, guardando o bulge do trecho que segue.
+  Polilinha limpa;
+  limpa.fechada = r.p.fechada;
+  limpa.elevacao = r.p.elevacao;
+  for (size_t k = 0; k < r.p.v.size(); ++k) {
+    if (!limpa.v.empty() && geo::quase(limpa.v.back(), r.p.v[k], 1e-9)) { limpa.bulge.back() = r.p.bulge[k]; continue; }
+    limpa.v.push_back(r.p.v[k]);
+    limpa.bulge.push_back(r.p.bulge[k]);
+  }
+  if (limpa.fechada && limpa.v.size() > 1 && geo::quase(limpa.v.front(), limpa.v.back(), 1e-9)) {
+    limpa.v.pop_back();
+    limpa.bulge.pop_back();
+  }
+  r.p = std::move(limpa);
+  return r;
+}
+
+}  // namespace
+
+CantosPolilinha concordarPolilinha(const Polilinha& p, double raio) { return cantosPolilinha(p, false, std::max(0.0, raio), 0, 0); }
+CantosPolilinha chanfrarPolilinha(const Polilinha& p, double d1, double d2) {
+  return cantosPolilinha(p, true, 0, std::max(0.0, d1), std::max(0.0, d2));
+}
+
 ResultadoAparar quebrar(const Geometria& alvo, Vec2 p1, Vec2 p2) {
   ResultadoAparar r;
   bool ciclico = false;

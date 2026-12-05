@@ -73,11 +73,11 @@ std::string Sessao::aviso() const {
   if (atual_ == "estender") return "Clique perto da ponta a estender (Enter conclui):";
   if (atual_ == "concordar") {
     if (etapa_ == Etapa::Distancia) return "Raio da concordância <" + nf(raioConcordar_, 3) + ">:";
-    return std::string(objCanto_ ? "Segunda linha" : "Primeira linha ou [Raio]") + " (raio " + nf(raioConcordar_, 3) + "):";
+    return std::string(objCanto_ ? "Segunda linha" : "Primeira linha, polilinha ou [Raio]") + " (raio " + nf(raioConcordar_, 3) + "):";
   }
   if (atual_ == "chanfrar") {
     if (etapa_ == Etapa::Distancia) return "Distâncias do chanfro, uma ou duas <" + nf(chanfro1_, 3) + " " + nf(chanfro2_, 3) + ">:";
-    return std::string(objCanto_ ? "Segunda linha" : "Primeira linha ou [Distâncias]") + " (" + nf(chanfro1_, 3) + " e " + nf(chanfro2_, 3) + "):";
+    return std::string(objCanto_ ? "Segunda linha" : "Primeira linha, polilinha ou [Distâncias]") + " (" + nf(chanfro1_, 3) + " e " + nf(chanfro2_, 3) + "):";
   }
   if (atual_ == "mover") return n == 0 ? "Ponto base ou deslocamento:" : "Segundo ponto (Enter usa o primeiro como deslocamento):";
   if (atual_ == "copiar") return n == 0 ? "Ponto base ou deslocamento:" : "Segundo ponto (Enter conclui):";
@@ -1078,8 +1078,27 @@ void Sessao::pontoCanto(geo::Vec2 p) {
     return;
   }
 
+  // Polilinha clicada primeiro: todos os vértices dela (como a opção Polilinha do AutoCAD).
+  if (const auto* pl = std::get_if<doc::Polilinha>(&alvo.g); pl && !objCanto_) {
+    const bool conc = atual_ == "concordar";
+    if (conc && raioConcordar_ <= 0) { escrever("Defina um raio maior que zero (R) para concordar a polilinha."); return; }
+    const auto r = conc ? doc::concordarPolilinha(*pl, raioConcordar_) : doc::chanfrarPolilinha(*pl, chanfro1_, chanfro2_);
+    if (r.feitos == 0) {
+      escrever(r.semEspaco ? "Nenhum vértice comporta " + std::string(conc ? "esse raio." : "essas distâncias.")
+                           : "A polilinha não tem vértices entre trechos retos.");
+      return;
+    }
+    doc_.iniciar(conc ? "Concordar polilinha" : "Chanfrar polilinha");
+    doc_.substituir(*id, r.p);
+    doc_.confirmar();
+    escrever(std::to_string(r.feitos) + (r.feitos == 1 ? " vértice " : " vértices ") + (conc ? "concordado" : "chanfrado") +
+             (r.feitos == 1 ? "." : "s.") +
+             (r.semEspaco ? " " + std::to_string(r.semEspaco) + " sem espaço para " + (conc ? "o raio." : "as distâncias.") : ""));
+    encerrar();
+    return;
+  }
   // Concordar e chanfrar: duas linhas.
-  if (!std::holds_alternative<doc::Linha>(alvo.g)) { escrever("Por enquanto, concordar e chanfrar só entre linhas."); return; }
+  if (!std::holds_alternative<doc::Linha>(alvo.g)) { escrever("Concordar e chanfrar: duas linhas, ou uma polilinha (todos os vértices)."); return; }
   if (!objCanto_) {
     objCanto_ = id;
     cliqueCanto_ = p;
