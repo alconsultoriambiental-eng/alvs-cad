@@ -120,6 +120,7 @@ const std::vector<Comando>& comandos() {
       {"secoes", {"SECOES", "SEÇÕES", "SECAO", "SECOESTRANSVERSAIS", "SECTIONS", "ST"}, "Seções transversais ao eixo selecionado, com os pontos (SECOES meia-largura intervalo exagero aresta-máxima)"},
       {"declividade", {"DECLIVIDADE", "DECL", "SLOPE", "INCLINACAO", "MAPADECLIVIDADE"}, "Mapa de declividade dos pontos selecionados por classe de relevo da Embrapa, com áreas e APP > 45° (DECLIVIDADE aresta-máxima)"},
       {"rotulos", {"ROTULOS", "RÓTULOS", "ROTULAR", "ROT", "LABELS", "COGOLABEL"}, "Rótulos de número, cota e descrição dos pontos selecionados (ROTULOS altura)"},
+      {"marcacentro", {"MARCACENTRO", "CENTERMARK", "DIMCENTER", "DCE", "MC"}, "Marca de centro: cruz pelo centro do c\xC3\xADrculo ou arco clicado (v\xC3\xA1rios cliques; Enter conclui)"},
       {"incluirvertice", {"INCLUIRVERTICE", "ADDVERTEX", "IV"}, "Inclui um vértice na polilinha, no ponto clicado do trecho (vários cliques; Enter conclui)"},
       {"tirarvertice", {"TIRARVERTICE", "REMOVEVERTEX", "TV"}, "Tira o vértice clicado da polilinha; o trecho que fica é reto (vários cliques; Enter conclui)"},
       {"angulos", {"ANGULOS", "ÂNGULOS", "ANGINT", "ANGULOSINTERNOS"}, "Escreve o ângulo interno em cada vértice dos polígonos selecionados e confere a soma"},

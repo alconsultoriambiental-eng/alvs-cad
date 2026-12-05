@@ -158,6 +158,7 @@ std::string Sessao::aviso() const {
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
   if (atual_ == "coordenada") return "Ponto:";
   if (atual_ == "contorno") return "Clique dentro da área fechada (Enter conclui):";
+  if (atual_ == "marcacentro") return "Clique no c\xC3\xADrculo ou arco (Enter conclui):";
   if (atual_ == "incluirvertice") return "Clique no trecho da polilinha onde entra o v\xC3\xA9rtice (Enter conclui):";
   if (atual_ == "tirarvertice") return "Clique no v\xC3\xA9rtice a tirar (Enter conclui):";
   if (atual_ == "rotcoord") return n == 0 ? "Ponto a rotular (Enter conclui):" : "Posição do rótulo:";
@@ -307,6 +308,13 @@ void Sessao::texto(const std::string& entrada) {
     const auto p = interpretarPonto(s, std::nullopt);  // coordenada digitada vale como clique
     if (p.ok) aceitarPonto(p.p);
     else escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if (atual_ == "marcacentro") {
+    if (s.empty()) { encerrar(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever(p.erro);
     return;
   }
   if (atual_ == "cotaraio" || atual_ == "cotadiametro") {
@@ -1093,6 +1101,26 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     doc_.confirmar();
     if (const auto* t = std::get_if<doc::Texto>(&partes.back())) escrever("Cota: " + t->conteudo);
     encerrar();
+    return;
+  }
+  if (atual_ == "marcacentro") {
+    // Duas linhas em cruz pelo centro, passando 10% do raio além do círculo (como as linhas de centro do desenho técnico).
+    const auto id = objetoEm(p);
+    const auto* e = id ? doc_.procurar(*id) : nullptr;
+    std::optional<std::pair<geo::Vec2, double>> k;
+    if (const auto* c = e ? std::get_if<doc::Circulo>(&e->g) : nullptr) k = {{c->c, c->r}};
+    else if (const auto* a = e ? std::get_if<doc::Arco>(&e->g) : nullptr) k = {{a->c, a->r}};
+    if (!k) { escrever("A\xC3\xAD n\xC3\xA3o h\xC3\xA1 c\xC3\xADrculo nem arco: clique em cima de um."); return; }
+    const auto [c, r] = *k;
+    const double m = r * 1.1;
+    doc_.iniciar("Marca de centro");
+    for (const auto& g : {doc::Linha{c - geo::Vec2{m, 0}, c + geo::Vec2{m, 0}}, doc::Linha{c - geo::Vec2{0, m}, c + geo::Vec2{0, m}}}) {
+      doc::Entidade n = novaEntidade();
+      n.g = g;
+      ultimaCriada_ = doc_.adicionar(std::move(n));
+    }
+    doc_.confirmar();
+    escrever("Marca de centro em " + nf(c.x, 3) + " " + nf(c.y, 3) + ".");
     return;
   }
   if (atual_ == "cotaraio" || atual_ == "cotadiametro") {
