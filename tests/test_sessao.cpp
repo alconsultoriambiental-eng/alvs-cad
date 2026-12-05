@@ -1358,3 +1358,43 @@ TESTE("Sessão: S (STRETCH) estica pela janela, move o que está inteiro dentro 
   s.texto("1 1");
   VERIFICA(contem(s.consumirMensagens(), "nada foi esticado"));
 }
+
+TESTE("Sessão: RO C e SC C giram e escalam uma cópia, mantendo o original; vale com R; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Linha{{0, 0}, {10, 0}, 0, 0}});
+  s.texto("RO");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 0");
+  VERIFICA(contem({s.aviso()}, "C = c\xC3\xB3pia"));
+  s.texto("C");
+  VERIFICA(contem({s.aviso()}, "da c\xC3\xB3pia"));
+  s.texto("90");
+  VERIFICA(!s.emComando());
+  VERIFICA(d.entidades().size() == 2);
+  VERIFICA(std::get<doc::Linha>(d.entidades()[0].g).b.x == 10);  // o original ficou
+  PERTO(std::get<doc::Linha>(d.entidades()[1].g).b.y, 10.0, 1e-9);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 1);
+  // Escala da cópia por referência: 10 → 25.
+  s.texto("SC");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 0");
+  s.texto("C");
+  s.texto("R");
+  s.texto("10");
+  s.texto("25");
+  VERIFICA(d.entidades().size() == 2);
+  VERIFICA(std::get<doc::Linha>(d.entidades()[0].g).b.x == 10);
+  PERTO(std::get<doc::Linha>(d.entidades()[1].g).b.x, 25.0, 1e-9);
+  // Sem C, a próxima escala volta a mudar o original.
+  s.texto("SC");
+  s.texto("U");
+  s.texto("");
+  s.texto("0 0");
+  s.texto("2");
+  VERIFICA(d.entidades().size() == 2);
+  PERTO(std::get<doc::Linha>(d.entidades()[1].g).b.x, 50.0, 1e-9);
+}

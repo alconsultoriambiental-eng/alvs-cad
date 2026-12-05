@@ -89,13 +89,15 @@ std::string Sessao::aviso() const {
     if (n == 0) return "Ponto base:";
     if (escalaRef_ == 1) return n == 1 ? "\xC3\x82ngulo de refer\xC3\xAAncia (graus ou primeiro ponto):" : "Segundo ponto da refer\xC3\xAAncia:";
     if (escalaRef_ == 2) return "Novo \xC3\xA2ngulo (graus ou ponto); refer\xC3\xAAncia " + nf(refComprimento_, 4) + "\xC2\xB0:";
-    return "\xC3\x82ngulo de giro em graus, anti-hor\xC3\xA1rio (ou clique) ou [R = refer\xC3\xAAncia]:";
+    return copiaEdicao_ ? "\xC3\x82ngulo de giro da c\xC3\xB3pia em graus, anti-hor\xC3\xA1rio (ou clique) ou [R = refer\xC3\xAAncia]:"
+                        : "\xC3\x82ngulo de giro em graus, anti-hor\xC3\xA1rio (ou clique) ou [C = c\xC3\xB3pia, R = refer\xC3\xAAncia]:";
   }
   if (atual_ == "escala") {
     if (n == 0) return "Ponto base:";
     if (escalaRef_ == 1) return n == 1 ? "Comprimento de refer\xC3\xAAncia (n\xC3\xBAmero ou primeiro ponto):" : "Segundo ponto da refer\xC3\xAAncia:";
     if (escalaRef_ == 2) return "Novo comprimento (n\xC3\xBAmero ou ponto, medido do ponto base); refer\xC3\xAAncia " + nf(refComprimento_, 3) + ":";
-    return "Fator de escala (ou clique) ou [R = refer\xC3\xAAncia]:";
+    return copiaEdicao_ ? "Fator de escala da c\xC3\xB3pia (ou clique) ou [R = refer\xC3\xAAncia]:"
+                        : "Fator de escala (ou clique) ou [C = c\xC3\xB3pia, R = refer\xC3\xAAncia]:";
   }
   if (atual_ == "espelhar") return n == 0 ? "Primeiro ponto do eixo de espelhamento:" : "Segundo ponto do eixo:";
   if (atual_ == "dividirarea") {
@@ -185,6 +187,7 @@ void Sessao::encerrar() {
   lotesSobrepor_.clear();
   referencias_.clear();
   escalaRef_ = 0;
+  copiaEdicao_ = false;
 }
 
 void Sessao::texto(const std::string& entrada) {
@@ -368,6 +371,11 @@ void Sessao::texto(const std::string& entrada) {
     concluir();
     return;
   }
+  if ((atual_ == "escala" || atual_ == "girar") && etapa_ == Etapa::Pontos && pts_.size() == 1 && escalaRef_ == 0 &&
+      (opc == "C" || opc == "COPIA" || opc == "COPY")) {
+    copiaEdicao_ = true;  // os originais ficam; a cópia sai girada ou na escala nova
+    return;
+  }
   if (atual_ == "escala" && etapa_ == Etapa::Pontos && !pts_.empty()) {
     // Escala por referência: comprimento que existe → comprimento que deve ter.
     if (escalaRef_ == 0 && pts_.size() == 1 && (opc == "R" || opc == "REFERENCIA" || opc == "REFERENCE")) {
@@ -409,10 +417,10 @@ void Sessao::texto(const std::string& entrada) {
     if (!std::isfinite(v) && atual_ == "girar") v = interpretarAngulo(s);
     if (std::isfinite(v)) {
       if (atual_ == "girar") {
-        aplicarEdicao(doc::Afim::rotacao(pts_[0], geo::rad(v)), false, "Girar");
+        aplicarEdicao(doc::Afim::rotacao(pts_[0], geo::rad(v)), copiaEdicao_, "Girar");
       } else {
         if (!(v > 0)) { escrever("O fator precisa ser maior que zero."); return; }
-        aplicarEdicao(doc::Afim::escala(pts_[0], v), false, "Escala");
+        aplicarEdicao(doc::Afim::escala(pts_[0], v), copiaEdicao_, "Escala");
       }
       encerrar();
       return;
@@ -1404,7 +1412,7 @@ void Sessao::pontoEdicao(geo::Vec2 p) {
   }
   if (atual_ == "girar") {  // sem referência
     if (geo::quase(base, p)) { escrever("Clique fora do ponto base para dar a direção."); return; }
-    aplicarEdicao(doc::Afim::rotacao(base, std::atan2(p.y - base.y, p.x - base.x)), false, "Girar");
+    aplicarEdicao(doc::Afim::rotacao(base, std::atan2(p.y - base.y, p.x - base.x)), copiaEdicao_, "Girar");
     encerrar();
     return;
   }
@@ -1426,7 +1434,7 @@ void Sessao::pontoEdicao(geo::Vec2 p) {
   if (atual_ == "escala") {
     const double f = geo::distancia(base, p);
     if (!(f > 1e-12)) { escrever("O fator precisa ser maior que zero."); return; }
-    aplicarEdicao(doc::Afim::escala(base, f), false, "Escala");
+    aplicarEdicao(doc::Afim::escala(base, f), copiaEdicao_, "Escala");
     encerrar();
     return;
   }
@@ -2206,14 +2214,14 @@ void Sessao::aplicarGiroReferencia(double novo) {
   double g = novo - refComprimento_;
   while (g <= -180) g += 360;
   while (g > 180) g -= 360;
-  aplicarEdicao(doc::Afim::rotacao(pts_[0], geo::rad(g)), false, "Girar");
+  aplicarEdicao(doc::Afim::rotacao(pts_[0], geo::rad(g)), copiaEdicao_, "Girar");
   escrever("Giro de " + nf(g, 4) + "\xC2\xB0 (" + nf(refComprimento_, 4) + "\xC2\xB0 \xE2\x86\x92 " + nf(novo, 4) + "\xC2\xB0).");
   encerrar();
 }
 
 void Sessao::aplicarEscalaReferencia(double novo) {
   const double f = novo / refComprimento_;
-  aplicarEdicao(doc::Afim::escala(pts_[0], f), false, "Escala");
+  aplicarEdicao(doc::Afim::escala(pts_[0], f), copiaEdicao_, "Escala");
   escrever("Fator " + nf(f, 6) + " (" + nf(refComprimento_, 3) + " \xE2\x86\x92 " + nf(novo, 3) + ").");
   encerrar();
 }

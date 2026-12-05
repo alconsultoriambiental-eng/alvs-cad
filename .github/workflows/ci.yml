@@ -250,6 +250,9 @@ jobs:
           # Giro por referência: a linha a 45° fica na horizontal.
           "$APP" --executar "L|0 0|10 10||RO|T||0 0|R|0 0|10 10|0" --salvar ror.alvs
           grep -q '^LINHA	0	256	0	0	14.142135623730' ror.alvs
+          # Giro de uma cópia (RO, C): o original fica e a cópia sai a 90°.
+          "$APP" --executar "L|0 0|10 0||RO|T||0 0|C|90" --salvar roc.alvs
+          test "$(grep -c '^LINHA' roc.alvs)" = 2
           # Cópia paralela passando por um ponto: a 7,5 da linha.
           "$APP" --executar "L|0 0|100 0||O|P|50 0|30 7.5|" --salvar op.alvs
           grep -q '^LINHA	0	256	0	7.5	100	7.5	' op.alvs
