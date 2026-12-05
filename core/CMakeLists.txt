@@ -9,6 +9,8 @@ add_library(alvs_core STATIC
   src/sessao.cpp
   src/texto.cpp
   src/documento.cpp
+  src/indice.cpp
+  src/operacoes.cpp
   src/dxf.cpp
 )
 

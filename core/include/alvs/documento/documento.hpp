@@ -4,6 +4,7 @@
 // para que desfazer custe o mesmo num desenho de cem ou de um milhão de entidades.
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -11,6 +12,7 @@
 #include <variant>
 #include <vector>
 
+#include "alvs/documento/indice.hpp"
 #include "alvs/geometria/analitica.hpp"
 #include "alvs/geometria/poligono.hpp"
 
@@ -87,6 +89,8 @@ class Documento {
   size_t tamanho() const { return ents_.size(); }
   /// Muda a cada alteração aplicada (inclusive desfazer e refazer): serve para saber se há algo a salvar.
   std::uint64_t revisao() const { return revisao_; }
+  /// Chama f para cada objeto cuja caixa envolvente cruza a região (pelo índice espacial, sem varrer tudo).
+  void naRegiao(const geo::Caixa& regiao, const std::function<void(const Entidade&)>& f) const;
 
   // ---------------------------------------------------------------- alteração (sempre dentro de uma transação)
   /// Abre uma transação. Alterações feitas fora de uma transação abrem e fecham uma sozinhas.
@@ -128,6 +132,7 @@ class Documento {
   void registrar(Id id, std::optional<Entidade> antes, std::optional<Entidade> depois);
   void aplicar(Id id, const std::optional<Entidade>& estado);
   void garantirTransacao(bool& abriAqui, const char* nome);
+  void prepararIndice() const;
 
   std::vector<Entidade> ents_;
   std::unordered_map<Id, size_t> indice_;
@@ -137,6 +142,9 @@ class Documento {
   std::optional<Transacao> aberta_;
   std::vector<Transacao> feitas_, desfeitas_;
   size_t limite_ = 500;
+  /// Índice espacial, construído na primeira consulta e mantido a cada alteração.
+  mutable IndiceEspacial espacial_;
+  mutable bool espacialOk_ = false;
 };
 
 }  // namespace alvs::doc

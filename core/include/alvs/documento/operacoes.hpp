@@ -1,0 +1,60 @@
+#pragma once
+// Operações geométricas sobre os objetos do desenho: transformar (mover, girar, escalar, espelhar),
+// medir a distância de um ponto a um objeto (para selecionar com um clique), testar contra uma janela
+// e deslocar paralelamente (offset). Tudo sem interface, para ser testado e reaproveitado por qualquer comando.
+
+#include <optional>
+#include <vector>
+
+#include "alvs/documento/documento.hpp"
+
+namespace alvs::doc {
+
+/// Transformação afim do plano: x' = a·x + b·y + tx;  y' = c·x + d·y + ty.
+/// Os comandos de edição só usam movimentos rígidos, escala uniforme e espelhamento.
+struct Afim {
+  double a = 1, b = 0, c = 0, d = 1, tx = 0, ty = 0;
+
+  static Afim translacao(geo::Vec2 delta);
+  /// Giro anti-horário de `rad` radianos em torno de `centro`.
+  static Afim rotacao(geo::Vec2 centro, double rad);
+  static Afim escala(geo::Vec2 centro, double fator);
+  /// Reflexão pela reta que passa por p1 e p2.
+  static Afim espelho(geo::Vec2 p1, geo::Vec2 p2);
+
+  geo::Vec2 operator()(geo::Vec2 p) const { return {a * p.x + b * p.y + tx, c * p.x + d * p.y + ty}; }
+  /// Só a parte linear (para direções).
+  geo::Vec2 linear(geo::Vec2 v) const { return {a * v.x + b * v.y, c * v.x + d * v.y}; }
+  double determinante() const { return a * d - b * c; }
+  double fator() const;
+  bool inverte() const { return determinante() < 0; }
+};
+
+/// Objeto transformado. No espelhamento o texto continua legível (como MIRRTEXT = 0 no AutoCAD):
+/// a caixa do texto é refletida, mas as letras não.
+Geometria transformar(const Geometria& g, const Afim& t);
+
+/// Menor distância do ponto ao traçado do objeto (círculo e arco pela curva, não pelo disco).
+double distancia(geo::Vec2 p, const Geometria& g);
+
+/// Traçado aproximado por segmentos (curvas a cada 5° no máximo): base dos testes de janela.
+std::vector<std::vector<geo::Vec2>> tracado(const Geometria& g);
+
+/// Seleção por janela (da esquerda para a direita): o objeto está inteiro dentro?
+bool dentroDaJanela(const Geometria& g, const geo::Caixa& janela);
+/// Seleção por cruzamento (da direita para a esquerda): alguma parte do objeto toca a janela?
+bool tocaJanela(const Geometria& g, const geo::Caixa& janela);
+
+/// Cópia paralela à distância `dist`, do lado em que está o ponto `lado`.
+/// Linha, polilinha (inclusive com trechos curvos), círculo e arco; nada para ponto e texto,
+/// nem quando a curva some (raio do lado de dentro menor que a distância).
+std::optional<Geometria> deslocar(const Geometria& g, double dist, geo::Vec2 lado);
+
+/// Trecho curvo de polilinha (bulge ≠ 0): centro, raio, ângulo inicial e variação (radianos, com sinal).
+struct TrechoCurvo {
+  geo::Vec2 c;
+  double r = 0, a0 = 0, varia = 0;
+};
+TrechoCurvo trechoCurvo(geo::Vec2 a, geo::Vec2 b, double bulge);
+
+}  // namespace alvs::doc

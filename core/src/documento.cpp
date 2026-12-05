@@ -101,6 +101,24 @@ geo::Caixa Documento::extensao() const {
   return c;
 }
 
+void Documento::prepararIndice() const {
+  // Muitos objetos caíram na lista dos grandes (o desenho mudou de escala desde a construção): reconstrói.
+  if (espacialOk_ && espacial_.grandes() > 1024 && espacial_.grandes() * 8 > espacial_.tamanho()) espacialOk_ = false;
+  if (espacialOk_) return;
+  std::vector<std::pair<Id, geo::Caixa>> objs;
+  objs.reserve(ents_.size());
+  for (const auto& e : ents_) objs.emplace_back(e.id, caixa(e.g));
+  espacial_.construir(objs);
+  espacialOk_ = true;
+}
+
+void Documento::naRegiao(const geo::Caixa& regiao, const std::function<void(const Entidade&)>& f) const {
+  prepararIndice();
+  espacial_.consultar(regiao, [&](IndiceEspacial::Id id) {
+    if (const Entidade* e = procurar(id)) f(*e);
+  });
+}
+
 void Documento::iniciar(std::string nome) {
   if (aberta_) confirmar();
   aberta_ = Transacao{std::move(nome), {}};
@@ -137,6 +155,10 @@ void Documento::registrar(Id id, std::optional<Entidade> antes, std::optional<En
 
 void Documento::aplicar(Id id, const std::optional<Entidade>& estado) {
   ++revisao_;
+  if (espacialOk_) {
+    if (estado) espacial_.inserir(id, caixa(estado->g));  // inserir já tira a posição antiga
+    else espacial_.remover(id);
+  }
   auto it = indice_.find(id);
   if (estado) {
     if (it != indice_.end()) {
@@ -175,6 +197,7 @@ Id Documento::carregar(Entidade e) {
   indice_[e.id] = ents_.size();
   ents_.push_back(std::move(e));
   ++revisao_;
+  espacialOk_ = false;  // carga em massa: o índice é refeito de uma vez na próxima consulta
   return ents_.back().id;
 }
 
@@ -214,6 +237,8 @@ void Documento::limpar() {
   desfeitas_.clear();
   proximoId_ = 1;
   ++revisao_;
+  espacial_.limpar();
+  espacialOk_ = false;
 }
 
 std::string Documento::desfazer() {

@@ -36,7 +36,7 @@ Janela::Janela(QWidget* pai) : QMainWindow(pai) {
   aviso_->setFont(mono);
   linha_ = new QLineEdit(this);
   linha_->setFont(mono);
-  linha_->setPlaceholderText("Digite um comando (L, PL, C, DI, ID, AA, Z E, U, ?) ou um ponto (x y, @dx dy, @dist<azimute)");
+  linha_->setPlaceholderText("Digite um comando (L, PL, C, M, CO, RO, O, E, Z E, U, ?) ou um ponto (x y, @dx dy, @dist<azimute)");
 
   auto* barraComando = new QWidget(this);
   auto* lc = new QHBoxLayout(barraComando);
@@ -113,7 +113,7 @@ void Janela::montarMenus() {
   ajuda->addAction("&Comandos", this, [this] { executar("?"); });
   ajuda->addAction("&Sobre o ALVS CAD", this, [this] {
     QMessageBox::about(this, "Sobre o ALVS CAD",
-                       "ALVS CAD 0.1 — fase 1 (fundação)\n\nNúcleo C++20 próprio, interface Qt 6.\n"
+                       "ALVS CAD 0.1 — fase 1 (fundação e edição)\n\nNúcleo C++20 próprio, interface Qt 6.\n"
                        "Desenho 2D, DXF R12 a 2018, linha de comando com distância e azimute ou rumo.");
   });
 }
@@ -149,7 +149,9 @@ void Janela::depoisDoComando() {
 }
 
 void Janela::atualizarEstado() {
-  modos_->setText(QString("%1 objetos   ADERÊNCIA %2   ORTO %3")
+  const size_t nsel = sessao_.selecao().size();
+  modos_->setText(QString("%1%2 objetos   ADERÊNCIA %3   ORTO %4")
+                      .arg(nsel ? QString("%1 selecionados · ").arg(nsel) : QString())
                       .arg(doc_.tamanho())
                       .arg(sessao_.aderencia ? "lig" : "desl")
                       .arg(sessao_.orto ? "lig" : "desl"));
@@ -188,6 +190,7 @@ void Janela::novo() {
   sessao_.cancelar();
   sessao_.consumirMensagens();
   doc_.limpar();
+  sessao_.limparSelecao();
   arquivo_.clear();
   revisaoSalva_ = doc_.revisao();
   planta_->enquadrar();
@@ -202,6 +205,7 @@ void Janela::abrir() {
 
 void Janela::abrirArquivo(const QString& caminho) {
   sessao_.cancelar();
+  sessao_.limparSelecao();
   sessao_.consumirMensagens();
   QApplication::setOverrideCursor(Qt::WaitCursor);
   const auto r = dxf::lerArquivo(caminho.toStdString(), doc_);

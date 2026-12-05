@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "alvs/documento/documento.hpp"
+#include "alvs/documento/operacoes.hpp"
 #include "alvs/geodesia/utm.hpp"
 
 namespace alvs::cmd {
@@ -38,6 +39,21 @@ class Sessao {
   /// Para o comando círculo: o elástico é um círculo com centro no primeiro ponto.
   bool elasticoCircular() const { return atual_ == "circulo" && pts_.size() == 1; }
 
+  // ---------------------------------------------------------------- seleção
+  /// Objetos selecionados (antes de um comando, ou sendo escolhidos dentro dele).
+  const std::vector<doc::Id>& selecao() const { return selecao_; }
+  /// Os cliques agora escolhem objetos (sem comando, ou na etapa "Selecione objetos")?
+  bool selecionando() const { return atual_.empty() || etapa_ == Etapa::Selecionar || etapa_ == Etapa::Objeto; }
+  /// Primeiro canto da janela de seleção, enquanto se espera o segundo.
+  std::optional<geo::Vec2> cantoJanela() const { return canto_; }
+  void limparSelecao() { selecao_.clear(); canto_.reset(); }
+  /// Seleciona tudo o que está visível e destravado (Ctrl+A).
+  void selecionarTudo() { selecionarTodos(); }
+  /// Raio de captura de um clique, em unidades do desenho (a interface atualiza conforme o zoom).
+  double tolerancia = 1;
+  /// Prévia do comando de edição com o cursor neste ponto (mover, copiar, girar, escala, espelhar).
+  std::optional<doc::Afim> previa(geo::Vec2 cursor) const;
+
   bool orto = false;
   bool aderencia = true;
   /// Fuso UTM do desenho, quando ele é georreferenciado: o ID passa a mostrar latitude e longitude.
@@ -49,7 +65,19 @@ class Sessao {
   std::vector<Pedido> consumirPedidos();
 
  private:
+  enum class Etapa { Pontos, Selecionar, Distancia, Objeto, Lado, ApagarOriginais };
+
   void iniciar(const std::string& id, const std::vector<std::string>& args);
+  bool ehEdicao(const std::string& id) const;
+  void selecionarEm(geo::Vec2 p);
+  void selecionarTodos();
+  void acrescentar(const std::vector<doc::Id>& ids, const char* como);
+  void filtrarSelecao();
+  void comecarEdicao();
+  void aplicarEdicao(const doc::Afim& t, bool copiar, const char* nome);
+  void pontoEdicao(geo::Vec2 p);
+  std::optional<doc::Id> objetoEm(geo::Vec2 p) const;
+  bool editavel(const doc::Entidade& e) const;
   void concluir();
   void encerrar();
   void escrever(std::string s) { msgs_.push_back(std::move(s)); }
@@ -61,6 +89,11 @@ class Sessao {
   std::string atual_, ultimo_;
   std::vector<geo::Vec2> pts_;
   std::optional<doc::Id> ultimaCriada_;
+  Etapa etapa_ = Etapa::Pontos;
+  std::vector<doc::Id> selecao_;
+  std::optional<geo::Vec2> canto_;
+  double distDeslocar_ = 0;
+  std::optional<doc::Id> objDeslocar_;
   std::vector<std::string> msgs_;
   std::vector<Pedido> pedidos_;
 };
