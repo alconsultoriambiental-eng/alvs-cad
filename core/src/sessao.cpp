@@ -143,6 +143,7 @@ std::string Sessao::aviso() const {
     if (alongarDelta == 0) return "Quanto alongar (número; negativo encurta):";
     return "Clique perto da ponta a " + std::string(alongarDelta > 0 ? "alongar " : "encurtar ") + nf(std::abs(alongarDelta), 3) + " (Enter conclui):";
   }
+  if (atual_ == "numerar") return "Onde escrever \"" + numerarPrefixo_ + std::to_string(numerarProximo_) + "\" (Enter conclui):";
   if (atual_ == "textolinha")
     return textoLinhaAngulo_ ? "Clique nos textos a girar (" + nf(*textoLinhaAngulo_, 2) + "\xC2\xB0; Enter conclui):"
                              : "Clique na linha, polilinha ou arco que o texto deve acompanhar:";
@@ -324,6 +325,13 @@ void Sessao::texto(const std::string& entrada) {
     const auto p = interpretarPonto(s, std::nullopt);  // coordenada digitada vale como clique
     if (p.ok) aceitarPonto(p.p);
     else escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if (atual_ == "numerar") {
+    if (s.empty()) { encerrar(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever(p.erro);
     return;
   }
   if (atual_ == "textolinha") {
@@ -877,6 +885,18 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!(d > 0)) { escrever("Use DIVIDIRAREA \xC3\xA1rea em m\xC2\xB2. Ex.: DIVIDIRAREA 5000 (separa 0,5 ha do lote)."); return; }
     dividirAreaAlvo = d;
   }
+  if (id == "numerar") {
+    // O texto digitado depois do comando é o modelo: os algarismos do fim dão o número inicial e o
+    // resto é o prefixo, como foi digitado. Ex.: "Lote 7" dá "Lote 7", "Lote 8"...; "L-1" dá "L-1", "L-2"...
+    const auto& orig = argsOriginais_.size() == args.size() ? argsOriginais_ : args;
+    std::string modelo;
+    for (size_t i = 0; i < orig.size(); ++i) modelo += (i ? " " : "") + orig[i];
+    size_t fim = modelo.size();
+    while (fim > 0 && modelo[fim - 1] >= '0' && modelo[fim - 1] <= '9') --fim;
+    numerarProximo_ = 1;
+    if (fim < modelo.size() && modelo.size() - fim <= 9) numerarProximo_ = std::stoll(modelo.substr(fim));
+    numerarPrefixo_ = modelo.substr(0, fim);
+  }
   if (id == "copiarcamada") {
     const auto& orig = argsOriginais_.size() == args.size() ? argsOriginais_ : args;
     std::string nome;
@@ -1232,6 +1252,16 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     doc_.confirmar();
     if (const auto* t = std::get_if<doc::Texto>(&partes.back())) escrever("Cota: " + t->conteudo);
     encerrar();
+    return;
+  }
+  if (atual_ == "numerar") {
+    doc::Entidade e = novaEntidade();
+    const std::string t = numerarPrefixo_ + std::to_string(numerarProximo_);
+    e.g = doc::Texto{p, textoAltura, textoRotacao, t};
+    doc_.iniciar("Numerar");
+    ultimaCriada_ = doc_.adicionar(e);
+    doc_.confirmar();
+    ++numerarProximo_;
     return;
   }
   if (atual_ == "textolinha") {

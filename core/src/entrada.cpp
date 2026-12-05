@@ -64,6 +64,7 @@ const std::vector<Comando>& comandos() {
       {"ponto", {"PO", "POINT", "PONTO"}, "Ponto de levantamento clicado ou digitado (x y ou x y z), numerado P1, P2... (PONTO cota)"},
       {"norte", {"NORTE", "NM", "NQ", "NORTH", "ROSA"}, "Seta do norte da quadrícula no ponto clicado, no tamanho da escala da folha (NORTE escala)"},
       {"escalagrafica", {"ESCALAGRAFICA", "EG", "BARRAESCALA", "SCALEBAR"}, "Escala gráfica (barra de 10 cm no papel) no ponto clicado (ESCALAGRAFICA escala)"},
+      {"numerar", {"NUMERAR", "TCOUNT", "NUMERACAO"}, "Escreve números em sequência onde se clica, a partir de um modelo (NUMERAR Lote 7 dá Lote 7, Lote 8...; NUMERAR L-1 dá L-1, L-2...)"},
       {"textolinha", {"TEXTOLINHA", "ALINHARTEXTO", "TORIENT"}, "Gira textos para acompanhar uma linha: clique na linha e depois nos textos (nomes de rua, de rio)"},
       {"substituir", {"SUBSTITUIR", "FIND", "PROCURAR", "TROCARTEXTO"}, "Procura um trecho em todos os textos do desenho e troca por outro"},
       {"editartexto", {"ED", "DDEDIT", "TEXTEDIT", "EDITARTEXTO"}, "Trocar o conteúdo de um texto: clique nele e digite o novo"},
