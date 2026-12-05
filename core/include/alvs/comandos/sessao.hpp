@@ -236,7 +236,11 @@ class Sessao {
   bool plArco_ = false;             ///< POLILINHA no modo arco (opção A; L volta à linha)
   std::vector<double> plBulge_;     ///< bulge de cada trecho da polilinha em desenho (pts_[i] → pts_[i+1])
   int poligonoModo_ = 0;      ///< POLÍGONO: 0 = inscrito (vértice), 1 = circunscrito (meio do lado), 2 = pelo lado
-  int circuloModo_ = 0;       ///< CÍRCULO: 0 = centro e raio, 2 = dois pontos do diâmetro, 3 = três pontos
+  int circuloModo_ = 0;       ///< CÍRCULO: 0 = centro e raio, 2 = dois pontos do diâmetro, 3 = três pontos, 4 = TTR
+  /// C TTR: os objetos tangentes já clicados (reta infinita ou circunferência) e onde foram clicados.
+  std::vector<std::pair<geo::Vec2, std::variant<geo::Reta, geo::Circulo>>> tangentes_;
+  /// C TTR: centro do círculo de raio r tangente aos dois objetos, a solução mais perto dos cliques.
+  std::optional<geo::Vec2> centroTTR(double r) const;
   int escalaRef_ = 0;  ///< ESCALA ou GIRAR por referência: 1 = pedindo o valor atual, 2 = o novo
   double refComprimento_ = 0;  ///< comprimento (ESCALA) ou ângulo em graus (GIRAR) de referência
   std::vector<doc::Id> selecao_;

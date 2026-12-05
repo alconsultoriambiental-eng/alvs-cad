@@ -29,7 +29,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     retângulo (REC/RET) por dois cantos, também com @largura altura.
   - Nuvem de revisão (NUVEM/REVCLOUD): retângulo de arcos para fora por dois cantos, para marcar o que mudou na
     prancha; digite um número antes do primeiro canto para mudar o comprimento do arco (0 = automático).
-  - Círculo (C/CIRCLE) por centro e raio, ou pelas opções 2P (as duas pontas de um diâmetro) e 3P (três pontos).
+  - Círculo (C/CIRCLE) por centro e raio, ou pelas opções 2P (as duas pontas de um diâmetro), 3P (três pontos) e
+    TTR (tangente a dois objetos, linha, círculo ou arco, com o raio digitado; vale o lado onde se clicou).
   - Marca de centro (MC/CENTERMARK): clique em círculos ou arcos e cada um ganha a cruz das linhas de centro,
     passando um pouco além da borda.
   - U dentro da linha (L), da polilinha (PL) e da área (AREA) desfaz só o último ponto e continua no comando.

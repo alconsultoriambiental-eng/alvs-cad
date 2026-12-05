@@ -331,6 +331,66 @@ TESTE("Sess\xC3\xA3o: MC marca o centro de c\xC3\xADrculo e arco com duas linhas
   VERIFICA(d.entidades().size() == 1);
 }
 
+TESTE("Sess\xC3\xA3o: C TTR desenha c\xC3\xADrculo tangente a duas linhas, ou a linha e c\xC3\xADrculo, pelo lado clicado") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("L");
+  s.texto("0 0");
+  s.texto("20 0");
+  s.texto("");
+  s.texto("L");
+  s.texto("0 0");
+  s.texto("0 20");
+  s.texto("");
+  s.texto("C");
+  s.texto("TTR");
+  s.ponto({10, 0});
+  s.ponto({0, 10});
+  s.texto("3");
+  VERIFICA(d.entidades().size() == 3);
+  if (d.entidades().size() == 3) {
+    const auto* c = std::get_if<doc::Circulo>(&d.entidades()[2].g);
+    VERIFICA(c);
+    if (c) { PERTO(c->c.x, 3.0, 1e-9); PERTO(c->c.y, 3.0, 1e-9); PERTO(c->r, 3.0, 1e-12); }
+  }
+  // A opção também se escreve T; Enter sem o raio não desenha nada.
+  s.texto("C");
+  s.texto("T");
+  s.ponto({10, 0});
+  s.ponto({0, 10});
+  s.texto("");  // Enter sem raio não desenha
+  VERIFICA(d.entidades().size() == 3);
+  // Linha y = 0 e círculo de centro (10, 8) e raio 5: tangente por fora, raio 2, do lado esquerdo.
+  doc::Documento d2;
+  Sessao s2(d2);
+  s2.texto("L");
+  s2.texto("-10 0");
+  s2.texto("30 0");
+  s2.texto("");
+  s2.texto("C");
+  s2.texto("10 8");
+  s2.texto("5");
+  s2.texto("C");
+  s2.texto("TTR");
+  s2.ponto({5, 0});
+  s2.ponto({10, 3});
+  s2.texto("2");
+  VERIFICA(d2.entidades().size() == 3);
+  if (d2.entidades().size() == 3) {
+    const auto* c = std::get_if<doc::Circulo>(&d2.entidades()[2].g);
+    VERIFICA(c);
+    if (c) { PERTO(c->c.x, 10 - std::sqrt(13.0), 1e-9); PERTO(c->c.y, 2.0, 1e-9); }
+  }
+  // Raio pequeno demais para alcançar os dois: recusa e espera outro.
+  s2.texto("C");
+  s2.texto("TTR");
+  s2.ponto({5, 0});
+  s2.ponto({10, 3});
+  s2.texto("1");
+  VERIFICA(contem(s2.consumirMensagens(), "tente outro raio"));
+  VERIFICA(d2.entidades().size() == 3);
+}
+
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
   doc::Documento d;
   Sessao s(d);
