@@ -22,6 +22,8 @@
 #include "alvs/arquivos/projeto.hpp"
 #include "alvs/gis/exportar.hpp"
 #include "alvs/gis/importar.hpp"
+#include "alvs/levantamento/pontos.hpp"
+#include "alvs/texto/texto.hpp"
 #include "aprender.hpp"
 #include "dialogo_exportar.hpp"
 #include "exportar.hpp"
@@ -452,13 +454,16 @@ bool Janela::inserirImagem(const QString& caminho) {
 
 void Janela::escolherGis() {
   const QString c = QFileDialog::getOpenFileName(this, "Importar GIS", QFileInfo(arquivo_).path(),
-                                                 "Dados GIS (*.shp *.geojson *.json *.kml *.kmz *.gpkg);;Todos os arquivos (*)");
+                                                 "Dados GIS e pontos (*.shp *.geojson *.json *.kml *.kmz *.gpkg *.csv *.txt);;"
+                                                 "Pontos de topografia (*.csv *.txt);;Todos os arquivos (*)");
   if (c.isEmpty()) return;
   if (importarGis(c)) planta_->enquadrar();
   depoisDoComando();
 }
 
 bool Janela::importarGis(const QString& caminho) {
+  const QString ext = QFileInfo(caminho).suffix().toLower();
+  if (ext == "csv" || ext == "txt") return importarPontos(caminho);
   gis::Opcoes o;
   if (sessao_.fuso) {
     // O desenho já tem fuso: os dados em graus entram no mesmo fuso, para coincidirem.
@@ -494,6 +499,33 @@ bool Janela::importarGis(const QString& caminho) {
   }
   for (const auto& a : r.avisos) escrever("Aviso: " + QString::fromStdString(a));
   escrever("Use LI (listar) para ver os atributos dos objetos selecionados.");
+  return true;
+}
+
+bool Janela::importarPontos(const QString& caminho) {
+  QFile f(caminho);
+  if (!f.open(QIODevice::ReadOnly)) {
+    escrever("Não foi possível abrir: " + caminho);
+    return false;
+  }
+  QByteArray bytes = f.readAll();
+  std::string conteudo(bytes.constData(), size_t(bytes.size()));
+  if (conteudo.rfind("\xEF\xBB\xBF", 0) == 0) conteudo.erase(0, 3);
+  if (!texto::utf8Valido(conteudo)) conteudo = texto::cp1252ParaUtf8(conteudo);  // planilhas antigas do Windows
+  const auto r = levantamento::lerPontos(conteudo);
+  if (r.pontos.empty()) {
+    escrever("Nenhum ponto com Este, Norte e cota em " + QFileInfo(caminho).fileName() + ".");
+    for (const auto& a : r.avisos) escrever("  " + QString::fromStdString(a));
+    return false;
+  }
+  levantamento::inserirPontos(doc_, r.pontos);
+  escrever(QString("Pontos de %1: %2 pontos na camada PONTOS (colunas %3, separador %4).")
+               .arg(QFileInfo(caminho).fileName())
+               .arg(r.pontos.size())
+               .arg(levantamento::nomeFormato(r.formato), QString::fromStdString(r.separador)));
+  for (const auto& a : r.avisos) escrever("Aviso: " + QString::fromStdString(a));
+  if (!sessao_.fuso) escrever("Defina o fuso UTM dos pontos com FUSO (ex.: FUSO 23S) para latitude e longitude ficarem certas.");
+  escrever("Use LI (listar) para ver o nome e a descrição de cada ponto.");
   return true;
 }
 
