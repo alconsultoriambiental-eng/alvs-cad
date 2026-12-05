@@ -245,4 +245,31 @@ std::string trocarCaixa(std::string_view s, bool paraMaiuscula) {
 std::string maiuscula(std::string_view s) { return trocarCaixa(s, true); }
 std::string minuscula(std::string_view s) { return trocarCaixa(s, false); }
 
+bool ultimoNumero(std::string_view s, double& out) {
+  auto digito = [](char c) { return c >= '0' && c <= '9'; };
+  auto letra = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
+  size_t fim = s.size();
+  while (true) {
+    // O próximo trecho (de trás para a frente) feito de algarismos, pontos e vírgulas com ao menos um algarismo.
+    while (fim > 0 && !digito(s[fim - 1])) --fim;
+    if (fim == 0) return false;
+    size_t ini = fim;
+    while (ini > 0 && (digito(s[ini - 1]) || s[ini - 1] == '.' || s[ini - 1] == ',')) --ini;
+    while (ini < fim && (s[ini] == '.' || s[ini] == ',')) ++ini;  // pontuação solta antes do número
+    // Algarismo colado numa letra é parte de unidade ou código ("m2", "P3"): não conta.
+    if (ini > 0 && letra(s[ini - 1])) { fim = ini; continue; }
+    std::string n(s.substr(ini, fim - ini));
+    if (n.find(',') != std::string::npos) {
+      std::string r;
+      for (char c : n)
+        if (c == ',') r += '.';
+        else if (c != '.') r += c;
+      n = r;
+    }
+    // Menos só quando não está colado em letra ou algarismo ("Cota -3,2" sim; "L-1" não).
+    if (ini > 0 && s[ini - 1] == '-' && (ini == 1 || !(letra(s[ini - 2]) || digito(s[ini - 2])))) n = "-" + n;
+    return lerDouble(n, out);
+  }
+}
+
 }  // namespace alvs::texto

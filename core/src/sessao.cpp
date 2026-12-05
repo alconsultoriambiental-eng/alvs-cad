@@ -143,6 +143,7 @@ std::string Sessao::aviso() const {
     if (alongarDelta == 0) return "Quanto alongar (número; negativo encurta):";
     return "Clique perto da ponta a " + std::string(alongarDelta > 0 ? "alongar " : "encurtar ") + nf(std::abs(alongarDelta), 3) + " (Enter conclui):";
   }
+  if (atual_ == "somartextos" && etapa_ == Etapa::Pontos) return "Clique onde escrever a soma (Enter s\xC3\xB3 mostra):";
   if (atual_ == "camadaobj") return "Clique no objeto cuja camada vai ser a atual:";
   if (atual_ == "desligarcamada") return "Clique num objeto para desligar a camada dele (Enter conclui):";
   if (atual_ == "travarcamada") return "Clique num objeto para travar a camada dele (Enter conclui):";
@@ -348,6 +349,13 @@ void Sessao::texto(const std::string& entrada) {
     const auto p = interpretarPonto(s, std::nullopt);  // coordenada digitada vale como clique
     if (p.ok) aceitarPonto(p.p);
     else escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if (atual_ == "somartextos" && etapa_ == Etapa::Pontos) {
+    if (s.empty()) { encerrar(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever(p.erro);
     return;
   }
   if (atual_ == "numerar") {
@@ -1225,6 +1233,15 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     encerrar();  // a seleção continua, para editar outra alça
     return;
   }
+  if (atual_ == "somartextos") {
+    doc::Entidade e = novaEntidade();
+    e.g = doc::Texto{p, textoAltura, textoRotacao, texto::numeroBR(somaTextos_, 2)};
+    doc_.iniciar("Somar textos");
+    ultimaCriada_ = doc_.adicionar(e);
+    doc_.confirmar();
+    encerrar();
+    return;
+  }
   if (ehEdicao(atual_) || atual_ == "deslocar") {
     pontoEdicao(p);
     return;
@@ -1791,7 +1808,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto" || id == "somartextos";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1908,6 +1925,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "maiusculas" || atual_ == "minusculas") { trocarCaixaTextos(atual_ == "maiusculas"); return; }
   if (atual_ == "isolar") { isolarCamadas(); return; }
   if (atual_ == "contar") { contarSelecao(); return; }
+  if (atual_ == "somartextos") { somarTextos(); return; }
   if (atual_ == "fecharpl") { fecharPolilinhas(); return; }
   if (atual_ == "abrirpl") { abrirPolilinhas(); return; }
   if (atual_ == "copiarcamada") { copiarParaCamada(); return; }
@@ -3127,6 +3145,26 @@ void Sessao::fecharPolilinhas() {
                         (outros ? " " + std::to_string(outros) + " objeto(s) ficaram como estavam." : ""));
   selecao_.clear();
   encerrar();
+}
+
+void Sessao::somarTextos() {
+  // Soma o último número de cada texto selecionado (áreas, volumes, cotas), no padrão brasileiro ou com ponto.
+  double soma = 0;
+  size_t n = 0, semNumero = 0;
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    const auto* t = e ? std::get_if<doc::Texto>(&e->g) : nullptr;
+    if (!t) continue;
+    double v = 0;
+    if (texto::ultimoNumero(t->conteudo, v)) { soma += v; ++n; }
+    else ++semNumero;
+  }
+  if (n == 0) { escrever("Nenhum texto selecionado tem n\xC3\xBAmero para somar."); encerrar(); return; }
+  somaTextos_ = soma;
+  escrever("Soma: " + texto::numeroBR(soma, 2) + " (" + std::to_string(n) + (n == 1 ? " texto" : " textos") +
+           (semNumero ? "; " + std::to_string(semNumero) + " sem n\xC3\xBAmero ficaram de fora" : "") + ").");
+  selecao_.clear();
+  etapa_ = Etapa::Pontos;
 }
 
 void Sessao::contarSelecao() {

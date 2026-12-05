@@ -2570,3 +2570,31 @@ TESTE("Sess\xC3\xA3o: R na sele\xC3\xA7\xC3\xA3o retira objetos, e A volta a acr
   s.ponto({5, 10});
   VERIFICA(s.selecao().size() == 1);
 }
+
+TESTE("Sess\xC3\xA3o: SOMARTEXTOS soma os n\xC3\xBAmeros dos textos e escreve o total") {
+  doc::Documento d;
+  Sessao s(d);
+  const char* textos[] = {"Lote 1 - 450,25 m\xC2\xB2", "1.000,50", "Rua A"};
+  double y = 0;
+  for (const char* t : textos) {
+    s.texto("TEXTO");
+    s.ponto({0, y});
+    s.texto(t);
+    s.texto("");
+    y += 10;
+  }
+  VERIFICA(d.entidades().size() == 3);
+  s.texto("SOMARTEXTOS");
+  s.texto("T");
+  s.texto("");
+  s.ponto({50, 0});
+  VERIFICA(d.entidades().size() == 4);
+  const auto* t = std::get_if<doc::Texto>(&d.entidades().back().g);
+  VERIFICA(t && t->conteudo == "1.450,75");
+  // Enter em vez do clique: só mostra
+  s.texto("SOMARTEXTOS");
+  s.texto("T");
+  s.texto("");
+  s.texto("");
+  VERIFICA(d.entidades().size() == 4);
+}

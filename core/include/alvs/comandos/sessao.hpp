@@ -173,6 +173,7 @@ class Sessao {
   void mudarAlturaTextos();
   void trocarCaixaTextos(bool paraMaiuscula);
   void mudarRotacaoTextos();
+  void somarTextos();
   /// ISOLAR: desliga as camadas que não têm nenhum objeto selecionado.
   void isolarCamadas();
   /// CONTAR: quantos objetos da seleção há em cada camada, por tipo.
@@ -274,6 +275,7 @@ class Sessao {
   std::optional<double> textoLinhaAngulo_;  ///< TEXTOLINHA: o ângulo (graus) tirado da linha clicada
   std::string numerarPrefixo_;  ///< NUMERAR: o que vem antes do número
   long long numerarProximo_ = 1;  ///< NUMERAR: o próximo número
+  double somaTextos_ = 0;  ///< SOMARTEXTOS: a soma, à espera do clique onde escrever
   double rotacaoTextoNova_ = 0;  ///< ROTACAOTEXTO: o ângulo (graus) pedido
   // Aparar, estender, concordar e chanfrar: primeira linha escolhida e medidas (guardadas entre usos).
   std::optional<doc::Id> objCanto_;
