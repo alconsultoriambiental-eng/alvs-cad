@@ -78,6 +78,11 @@ jobs:
           # Importação de GIS (Shapefile em graus convertido para UTM) e listagem dos atributos.
           "$APP" --importar tests/dados/gis/lotes_geo.shp --executar "LI|T|" --exportar folha-gis.pdf
           test -s folha-gis.pdf
+          # E de volta para GIS: Shapefile e KML.
+          "$APP" --importar tests/dados/gis/lotes_geo.shp --exportar saida-gis.shp
+          test -s saida-gis_poligonos.shp && test -s saida-gis_poligonos.prj
+          "$APP" --importar tests/dados/gis/lotes_geo.shp --exportar saida-gis.kml
+          grep -q 'Lote São José' saida-gis.kml
 
       - name: Empacotar (Windows)
         if: runner.os == 'Windows'

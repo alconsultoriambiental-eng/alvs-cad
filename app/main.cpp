@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QFileInfo>
 #include <QImageReader>
 #include <QTimer>
 #include <clocale>
@@ -10,7 +11,8 @@
 //   --captura   salva a imagem da janela e fecha (teste de fumaça na integração contínua)
 //   --importar  importa Shapefile, GeoJSON ou KML antes do roteiro
 //   --imagem    insere uma imagem de fundo (TIFF, GeoTIFF, PNG, JPG) antes do roteiro
-//   --exportar  grava o desenho numa folha A3 em PDF, SVG ou PNG (pela extensão) e fecha
+//   --exportar  grava o desenho numa folha A3 em PDF, SVG ou PNG, ou em Shapefile, GeoJSON ou KML
+//               (pela extensão), e fecha
 int main(int argc, char** argv) {
   QApplication app(argc, argv);
   // O núcleo formata números por conta própria; a localidade C evita surpresas em bibliotecas de terceiros.
@@ -40,7 +42,9 @@ int main(int argc, char** argv) {
   if (!gisArq.isEmpty() && !j.importarGis(gisArq)) return 5;
   if (!roteiro.isEmpty()) j.executarRoteiro(roteiro.split('|'));
   if (!exportacao.isEmpty()) {
-    const bool ok = j.exportarDireto(exportacao);
+    const QString ext = QFileInfo(exportacao).suffix().toLower();
+    const bool gis = ext == "shp" || ext == "geojson" || ext == "kml";
+    const bool ok = gis ? j.exportarGis(exportacao) : j.exportarDireto(exportacao);
     if (captura.isEmpty()) {
       j.descartarAlteracoes();
       return ok ? 0 : 3;

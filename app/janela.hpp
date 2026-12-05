@@ -26,6 +26,8 @@ class Janela : public QMainWindow {
   bool inserirImagem(const QString& caminho);
   /// Importa Shapefile, GeoJSON ou KML numa camada com o nome do arquivo.
   bool importarGis(const QString& caminho);
+  /// Exporta os selecionados (ou tudo) para Shapefile, GeoJSON ou KML, pelo tipo do arquivo.
+  bool exportarGis(const QString& caminho);
 
  protected:
   void keyPressEvent(QKeyEvent*) override;
@@ -41,6 +43,7 @@ class Janela : public QMainWindow {
   void exportar();
   void escolherImagem();
   void escolherGis();
+  void escolherExportarGis();
   void novo();
   bool confirmarDescarte();
   void atualizarTitulo();
