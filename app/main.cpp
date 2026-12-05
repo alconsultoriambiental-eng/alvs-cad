@@ -12,7 +12,7 @@
 //   --salvar    grava o desenho (.alvs ou .dxf) depois do roteiro
 //   --importar  importa Shapefile, GeoJSON ou KML antes do roteiro
 //   --imagem    insere uma imagem de fundo (TIFF, GeoTIFF, PNG, JPG) antes do roteiro
-//   --exportar  grava o desenho numa folha A3 em PDF, SVG ou PNG, ou em Shapefile, GeoJSON ou KML
+//   --exportar  grava o desenho numa folha A3 em PDF, SVG ou PNG, ou em Shapefile, GeoPackage, GeoJSON ou KML
 //               (pela extensão), e fecha
 int main(int argc, char** argv) {
   QApplication app(argc, argv);
@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
   }
   if (!exportacao.isEmpty()) {
     const QString ext = QFileInfo(exportacao).suffix().toLower();
-    const bool gis = ext == "shp" || ext == "geojson" || ext == "kml";
+    const bool gis = ext == "shp" || ext == "geojson" || ext == "kml" || ext == "gpkg";
     const bool ok = gis ? j.exportarGis(exportacao) : j.exportarDireto(exportacao);
     if (captura.isEmpty()) {
       j.descartarAlteracoes();

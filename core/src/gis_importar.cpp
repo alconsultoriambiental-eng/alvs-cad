@@ -11,30 +11,10 @@
 #include "alvs/compressao/zip.hpp"
 #include "alvs/texto/json.hpp"
 #include "alvs/texto/texto.hpp"
+#include "gis_interno.hpp"
 
 namespace alvs::gis {
-namespace {
-
-// ------------------------------------------------------------------ feições brutas, antes da conversão
-
-struct Feicao {
-  enum Tipo { Ponto, Linha, Anel } tipo = Linha;  // Anel = contorno fechado de polígono
-  std::vector<geo::Vec2> pts;
-  double z = 0;
-  const doc::Atributos* atributos = nullptr;  // compartilhado pelas partes de uma mesma feição
-};
-
-struct Coleta {
-  std::vector<Feicao> partes;
-  std::vector<std::unique_ptr<doc::Atributos>> atributos;
-  size_t feicoes = 0, ignoradas = 0;
-  const doc::Atributos* novos(doc::Atributos a) {
-    atributos.push_back(std::make_unique<doc::Atributos>(std::move(a)));
-    return atributos.back().get();
-  }
-};
-
-enum class Sistema { Geografico, Projetado, Desconhecido };
+namespace interno {
 
 bool pareceGeografico(const Coleta& c) {
   size_t n = 0;
@@ -53,36 +33,37 @@ std::string base(const std::string& caminho) {
   return ponto == std::string::npos ? nome : nome.substr(0, ponto);
 }
 
-/// Converte (se for o caso) e grava no documento numa transação só.
-void gravar(Coleta& c, Sistema s, doc::Documento& d, const Opcoes& o, Relatorio& r) {
-  r.feicoes = c.feicoes;
-  r.ignoradas = c.ignoradas;
-  r.camada = o.camada.empty() ? "GIS" : o.camada;
+void converter(Coleta& c, Sistema s, const Opcoes& o, Relatorio& r) {
+  r.feicoes += c.feicoes;
+  r.ignoradas += c.ignoradas;
+  if (r.camada.empty()) r.camada = o.camada.empty() ? "GIS" : o.camada;
   const bool geo = s == Sistema::Geografico || (s == Sistema::Desconhecido && pareceGeografico(c));
-  r.geograficas = geo;
+  r.geograficas = r.geograficas || geo;
   if (s == Sistema::Desconhecido)
     r.avisos.push_back(geo ? "Sem sistema de coordenadas declarado: os valores parecem latitude e longitude."
                            : "Sem sistema de coordenadas declarado: as coordenadas entraram como estão.");
-  if (geo) {
-    double somaLon = 0, somaLat = 0;
-    size_t n = 0;
-    for (const auto& p : c.partes)
-      for (const auto& q : p.pts) { somaLon += q.x; somaLat += q.y; ++n; }
-    if (n == 0) { r.ok = true; return; }
-    const int fuso = o.fuso.value_or(geodesia::fusoDe(somaLon / double(n)));
-    const auto h = o.hemisferio.value_or(somaLat / double(n) < 0 ? geodesia::Hemisferio::Sul : geodesia::Hemisferio::Norte);
-    r.fuso = fuso;
-    r.hemisferio = h;
-    for (auto& p : c.partes)
-      for (auto& q : p.pts) {
-        const auto u = geodesia::geoParaUtm(q.y, q.x, fuso, h);
-        q = {u.e, u.n};
-      }
-  }
+  if (!geo) return;
+  double somaLon = 0, somaLat = 0;
+  size_t n = 0;
+  for (const auto& p : c.partes)
+    for (const auto& q : p.pts) { somaLon += q.x; somaLat += q.y; ++n; }
+  if (n == 0) return;
+  const int fuso = o.fuso.value_or(geodesia::fusoDe(somaLon / double(n)));
+  const auto h = o.hemisferio.value_or(somaLat / double(n) < 0 ? geodesia::Hemisferio::Sul : geodesia::Hemisferio::Norte);
+  r.fuso = fuso;
+  r.hemisferio = h;
+  for (auto& p : c.partes)
+    for (auto& q : p.pts) {
+      const auto u = geodesia::geoParaUtm(q.y, q.x, fuso, h);
+      q = {u.e, u.n};
+    }
+}
+
+void inserir(const Coleta& c, doc::Documento& d, Relatorio& r) {
   d.iniciar("Importar " + r.formato);
   for (const auto& p : c.partes) {
     doc::Entidade e;
-    e.camada = r.camada;
+    e.camada = p.camada.empty() ? r.camada : p.camada;
     if (p.atributos) e.atributos = *p.atributos;
     if (p.tipo == Feicao::Ponto) {
       if (p.pts.empty()) continue;
@@ -99,6 +80,17 @@ void gravar(Coleta& c, Sistema s, doc::Documento& d, const Opcoes& o, Relatorio&
   d.confirmar();
   r.ok = true;
 }
+
+void gravar(Coleta& c, Sistema s, doc::Documento& d, const Opcoes& o, Relatorio& r) {
+  converter(c, s, o, r);
+  inserir(c, d, r);
+}
+
+}  // namespace interno
+
+using namespace interno;
+
+namespace {
 
 // ------------------------------------------------------------------ Shapefile
 
@@ -187,7 +179,7 @@ Relatorio importarShapefile(std::string_view shp, std::string_view dbf, std::str
     if (tipo == 0) { ++c.ignoradas; continue; }
     if (tipo == 1 || tipo == 11 || tipo == 21) {
       if (conteudo < 20) { ++c.ignoradas; continue; }
-      Feicao f{Feicao::Ponto, {{led(q + 4), led(q + 12)}}, comZ && conteudo >= 28 ? led(q + 20) : 0.0, a};
+      Feicao f{Feicao::Ponto, {{led(q + 4), led(q + 12)}}, comZ && conteudo >= 28 ? led(q + 20) : 0.0, a, {}};
       c.partes.push_back(std::move(f));
       continue;
     }
@@ -195,7 +187,7 @@ Relatorio importarShapefile(std::string_view shp, std::string_view dbf, std::str
       if (conteudo < 40) { ++c.ignoradas; continue; }
       const std::uint32_t n = le32(q + 36);
       if (40 + size_t(n) * 16 > conteudo) { ++c.ignoradas; continue; }
-      for (std::uint32_t k = 0; k < n; ++k) c.partes.push_back({Feicao::Ponto, {{led(q + 40 + k * 16), led(q + 48 + k * 16)}}, 0.0, a});
+      for (std::uint32_t k = 0; k < n; ++k) c.partes.push_back({Feicao::Ponto, {{led(q + 40 + k * 16), led(q + 48 + k * 16)}}, 0.0, a, {}});
       continue;
     }
     if (tipo == 3 || tipo == 13 || tipo == 23 || tipo == 5 || tipo == 15 || tipo == 25) {
@@ -210,7 +202,7 @@ Relatorio importarShapefile(std::string_view shp, std::string_view dbf, std::str
       for (std::uint32_t k = 0; k < np; ++k) {
         const std::uint32_t i0 = le32(q + 44 + k * 4), i1 = k + 1 < np ? le32(q + 44 + (k + 1) * 4) : n;
         if (i0 >= i1 || i1 > n) continue;
-        Feicao f{poligono ? Feicao::Anel : Feicao::Linha, {}, z, a};
+        Feicao f{poligono ? Feicao::Anel : Feicao::Linha, {}, z, a, {}};
         for (std::uint32_t j = i0; j < i1; ++j) f.pts.push_back({led(q + pontos + j * 16), led(q + pontos + j * 16 + 8)});
         c.partes.push_back(std::move(f));
       }
@@ -267,21 +259,21 @@ void geometria(const json::Valor* g, const doc::Atributos* a, Coleta& c, int pro
   }
   if (!coords) return falhou();
   if (t == "Point") {
-    Feicao f{Feicao::Ponto, {{}}, 0.0, a};
+    Feicao f{Feicao::Ponto, {{}}, 0.0, a, {}};
     if (!posicao(*coords, f.pts[0], &f.z)) return falhou();
     c.partes.push_back(std::move(f));
   } else if (t == "MultiPoint" || t == "LineString") {
     std::vector<geo::Vec2> pts;
     if (!sequencia(*coords, pts)) return falhou();
-    if (t == "LineString") c.partes.push_back({Feicao::Linha, pts, 0.0, a});
+    if (t == "LineString") c.partes.push_back({Feicao::Linha, pts, 0.0, a, {}});
     else
-      for (auto& p : pts) c.partes.push_back({Feicao::Ponto, {p}, 0.0, a});
+      for (auto& p : pts) c.partes.push_back({Feicao::Ponto, {p}, 0.0, a, {}});
   } else if (t == "MultiLineString" || t == "Polygon") {
     if (!coords->lista()) return falhou();
     for (const auto& l : *coords->lista()) {
       std::vector<geo::Vec2> pts;
       if (!sequencia(l, pts)) return falhou();
-      c.partes.push_back({t == "Polygon" ? Feicao::Anel : Feicao::Linha, pts, 0.0, a});
+      c.partes.push_back({t == "Polygon" ? Feicao::Anel : Feicao::Linha, pts, 0.0, a, {}});
     }
   } else if (t == "MultiPolygon") {
     if (!coords->lista()) return falhou();
@@ -290,7 +282,7 @@ void geometria(const json::Valor* g, const doc::Atributos* a, Coleta& c, int pro
       for (const auto& l : *pol.lista()) {
         std::vector<geo::Vec2> pts;
         if (!sequencia(l, pts)) return falhou();
-        c.partes.push_back({Feicao::Anel, pts, 0.0, a});
+        c.partes.push_back({Feicao::Anel, pts, 0.0, a, {}});
       }
     }
   } else {
@@ -461,7 +453,7 @@ Relatorio importarKml(std::string_view s, doc::Documento& d, const Opcoes& o) {
       while (auto geom = elemento(*pm, tag, g)) {
         size_t w = 0;
         auto cs = elemento(*geom, "coordinates", w);
-        Feicao f{tipo, {}, 0.0, a};
+        Feicao f{tipo, {}, 0.0, a, {}};
         if (!cs || !coordenadas(*cs, f.pts, f.z)) continue;
         if (tipo == Feicao::Ponto) f.pts.resize(1);
         c.partes.push_back(std::move(f));
@@ -501,6 +493,7 @@ Relatorio importarArquivo(const std::string& caminho, doc::Documento& d, const O
   const auto ponto = caminho.find_last_of('.');
   std::string ext = ponto == std::string::npos ? "" : caminho.substr(ponto + 1);
   for (auto& ch : ext) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+  if (ext == "gpkg") return importarGeoPackage(caminho, d, o);
   const auto conteudo = lerTudo(caminho);
   Relatorio r;
   if (!conteudo) { r.erro = "Não foi possível abrir " + caminho; return r; }
@@ -531,7 +524,7 @@ Relatorio importarArquivo(const std::string& caminho, doc::Documento& d, const O
     rel.formato = "KMZ";
     return rel;
   }
-  r.erro = "Formato não reconhecido: ." + ext + " (aceitos: .shp, .geojson, .json, .kml, .kmz).";
+  r.erro = "Formato não reconhecido: ." + ext + " (aceitos: .shp, .geojson, .json, .kml, .kmz, .gpkg).";
   return r;
 }
 

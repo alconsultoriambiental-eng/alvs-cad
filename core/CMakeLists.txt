@@ -1,5 +1,6 @@
 # Núcleo do ALVS CAD: geometria, geodésia, entrada de comandos, documento e arquivos.
-# Sem dependências externas e sem Qt: serve ao aplicativo, aos testes e às ferramentas.
+# Sem Qt e sem bibliotecas de sistema (só o SQLite embutido, para o GeoPackage):
+# serve ao aplicativo, aos testes e às ferramentas.
 
 add_library(alvs_core STATIC
   src/analitica.cpp
@@ -19,6 +20,7 @@ add_library(alvs_core STATIC
   src/json.cpp
   src/gis_importar.cpp
   src/gis_exportar.cpp
+  src/gpkg.cpp
   src/zip.cpp
   src/projeto.cpp
   src/dxf.cpp
@@ -27,3 +29,4 @@ add_library(alvs_core STATIC
 target_include_directories(alvs_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_features(alvs_core PUBLIC cxx_std_20)
 set_target_properties(alvs_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(alvs_core PRIVATE alvs_sqlite)

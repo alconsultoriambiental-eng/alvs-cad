@@ -35,7 +35,9 @@ std::string gravarKml(const doc::Documento& d, const OpcoesExportacao& o, Relato
 /// Arquivos do Shapefile por sufixo: "_pontos.shp", "_pontos.shx", "_pontos.dbf", "_linhas.shp"...
 std::map<std::string, std::string> gravarShapefile(const doc::Documento& d, const OpcoesExportacao& o, RelatorioExportacao& r);
 
-/// Pelo tipo do arquivo (.shp, .geojson, .json, .kml).
+/// GeoPackage (.gpkg): uma tabela por camada, em UTM SIRGAS 2000 (EPSG do fuso), atributos como texto.
+RelatorioExportacao gravarGeoPackage(const std::string& caminho, const doc::Documento& d, const OpcoesExportacao& o);
+/// Pelo tipo do arquivo (.shp, .geojson, .json, .kml, .gpkg).
 RelatorioExportacao exportarArquivo(const std::string& caminho, const doc::Documento& d, const OpcoesExportacao& o);
 
 }  // namespace alvs::gis

@@ -9,7 +9,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
 
 ## O que já faz
 
-- **Núcleo C++20 sem dependências externas** (`core/`):
+- **Núcleo C++20 sem bibliotecas externas além do SQLite embutido** (`core/`):
   - Geometria analítica: interseções de retas, segmentos e circunferências, circunferência por 3 pontos,
     mediatriz, bissetriz, tangentes por um ponto e tangentes comuns a duas circunferências, concordância
     (FILLET), divisão de segmentos, polígonos regulares inscritos e circunscritos, elipse e parábola.
@@ -47,6 +47,9 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   UTM e atributos em UTF-8), GeoJSON e KML (em longitude e latitude), dos selecionados ou de tudo.
   O comando FUSO define o fuso UTM do desenho (ex.: FUSO 23S). KMZ também é lido, com o próprio
   descompactador ZIP/DEFLATE do núcleo.
+- **GeoPackage (.gpkg)**, o formato padrão do QGIS: lê todas as tabelas de feições (cada uma vira uma camada,
+  com o sistema de coordenadas de cada tabela) e grava uma tabela por camada em SIRGAS 2000 / UTM com o EPSG
+  do fuso. Conferido com o GDAL nos dois sentidos. Usa o SQLite embutido (domínio público).
 - **Projeto ALVS (.alvs)**: guarda tudo o que o DXF R12 perde (atributos GIS, imagens de fundo com a
   georreferência, fuso UTM), em texto legível, com números gravados sem perda e gravação atômica
   (Salvar = Ctrl+S, Salvar como = Ctrl+Shift+S).
@@ -95,7 +98,8 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 | `core/include/alvs/comandos` | Entrada de comandos e pontos; sessão da linha de comando |
 | `core/include/alvs/documento` | Entidades, camadas, transações |
 | `core/include/alvs/arquivos` | DXF, projeto .alvs, folhas e SVG |
-| `core/include/alvs/gis` | Importar e exportar Shapefile, GeoJSON, KML e KMZ |
+| `core/include/alvs/gis` | Importar e exportar Shapefile, GeoPackage, GeoJSON, KML e KMZ |
+| `third_party/sqlite` | SQLite (domínio público), base do GeoPackage |
 | `core/include/alvs/compressao` | ZIP e DEFLATE |
 | `core/include/alvs/raster` | Cabeçalho GeoTIFF e arquivo de mundo |
 | `app/` | Aplicativo Qt 6 |
@@ -107,7 +111,7 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 
 1. Renderizador em GPU sobre QRhi.
 2. Mais edição: concordar e chanfrar polilinhas e arcos, alças nos objetos selecionados.
-3. Formatos: GeoPackage, BigTIFF, ECW e mapas online;
+3. Formatos: BigTIFF, ECW e mapas online;
    gravar a imagem de fundo no DXF (IMAGE); DWG pelo ODA (ver o plano).
 4. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
 5. Empacotar o ALVS Infra 0.3 como instalável para uso imediato enquanto o núcleo cresce.

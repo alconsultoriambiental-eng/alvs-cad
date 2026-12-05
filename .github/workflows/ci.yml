@@ -91,6 +91,11 @@ jobs:
           # Aparar, estender, concordar e chanfrar pela linha de comando (pontos digitados valem como cliques).
           "$APP" --executar "L|0 0|100 0||L|30 -20|30 20||L|60 -20|60 20||L|0 50|45 50||L|55 50|100 50||TR|45 0.5||EX|30 19|60 19||F|R|8|5 50|30 45|CHA|D|6 4|95 50|60 45" --salvar edicao.alvs
           test "$(grep -c '^ARCO' edicao.alvs)" = 1
+          # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
+          "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
+          test -s saida.gpkg
+          "$APP" --importar saida.gpkg --exportar saida-gpkg.kml
+          grep -q 'Lote São José' saida-gpkg.kml
           # KMZ (KML compactado em ZIP).
           "$APP" --importar tests/dados/gis/exemplo.kmz --exportar folha-kmz.pdf
           test -s folha-kmz.pdf
