@@ -351,6 +351,9 @@ jobs:
           # Numerar: o modelo L-1 escreve L-1 e L-2 nos dois cliques.
           "$APP" --executar "NUMERAR L-1|0 0|10 0|" --salvar num.alvs
           grep -q "$(printf 'TEXTO\t0\t256\t10\t0\t2.5\t0\tL-2')" num.alvs
+          # Camada do objeto: depois de voltar para a camada 0, clicar na linha de LOTES faz a próxima linha nascer em LOTES.
+          "$APP" --executar "LA S LOTES|L|0 0|10 0||LA S 0|CAMADAOBJ|5 0|L|0 5|10 5|" --salvar cobj.alvs
+          test "$(grep -c "$(printf '^LINHA\tLOTES')" cobj.alvs)" = 2
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

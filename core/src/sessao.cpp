@@ -143,6 +143,7 @@ std::string Sessao::aviso() const {
     if (alongarDelta == 0) return "Quanto alongar (número; negativo encurta):";
     return "Clique perto da ponta a " + std::string(alongarDelta > 0 ? "alongar " : "encurtar ") + nf(std::abs(alongarDelta), 3) + " (Enter conclui):";
   }
+  if (atual_ == "camadaobj") return "Clique no objeto cuja camada vai ser a atual:";
   if (atual_ == "numerar") return "Onde escrever \"" + numerarPrefixo_ + std::to_string(numerarProximo_) + "\" (Enter conclui):";
   if (atual_ == "textolinha")
     return textoLinhaAngulo_ ? "Clique nos textos a girar (" + nf(*textoLinhaAngulo_, 2) + "\xC2\xB0; Enter conclui):"
@@ -328,6 +329,13 @@ void Sessao::texto(const std::string& entrada) {
     return;
   }
   if (atual_ == "numerar") {
+    if (s.empty()) { encerrar(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever(p.erro);
+    return;
+  }
+  if (atual_ == "camadaobj") {
     if (s.empty()) { encerrar(); return; }
     const auto p = interpretarPonto(s, std::nullopt);
     if (p.ok) aceitarPonto(p.p);
@@ -1262,6 +1270,16 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     ultimaCriada_ = doc_.adicionar(e);
     doc_.confirmar();
     ++numerarProximo_;
+    return;
+  }
+  if (atual_ == "camadaobj") {
+    // Como o LAYMCUR do AutoCAD: a camada do objeto clicado passa a ser a atual.
+    const auto id = objetoEm(p);
+    const auto* e = id ? doc_.procurar(*id) : nullptr;
+    if (!e) { escrever("A\xC3\xAD n\xC3\xA3o h\xC3\xA1 objeto: clique em cima de um."); return; }
+    camadaAtual = e->camada;
+    escrever("Camada atual: " + camadaAtual + ".");
+    encerrar();
     return;
   }
   if (atual_ == "textolinha") {
