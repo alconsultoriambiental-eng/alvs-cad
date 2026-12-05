@@ -15,6 +15,7 @@ add_library(alvs_core STATIC
   src/aparar.cpp
   src/aderencia.cpp
   src/alcas.cpp
+  src/cotas.cpp
   src/licoes.cpp
   src/cores.cpp
   src/folha.cpp

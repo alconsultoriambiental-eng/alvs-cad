@@ -11,6 +11,7 @@
 #include "alvs/documento/documento.hpp"
 #include "alvs/documento/aderencia.hpp"
 #include "alvs/documento/alcas.hpp"
+#include "alvs/documento/cotas.hpp"
 #include "alvs/documento/operacoes.hpp"
 #include "alvs/geodesia/utm.hpp"
 
@@ -73,6 +74,10 @@ class Sessao {
   /// Fuso UTM do desenho, quando ele é georreferenciado: o ID passa a mostrar latitude e longitude.
   std::optional<int> fuso;
   geodesia::Hemisferio hemisferio = geodesia::Hemisferio::Sul;
+  /// Estilo das cotas (DIMSCALE muda a escala; DIMDEC as casas decimais).
+  doc::EstiloCota estiloCota;
+  /// Prévia da cota com o cursor na posição da linha de cota (depois das duas origens).
+  std::vector<doc::Geometria> previaCota(geo::Vec2 cursor) const;
   /// Camada e cor dos objetos novos (comandos LA A nome e COR n).
   std::string camadaAtual = "0";
   int corAtual = doc::COR_DA_CAMADA;

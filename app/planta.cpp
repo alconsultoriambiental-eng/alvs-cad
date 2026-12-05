@@ -221,6 +221,17 @@ void Planta::paintEvent(QPaintEvent*) {
     }
   }
 
+  // Prévia da cota na posição do cursor.
+  if (cursor_) {
+    const auto partes = sessao_.previaCota(*cursor_);
+    if (!partes.empty()) {
+      QPen p(QColor(255, 255, 255, 170));
+      p.setCosmetic(true);
+      g.setPen(p);
+      for (const auto& gg : partes) desenhar(gg);
+    }
+  }
+
   // Alças dos selecionados: quadrados azuis; a que está sendo arrastada fica vermelha.
   if (sessao_.mostraAlcas()) {
     const auto ativa = sessao_.alcaAtiva();

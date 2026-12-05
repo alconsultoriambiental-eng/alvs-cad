@@ -65,6 +65,8 @@ std::string Sessao::aviso() const {
     return "Ângulo a preencher (graus, anti-horário; negativo = horário) <" + nf(m.angulo, 0) + ">:";
   }
   if (atual_ == "esticar") return "Novo ponto da alça (Esc cancela):";
+  if (atual_ == "cotalinear" || atual_ == "cotaalinhada")
+    return n == 0 ? "Origem da primeira linha de chamada:" : n == 1 ? "Origem da segunda linha de chamada:" : "Posição da linha de cota:";
   if (atual_ == "aparar") return "Clique no trecho a aparar (Enter conclui):";
   if (atual_ == "estender") return "Clique perto da ponta a estender (Enter conclui):";
   if (atual_ == "concordar") {
@@ -93,7 +95,7 @@ bool Sessao::mostraElastico() const {
   if (pts_.empty()) return false;
   if (ehEdicao(atual_)) return etapa_ == Etapa::Pontos;
   return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" ||
-         atual_ == "esticar";
+         atual_ == "esticar" || ((atual_ == "cotalinear" || atual_ == "cotaalinhada") && pts_.size() == 1);
 }
 
 void Sessao::cancelar() {
@@ -323,6 +325,26 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
              (epsg ? ", EPSG " + std::to_string(*epsg) : "") + ").");
     return;
   }
+  if (id == "cotaescala" || id == "cotacasas") {
+    const bool escala = id == "cotaescala";
+    if (args.empty()) {
+      escrever(escala ? "Escala das cotas: 1:" + nf(estiloCota.escala, 0) + " (texto de " + nf(estiloCota.alturaTexto, 1) + " mm no papel = " +
+                            nf(estiloCota.alturaTexto * estiloCota.mm(), 3) + " no desenho). Use DIMSCALE N."
+                      : "Casas decimais das cotas: " + std::to_string(estiloCota.casas) + ". Use DIMDEC n (0 a 6).");
+      return;
+    }
+    const double v = numeroDigitado(args[0]);
+    if (escala) {
+      if (!(v > 0) || !std::isfinite(v)) { escrever("A escala é o N de 1:N, maior que zero (ex.: DIMSCALE 500)."); return; }
+      estiloCota.escala = v;
+      escrever("Cotas na escala 1:" + nf(v, 0) + ": texto de " + nf(estiloCota.alturaTexto * estiloCota.mm(), 3) + " no desenho.");
+    } else {
+      if (!(v >= 0 && v <= 6) || v != std::floor(v)) { escrever("Casas decimais de 0 a 6."); return; }
+      estiloCota.casas = int(v);
+      escrever("Cotas com " + std::to_string(estiloCota.casas) + " casas decimais.");
+    }
+    return;
+  }
   if (id == "camada") { comandoCamada(args, argsOriginais_.size() == args.size() ? argsOriginais_ : args); return; }
   if (id == "cor") { comandoCor(args); return; }
   if (id == "aderir") {
@@ -411,6 +433,23 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   if (orto && !pts_.empty() && atual_ != "circulo") p = ortogonal(pts_.back(), p);
   if (ehCanto(atual_)) {
     pontoCanto(p);
+    return;
+  }
+  if (atual_ == "cotalinear" || atual_ == "cotaalinhada") {
+    if (pts_.size() == 1 && geo::quase(pts_[0], p)) { escrever("A segunda origem coincide com a primeira."); return; }
+    if (pts_.size() < 2) { pts_.push_back(p); return; }
+    const auto partes = previaCota(p);
+    if (partes.empty()) { escrever("Nessa direção a medida é zero: escolha outra posição."); return; }
+    doc_.iniciar("Cota");
+    for (const auto& g : partes) {
+      doc::Entidade e = novaEntidade();
+      e.g = g;
+      ultimaCriada_ = doc_.adicionar(std::move(e));
+    }
+    doc_.confirmar();
+    const auto* t = std::get_if<doc::Texto>(&partes.back());
+    if (t) escrever("Cota: " + t->conteudo);
+    encerrar();
     return;
   }
   if (atual_ == "esticar") {
@@ -921,6 +960,11 @@ std::optional<std::pair<doc::Id, size_t>> Sessao::alcaEm(geo::Vec2 p) const {
     }
   }
   return melhor;
+}
+
+std::vector<doc::Geometria> Sessao::previaCota(geo::Vec2 cursor) const {
+  if ((atual_ != "cotalinear" && atual_ != "cotaalinhada") || pts_.size() != 2) return {};
+  return atual_ == "cotalinear" ? doc::cotaLinear(pts_[0], pts_[1], cursor, estiloCota) : doc::cotaAlinhada(pts_[0], pts_[1], cursor, estiloCota);
 }
 
 std::optional<doc::Geometria> Sessao::previaAlca(geo::Vec2 cursor) const {
