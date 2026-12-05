@@ -20,7 +20,9 @@ jobs:
           - nome: Windows
             os: windows-latest
           - nome: macOS
-            os: macos-latest
+            # O SDK do macOS 26 não tem mais o framework AGL, que o Qt 6.8.3
+            # ainda tenta ligar. Compilar com o SDK 15 (o app roda no 26 igual).
+            os: macos-15
           - nome: Linux
             os: ubuntu-latest
 
