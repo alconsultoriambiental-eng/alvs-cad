@@ -322,6 +322,10 @@ jobs:
           # Isolar: com o retângulo (camada 0) selecionado, a camada RUAS é desligada (quarto campo 0).
           "$APP" --executar "LA N RUAS|LA A RUAS|L|0 0|10 0||LA A 0|REC|0 5|5 10|ISOLAR|U|" --salvar iso.alvs
           grep -q "$(printf 'CAMADA\tRUAS\t7\t0\t')" iso.alvs
+          # Selecionar semelhantes: SS num círculo pega os dois círculos, e E apaga os dois; a linha fica.
+          "$APP" --executar "C|0 0|5|C|20 0|5|L|0 20|10 20||SS|5 0|E" --salvar ss.alvs
+          test "$(grep -c '^CIRC' ss.alvs)" = 0
+          test "$(grep -c '^LINHA' ss.alvs)" = 1
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

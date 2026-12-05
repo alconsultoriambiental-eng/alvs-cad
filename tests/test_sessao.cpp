@@ -463,6 +463,26 @@ TESTE("Sess\xC3\xA3o: ISOLAR deixa s\xC3\xB3 as camadas da sele\xC3\xA7\xC3\xA3o
   VERIFICA(contem(s.consumirMensagens(), "Nada a religar"));
 }
 
+TESTE("Sess\xC3\xA3o: SS seleciona os do mesmo tipo e camada, e o pr\xC3\xB3ximo comando usa essa sele\xC3\xA7\xC3\xA3o") {
+  doc::Documento d;
+  Sessao s(d);
+  for (const char* c : {"C", "0 0", "5", "C", "20 0", "5", "LA N ARVORES", "LA A ARVORES", "C", "40 0", "5", "LA A 0", "L", "0 20", "10 20", ""}) s.texto(c);
+  VERIFICA(d.entidades().size() == 4);
+  s.consumirMensagens();
+  s.texto("SS");
+  s.ponto({5, 0});  // círculo da camada 0
+  VERIFICA(contem(s.consumirMensagens(), "2 objetos por semelhan\xC3\xA7" "a"));
+  VERIFICA(s.selecao().size() == 2);
+  s.texto("E");  // apaga a seleção que já existe
+  VERIFICA(d.entidades().size() == 2);
+  size_t circulos = 0, linhas = 0;
+  for (const auto& e : d.entidades()) {
+    if (std::holds_alternative<doc::Circulo>(e.g)) { ++circulos; VERIFICA(e.camada == "ARVORES"); }
+    if (std::holds_alternative<doc::Linha>(e.g)) ++linhas;
+  }
+  VERIFICA(circulos == 1 && linhas == 1);
+}
+
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
   doc::Documento d;
   Sessao s(d);
