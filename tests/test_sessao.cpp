@@ -891,3 +891,32 @@ TESTE("Sessão: FAIXA 30 desenha as paralelas dos dois lados do rio, na camada d
     if (const auto* c = std::get_if<doc::Circulo>(&e.g); c && e.camada == "FAIXA 50,00 m") circulo = c->r == 50 && c->c == geo::Vec2(500, 500);
   VERIFICA(circulo);
 }
+
+TESTE("Sessão: BUFFER une as áreas em volta de rio e nascente e informa a área") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "RIO", 256, doc::Linha{{0, 0}, {100, 0}, 0, 0}});
+  d.adicionar({0, "NASCENTES", 256, doc::Ponto{{300, 0}, 0}});
+  d.adicionar({0, "NASCENTES", 256, doc::Ponto{{310, 0}, 0}});  // os dois círculos se sobrepõem: viram um polígono
+  s.texto("BUFFER 30");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Buffer de 30,00 m: 2 polígonos"));
+  double area = 0;
+  size_t n = 0;
+  for (const auto& e : d.entidades())
+    if (const auto* p = std::get_if<doc::Polilinha>(&e.g); p && e.camada == "BUFFER 30,00 m") {
+      VERIFICA(p->fechada);
+      area += geo::area(p->v);
+      ++n;
+    }
+  VERIFICA(n == 2);
+  // Rio: 100×60 + π·30². Nascentes: dois círculos de raio 30 com centros a 10 m (união).
+  const double r = 30, dd = 10;
+  const double lente = 2 * r * r * std::acos(dd / (2 * r)) - dd / 2 * std::sqrt(4 * r * r - dd * dd);
+  const double esperado = 6000 + geo::PI * 900 + 2 * geo::PI * 900 - lente;
+  PERTO(area, esperado, esperado * 1e-4);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 3);
+}
