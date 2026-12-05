@@ -106,6 +106,7 @@ class Sessao {
   double simplificarTolerancia = 0.1;
   /// ALTURATEXTO: nova altura dos textos selecionados.
   double alturaTextoNova = 2.5;
+  double elevacaoNova = 0;  ///< ELEVACAO: cota (Z) dada aos objetos selecionados
   double dividirAreaAlvo = 0;
   /// FAIXA: distância para cada lado.
   double faixaDistancia = 0;
@@ -169,6 +170,8 @@ class Sessao {
   void copiarPropriedades(doc::Id modelo);
   void simplificarSelecao();
   void mudarAlturaTextos();
+  /// ELEVACAO: põe a cota elevacaoNova em pontos, linhas (as duas pontas) e polilinhas da seleção.
+  void mudarElevacao();
   void quebrarNasIntersecoes();
   std::vector<double> bulgesPolilinha() const;
   std::optional<double> bulgeArcoAte(geo::Vec2 p) const;

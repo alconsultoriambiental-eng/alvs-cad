@@ -307,6 +307,9 @@ jobs:
           # Centroide: o retângulo 20 × 10 ganha um ponto em (10, 5).
           "$APP" --executar "REC|0 0|20 10|CENTROIDE|T|" --salvar cen.alvs
           grep -q "$(printf 'PONTO\t0\t256\t10\t5\t')" cen.alvs
+          # Elevação: o retângulo passa para a cota 850 (quinto campo da polilinha).
+          "$APP" --executar "REC|0 0|10 10|ELEVACAO 850|T|" --salvar elev.alvs
+          grep -q "$(printf 'POLI\t0\t256\t1\t850\t4\t')" elev.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

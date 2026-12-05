@@ -760,6 +760,11 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!(d > 0)) { escrever("Use DIVIDIRAREA \xC3\xA1rea em m\xC2\xB2. Ex.: DIVIDIRAREA 5000 (separa 0,5 ha do lote)."); return; }
     dividirAreaAlvo = d;
   }
+  if (id == "elevacao") {
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
+    if (!std::isfinite(d)) { escrever("Use ELEVACAO cota (o Z dos objetos selecionados). Ex.: ELEVACAO 845,5"); return; }
+    elevacaoNova = d;
+  }
   if (id == "alturatexto") {
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
     if (!(d > 0)) { escrever("Use ALTURATEXTO altura (a nova altura dos textos selecionados). Ex.: ALTURATEXTO 2,5"); return; }
@@ -1391,7 +1396,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1490,6 +1495,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "vertices") { pontosNosVertices(); return; }
   if (atual_ == "duplicados") { apagarDuplicados(); return; }
   if (atual_ == "alturatexto") { mudarAlturaTextos(); return; }
+  if (atual_ == "elevacao") { mudarElevacao(); return; }
   if (atual_ == "quebrartodos") { quebrarNasIntersecoes(); return; }
   if (atual_ == "angulos") { rotularAngulosInternos(); return; }
   if (atual_ == "faixa") { desenharFaixa(); return; }
@@ -2525,6 +2531,37 @@ void Sessao::mudarAlturaTextos() {
   escrever(n == 0 ? "Nenhum texto mudou (j\xC3\xA1 estavam com altura " + nf(alturaTextoNova, 3) + " ou n\xC3\xA3o h\xC3\xA1 textos na sele\xC3\xA7\xC3\xA3o)."
                   : std::to_string(n) + (n == 1 ? " texto passou" : " textos passaram") + " para a altura " + nf(alturaTextoNova, 3) + "." +
                         (outros ? " " + std::to_string(outros) + " objeto(s) que n\xC3\xA3o s\xC3\xA3o texto ficaram como estavam." : ""));
+  selecao_.clear();
+  encerrar();
+}
+
+void Sessao::mudarElevacao() {
+  const double z = elevacaoNova;
+  size_t n = 0, outros = 0;
+  doc_.iniciar("Eleva\xC3\xA7\xC3\xA3o");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e) continue;
+    if (const auto* q = std::get_if<doc::Ponto>(&e->g)) {
+      if (q->z == z) continue;
+      doc_.substituir(id, doc::Ponto{q->p, z});
+    } else if (const auto* l = std::get_if<doc::Linha>(&e->g)) {
+      if (l->za == z && l->zb == z) continue;
+      doc_.substituir(id, doc::Linha{l->a, l->b, z, z});
+    } else if (const auto* pl = std::get_if<doc::Polilinha>(&e->g)) {
+      if (pl->elevacao == z) continue;
+      doc::Polilinha novo = *pl;
+      novo.elevacao = z;
+      doc_.substituir(id, novo);
+    } else {
+      ++outros;
+      continue;
+    }
+    ++n;
+  }
+  doc_.confirmar();
+  escrever(std::to_string(n) + (n == 1 ? " objeto passou" : " objetos passaram") + " para a cota " + nf(z, 3) + "." +
+           (outros ? " " + std::to_string(outros) + " objeto(s) sem cota (c\xC3\xADrculo, arco, texto...) ficaram como estavam." : ""));
   selecao_.clear();
   encerrar();
 }
