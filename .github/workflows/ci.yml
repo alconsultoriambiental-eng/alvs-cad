@@ -253,6 +253,9 @@ jobs:
           # Cópia paralela passando por um ponto: a 7,5 da linha.
           "$APP" --executar "L|0 0|100 0||O|P|50 0|30 7.5|" --salvar op.alvs
           grep -q '^LINHA	0	256	0	7.5	100	7.5	' op.alvs
+          # Apagar repetidos: a mesma linha desenhada duas vezes (ao contrário) fica uma só.
+          "$APP" --executar "L|0 0|10 0||L|10 0|0 0||OVERKILL|T|" --salvar ok.alvs
+          test "$(grep -c '^LINHA' ok.alvs)" = 1
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

@@ -1295,3 +1295,28 @@ TESTE("Sessão: DESLOCAR passando por um ponto (O P)") {
   s.ponto({50, -1});
   PERTO(std::get<doc::Linha>(d.entidades()[2].g).a.y, -3.0, 1e-12);
 }
+
+TESTE("Sessão: OVERKILL apaga objetos repetidos (também ao contrário) e mantém o mais antigo; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Linha{{0, 0}, {10, 0}, 0, 0}});
+  d.adicionar({0, "0", 256, doc::Linha{{10, 0}, {0, 0.00001}, 0, 0}});  // igual, ao contrário, a menos de 0,1 mm
+  d.adicionar({0, "OUTRA", 256, doc::Linha{{0, 0}, {10, 0}, 0, 0}});    // outra camada: fica
+  d.adicionar({0, "0", 256, doc::Polilinha{{{0, 0}, {5, 5}, {10, 0}}, {0.5, 0, 0}, false, 0}});
+  d.adicionar({0, "0", 256, doc::Polilinha{{{10, 0}, {5, 5}, {0, 0}}, {0, -0.5, 0}, false, 0}});  // a mesma ao contrário
+  d.adicionar({0, "0", 256, doc::Polilinha{{{10, 0}, {5, 5}, {0, 0}}, {0, 0.5, 0}, false, 0}});   // arco para o outro lado: fica
+  d.adicionar({0, "0", 256, doc::Circulo{{3, 3}, 2}});
+  d.adicionar({0, "0", 256, doc::Circulo{{3, 3}, 2}});
+  s.texto("OVERKILL");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "3 objetos repetidos apagados."));
+  VERIFICA(d.entidades().size() == 5);
+  VERIFICA(std::get<doc::Linha>(d.entidades()[0].g).b.x == 10);  // o primeiro ficou
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 8);
+  s.texto("OVERKILL");
+  s.ponto({3, 5});
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "Nenhum objeto repetido."));
+}
