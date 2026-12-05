@@ -8,6 +8,7 @@
 #include <sstream>
 #include <vector>
 
+#include "alvs/documento/hachura.hpp"
 #include "alvs/documento/operacoes.hpp"
 #include "alvs/texto/texto.hpp"
 
@@ -159,6 +160,43 @@ doc::Afim compor(const doc::Afim& A, const doc::Afim& B) {  // A depois de B
   r.d = A.c * B.b + A.d * B.d;
   r.tx = A.a * B.tx + A.b * B.ty + A.tx;
   r.ty = A.c * B.tx + A.d * B.ty + A.ty;
+  return r;
+}
+
+/// Pontos de uma NURBS (de Boor em coordenadas homogêneas), (n − grau) × 64 amostras, até 8000.
+/// Requer nos.size() == ctrl.size() + grau + 1; pesos ausentes valem 1.
+std::vector<geo::Vec2> avaliarNurbs(size_t p, const std::vector<double>& nos, std::vector<double> pesos, const std::vector<geo::Vec2>& ctrl) {
+  std::vector<geo::Vec2> r;
+  const size_t n = ctrl.size();
+  if (p < 1 || n <= p || nos.size() != n + p + 1) return r;
+  if (pesos.size() != n) pesos.assign(n, 1.0);
+  const double u0 = nos[p], u1 = nos[n];
+  const int amostras = int(std::min<size_t>(8000, std::max<size_t>(64, (n - p) * 64)));
+  for (int k = 0; k <= amostras; ++k) {
+    const double u = k == amostras ? u1 : u0 + (u1 - u0) * k / amostras;
+    // Intervalo do nó: nos[s] <= u < nos[s+1] (no fim, o último intervalo não vazio).
+    size_t sIdx = p;
+    while (sIdx + 1 < n && nos[sIdx + 1] <= u) ++sIdx;
+    std::vector<double> X(p + 1), Y(p + 1), W(p + 1);
+    for (size_t j = 0; j <= p; ++j) {
+      const size_t i2 = sIdx - p + j;
+      W[j] = pesos[i2];
+      X[j] = ctrl[i2].x * W[j];
+      Y[j] = ctrl[i2].y * W[j];
+    }
+    for (size_t q = 1; q <= p; ++q)
+      for (size_t j = p; j >= q; --j) {
+        const size_t i2 = sIdx - p + j;
+        const double den = nos[i2 + p + 1 - q] - nos[i2];
+        const double alfa = den > 0 ? (u - nos[i2]) / den : 0;
+        X[j] = (1 - alfa) * X[j - 1] + alfa * X[j];
+        Y[j] = (1 - alfa) * Y[j - 1] + alfa * Y[j];
+        W[j] = (1 - alfa) * W[j - 1] + alfa * W[j];
+      }
+    if (W[p] == 0) continue;
+    const geo::Vec2 q{X[p] / W[p], Y[p] / W[p]};
+    if (r.empty() || !geo::quase(r.back(), q, 1e-12)) r.push_back(q);
+  }
   return r;
 }
 
@@ -355,6 +393,7 @@ struct Leitor {
       else if (tipo == "INSERT") insert();
       else if (tipo == "ELLIPSE") elipse();
       else if (tipo == "SPLINE") spline();
+      else if (tipo == "HATCH") hachura();
       else if (tipo == "ATTRIB") atributo();
       else if (tipo == "ATTDEF" || tipo == "SEQEND") pularAteZero();  // ATTDEF é só o molde do atributo
       else { rel.ignorados[std::string(tipo)]++; pularAteZero(); }
@@ -584,6 +623,141 @@ struct Leitor {
     guardar(std::move(e));
   }
 
+  /// HATCH: os contornos (polilinha, ou arestas de linha, arco, elipse e spline) e as famílias de linhas do padrão
+  /// (ângulo e afastamento de cada linha de definição) viram linhas soltas recortadas pelos contornos, com ilhas.
+  /// Traços e pontos do padrão saem contínuos. Hachura sólida vira o contorno (polilinhas fechadas).
+  void hachura() {
+    std::vector<std::pair<int, std::string_view>> c;
+    auto base = lerCampos([&](int k, std::string_view v) { c.emplace_back(k, v); });
+    size_t j = 0;
+    auto proximo = [&](int k) {  // avança até o próximo código k; devolve o valor
+      while (j < c.size() && c[j].first != k) ++j;
+      return j < c.size() ? c[j++].second : std::string_view{};
+    };
+    auto le = [&](int k) { return num(proximo(k)); };
+    bool solida = false;
+    std::vector<doc::Geometria> contornos;
+    // Cabeçalho até o número de contornos (91).
+    for (; j < c.size() && c[j].first != 91; ++j)
+      if (c[j].first == 70) solida = inteiro(c[j].second) == 1;
+    const int nContornos = j < c.size() ? inteiro(c[j++].second) : 0;
+    auto anguloArco = [](double graus) { return graus * geo::PI / 180; };
+    for (int b = 0; b < nContornos && j < c.size(); ++b) {
+      const int tipoCaminho = inteiro(proximo(92));
+      doc::Polilinha pl;
+      pl.fechada = true;
+      if (tipoCaminho & 2) {  // polilinha
+        const bool comBulge = inteiro(proximo(72)) != 0;
+        proximo(73);
+        const int nv = inteiro(proximo(93));
+        for (int k = 0; k < nv && j < c.size(); ++k) {
+          const double x = le(10), y = le(20);
+          pl.v.push_back({x, y});
+          pl.bulge.push_back(comBulge && j < c.size() && c[j].first == 42 ? num(c[j++].second) : 0.0);
+        }
+      } else {
+        const int na = inteiro(proximo(93));
+        for (int a = 0; a < na && j < c.size(); ++a) {
+          const int tipoAresta = inteiro(proximo(72));
+          if (tipoAresta == 1) {  // linha
+            const double x0 = le(10), y0 = le(20);
+            le(11);
+            le(21);
+            pl.v.push_back({x0, y0});
+            pl.bulge.push_back(0);
+          } else if (tipoAresta == 2) {  // arco: ângulos em graus; no sentido horário (73 = 0) vêm espelhados
+            const geo::Vec2 cc{le(10), le(20)};
+            const double r = le(40), a0 = le(50), a1 = le(51);
+            const bool anti = inteiro(proximo(73)) != 0;
+            double varre = std::fmod(a1 - a0, 360.0);
+            if (varre <= 1e-9) varre += 360;
+            const double ini = anti ? a0 : -a0;
+            const double sinal = anti ? 1 : -1;
+            // Arco inteiro (círculo) vai em duas metades, porque um bulge só cobre menos de uma volta.
+            const int partes = varre > 359.999 ? 2 : 1;
+            for (int q = 0; q < partes; ++q) {
+              const double t = anguloArco(ini + sinal * varre * q / partes);
+              pl.v.push_back(cc + geo::Vec2{std::cos(t), std::sin(t)} * r);
+              pl.bulge.push_back(sinal * std::tan(anguloArco(varre / partes) / 4));
+            }
+          } else if (tipoAresta == 3) {  // elipse: parâmetros em graus
+            const geo::Vec2 cc{le(10), le(20)}, eixo{le(11), le(21)};
+            const double razao = le(40), t0 = le(50), t1 = le(51);
+            const bool anti = inteiro(proximo(73)) != 0;
+            double varre = std::fmod(t1 - t0, 360.0);
+            if (varre <= 1e-9) varre += 360;
+            const geo::Vec2 w = geo::perpendicular(eixo) * razao;
+            const int n = std::max(4, int(std::ceil(128 * varre / 360)));
+            for (int k = 0; k < n; ++k) {
+              const double t = anguloArco(anti ? t0 + varre * k / n : -(t0 + varre * k / n));
+              pl.v.push_back(cc + eixo * std::cos(t) + w * std::sin(t));
+              pl.bulge.push_back(0);
+            }
+          } else if (tipoAresta == 4) {  // spline
+            const size_t grau = size_t(std::max(1, inteiro(proximo(94))));
+            proximo(73);
+            proximo(74);
+            const int nNos = inteiro(proximo(95)), nCtrl = inteiro(proximo(96));
+            std::vector<double> nos, pesos;
+            std::vector<geo::Vec2> ctrl;
+            for (int k = 0; k < nNos; ++k) nos.push_back(le(40));
+            for (int k = 0; k < nCtrl && j < c.size(); ++k) {
+              const double x = le(10), y = le(20);
+              ctrl.push_back({x, y});
+              if (j < c.size() && c[j].first == 42) pesos.push_back(num(c[j++].second));
+            }
+            auto pts = avaliarNurbs(grau, nos, pesos, ctrl);
+            if (!pts.empty()) pts.pop_back();  // o fim é o começo da próxima aresta
+            for (const auto& q : pts) { pl.v.push_back(q); pl.bulge.push_back(0); }
+          } else {
+            break;
+          }
+        }
+      }
+      if (pl.v.size() >= 2) contornos.push_back(std::move(pl));
+    }
+    if (contornos.empty()) { rel.ignorados["HATCH (sem contorno)"]++; return; }
+    // Padrão: ângulo (52) e escala (41) e as linhas de definição (53 ângulo, 45/46 afastamento).
+    std::vector<doc::EstiloHachura> familias;
+    if (!solida) {
+      for (; j < c.size(); ++j) {
+        if (c[j].first != 53) continue;
+        doc::EstiloHachura e;
+        e.angulo = num(c[j].second);
+        double dx = 0, dy = 0;
+        for (size_t k = j + 1; k < c.size() && c[k].first != 53; ++k) {
+          if (c[k].first == 45) dx = num(c[k].second);
+          else if (c[k].first == 46) dy = num(c[k].second);
+        }
+        // O afastamento vem no sistema do desenho; a distância entre as linhas é a componente perpendicular.
+        const double t = anguloArco(e.angulo);
+        e.espacamento = std::abs(-dx * std::sin(t) + dy * std::cos(t));
+        if (e.espacamento > 1e-9) familias.push_back(e);
+      }
+    }
+    std::vector<doc::Linha> linhas;
+    for (const auto& f : familias) {
+      auto ls = doc::hachurar(contornos, f, 200000);
+      if (ls.empty() && !contornos.empty()) { linhas.clear(); familias.clear(); break; }  // densa demais: fica o contorno
+      linhas.insert(linhas.end(), ls.begin(), ls.end());
+    }
+    if (linhas.empty()) {
+      for (auto& g : contornos) {
+        doc::Entidade e = base;
+        e.g = std::move(g);
+        guardar(std::move(e));
+      }
+      if (!solida) rel.ignorados["HATCH (padrão denso ou sem definição: só o contorno)"]++;
+    } else {
+      for (const auto& l : linhas) {
+        doc::Entidade e = base;
+        e.g = l;
+        guardar(std::move(e));
+      }
+    }
+    ++rel.hachuras;
+  }
+
   /// SPLINE vira polilinha: NURBS avaliada pelos pontos de controle, nós e pesos (de Boor);
   /// sem pontos de controle, liga os pontos de ajuste.
   void spline() {
@@ -605,36 +779,7 @@ struct Leitor {
     doc::Polilinha pl;
     const size_t n = ctrl.size();
     if (grau >= 1 && n > size_t(grau) && nos.size() == n + size_t(grau) + 1) {
-      if (pesos.size() != n) pesos.assign(n, 1.0);
-      const size_t p = size_t(grau);
-      const double u0 = nos[p], u1 = nos[n];
-      const int amostras = int(std::min<size_t>(8000, std::max<size_t>(64, (n - p) * 64)));
-      for (int k = 0; k <= amostras; ++k) {
-        const double u = k == amostras ? u1 : u0 + (u1 - u0) * k / amostras;
-        // Intervalo do nó: nos[s] <= u < nos[s+1] (no fim, o último intervalo não vazio).
-        size_t sIdx = p;
-        while (sIdx + 1 < n && nos[sIdx + 1] <= u) ++sIdx;
-        // de Boor em coordenadas homogêneas.
-        std::vector<double> X(p + 1), Y(p + 1), W(p + 1);
-        for (size_t j = 0; j <= p; ++j) {
-          const size_t i2 = sIdx - p + j;
-          W[j] = pesos[i2];
-          X[j] = ctrl[i2].x * W[j];
-          Y[j] = ctrl[i2].y * W[j];
-        }
-        for (size_t r = 1; r <= p; ++r)
-          for (size_t j = p; j >= r; --j) {
-            const size_t i2 = sIdx - p + j;
-            const double den = nos[i2 + p + 1 - r] - nos[i2];
-            const double alfa = den > 0 ? (u - nos[i2]) / den : 0;
-            X[j] = (1 - alfa) * X[j - 1] + alfa * X[j];
-            Y[j] = (1 - alfa) * Y[j - 1] + alfa * Y[j];
-            W[j] = (1 - alfa) * W[j - 1] + alfa * W[j];
-          }
-        if (W[p] == 0) continue;
-        const geo::Vec2 q{X[p] / W[p], Y[p] / W[p]};
-        if (pl.v.empty() || !geo::quase(pl.v.back(), q, 1e-12)) pl.v.push_back(q);
-      }
+      pl.v = avaliarNurbs(size_t(grau), nos, pesos, ctrl);
     } else if (ajuste.size() >= 2) {
       // Só pontos de ajuste: curva de Catmull-Rom centrípeta passando por eles (aproxima a interpolação do CAD).
       const size_t m = ajuste.size();

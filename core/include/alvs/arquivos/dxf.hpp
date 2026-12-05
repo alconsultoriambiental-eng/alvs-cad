@@ -22,6 +22,7 @@ struct Relatorio {
   size_t lidas = 0;
   size_t imagens = 0;  ///< IMAGE lidas como imagens de fundo
   size_t insercoes = 0;  ///< INSERT (blocos) explodidos em objetos soltos
+  size_t hachuras = 0;   ///< HATCH lidas como linhas (padrão) ou como contorno (sólida)
   std::map<std::string, size_t> ignorados;
   bool cp1252 = false;  ///< textos convertidos de Windows-1252 para UTF-8
 };

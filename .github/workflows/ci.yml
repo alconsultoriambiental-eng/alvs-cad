@@ -119,6 +119,9 @@ jobs:
           grep -q '<Faces>' terreno.xml
           "$APP" --importar terreno.xml --salvar terreno-xml.alvs
           grep -q 'T400' terreno-xml.alvs
+          # DXF com hachuras (feito pelo ezdxf) vira PDF.
+          "$APP" tests/dados/hachuras.dxf --exportar hachuras.pdf
+          test -s hachuras.pdf
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
