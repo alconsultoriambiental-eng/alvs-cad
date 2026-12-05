@@ -202,7 +202,7 @@ TESTE("Comandos TR, EX, F e CHA pela linha de comando; U desfaz cada um") {
   s2.ponto({31, 0});
   const auto msgs = s2.consumirMensagens();
   bool achou = false;
-  for (const auto& m : msgs) achou |= m.find("só entre linhas") != std::string::npos;
+  for (const auto& m : msgs) achou |= m.find("duas linhas, ou uma polilinha") != std::string::npos;
   VERIFICA(achou);
   s2.cancelar();
 }

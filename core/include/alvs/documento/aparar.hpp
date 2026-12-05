@@ -40,6 +40,18 @@ std::optional<Canto> concordarLinhas(const Linha& a, geo::Vec2 cliqueA, const Li
 /// Chanfro (CHAMFER) entre duas linhas: recua d1 na primeira e d2 na segunda a partir do vértice e liga os pontos.
 std::optional<Canto> chanfrarLinhas(const Linha& a, geo::Vec2 cliqueA, const Linha& b, geo::Vec2 cliqueB, double d1, double d2);
 
+/// Concordância ou chanfro em todos os vértices de uma polilinha (opção Polilinha do FILLET e do CHAMFER).
+/// Só nos vértices entre dois trechos retos que não sejam colineares; onde não cabe, o vértice fica como está.
+struct CantosPolilinha {
+  Polilinha p;
+  int feitos = 0;      ///< vértices concordados ou chanfrados
+  int semEspaco = 0;   ///< vértices onde o raio ou as distâncias não couberam
+};
+/// raio > 0: arco tangente em cada vértice.
+CantosPolilinha concordarPolilinha(const Polilinha& p, double raio);
+/// d1 recua no trecho que chega ao vértice e d2 no que sai.
+CantosPolilinha chanfrarPolilinha(const Polilinha& p, double d1, double d2);
+
 // ------------------------------------------------------------------ quebrar e unir
 
 /// Quebra (BREAK): tira o trecho entre os pontos do objeto mais próximos de p1 e p2.

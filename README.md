@@ -23,7 +23,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     cada objeto, seleção por janela e por cruzamento, e cópia paralela (offset) de linha, círculo, arco
     e polilinha com cantos vivos e trechos curvos.
   - Aparar (TRIM) linha, arco, círculo e polilinha, aberta ou fechada, com trechos curvos; estender (EXTEND)
-    linha, arco e polilinha até o próximo objeto; concordar (FILLET) e chanfrar (CHAMFER) duas linhas.
+    linha, arco e polilinha até o próximo objeto; concordar (FILLET) e chanfrar (CHAMFER) duas linhas, ou todos os vértices de uma polilinha (clique nela).
   - Matriz (AR/ARRAY): retangular (linhas, colunas e espaçamentos) e polar (centro, itens, ângulo).
   - Cotas (DLI/DIMLINEAR e DAL/DIMALIGNED) no estilo da NBR 10126: linhas de chamada afastadas, traços oblíquos e valor com vírgula decimal; DIMSCALE N ajusta à escala 1:N da folha e DIMDEC n às casas decimais.
   - Quebrar (BR/BREAK; @ no segundo ponto quebra no ponto; QP/BREAKATPOINT) e unir (J/JOIN): linhas colineares viram uma linha; linhas, arcos e polilinhas abertas encadeados viram uma polilinha.
@@ -124,7 +124,7 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 ## Próximos passos da fase 1
 
 1. Renderizador em GPU sobre QRhi.
-2. Mais edição: concordar e chanfrar polilinhas e arcos; cotas e hachuras associativas; blocos.
+2. Mais edição: concordar e chanfrar com arcos e entre linha e polilinha; cotas e hachuras associativas; blocos.
 3. Formatos: ECW e mapas online; DWG pelo ODA (ver o plano).
 4. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
 5. Empacotar o ALVS Infra 0.3 como instalável para uso imediato enquanto o núcleo cresce.
