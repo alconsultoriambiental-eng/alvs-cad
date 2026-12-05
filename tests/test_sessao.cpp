@@ -204,6 +204,37 @@ TESTE("Sessão: RET desenha retângulo fechado por dois cantos, também com @lar
   VERIFICA(d.entidades().size() == 1);
 }
 
+TESTE("Sess\xC3\xA3o: ELEVACAO d\xC3\xA1 a cota a pontos, linhas e polilinhas, e um desfazer volta tudo") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("PL");
+  for (const char* p : {"0 0", "10 0", "10 10"}) s.texto(p);
+  s.texto("");
+  s.texto("L");
+  s.texto("0 20");
+  s.texto("10 20");
+  s.texto("");
+  s.texto("C");
+  s.texto("50 50");
+  s.texto("5");
+  s.texto("ELEVACAO 845,5");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "2 objetos passaram para a cota 845,500. 1 objeto(s) sem cota"));
+  VERIFICA(d.entidades().size() == 3);
+  if (d.entidades().size() != 3) return;
+  const auto* pl = std::get_if<doc::Polilinha>(&d.entidades()[0].g);
+  const auto* l = std::get_if<doc::Linha>(&d.entidades()[1].g);
+  VERIFICA(pl && l);
+  if (pl) PERTO(pl->elevacao, 845.5, 1e-12);
+  if (l) { PERTO(l->za, 845.5, 1e-12); PERTO(l->zb, 845.5, 1e-12); }
+  d.desfazer();
+  pl = std::get_if<doc::Polilinha>(&d.entidades()[0].g);
+  VERIFICA(pl && pl->elevacao == 0);
+  s.texto("ELEVACAO");
+  VERIFICA(contem(s.consumirMensagens(), "Use ELEVACAO cota"));
+}
+
 TESTE("Sess\xC3\xA3o: CENTROIDE marca o centro de gravidade de cada contorno fechado") {
   doc::Documento d;
   Sessao s(d);
