@@ -84,6 +84,13 @@ std::string Sessao::aviso() const {
   if (atual_ == "girar") return n == 0 ? "Ponto base:" : "Ângulo de giro em graus, anti-horário (ou clique):";
   if (atual_ == "escala") return n == 0 ? "Ponto base:" : "Fator de escala (ou clique):";
   if (atual_ == "espelhar") return n == 0 ? "Primeiro ponto do eixo de espelhamento:" : "Segundo ponto do eixo:";
+  if (atual_ == "alinhar") {
+    if (n == 0) return "Primeiro ponto de origem:";
+    if (n == 1) return "Primeiro ponto de destino:";
+    if (n == 2) return "Segundo ponto de origem (Enter s\xC3\xB3 move):";
+    if (n == 3) return "Segundo ponto de destino:";
+    return "Escalar para os pontos coincidirem? S ou N <N>:";
+  }
   if (atual_ == "linha") return n == 0 ? "Primeiro ponto:" : (n >= 3 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto (Enter conclui):");
   if (atual_ == "polilinha") return n == 0 ? "Primeiro ponto:" : (n >= 2 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto:");
   if (atual_ == "circulo") return n == 0 ? "Centro:" : "Raio (número ou ponto):";
@@ -309,6 +316,20 @@ void Sessao::texto(const std::string& entrada) {
     const double a = geo::rad(textoRotacao - 90);
     pts_[0] = pts_[0] + geo::Vec2{std::cos(a), std::sin(a)} * (1.6 * textoAltura);
     return;
+  }
+  if (atual_ == "alinhar" && etapa_ == Etapa::Pontos && (s.empty() || pts_.size() == 4)) {
+    if (pts_.size() == 2 && s.empty()) {
+      aplicarEdicao(doc::Afim::translacao(pts_[1] - pts_[0]), false, "Alinhar");
+      encerrar();
+      return;
+    }
+    if (pts_.size() == 4) {
+      const bool sim = opc == "S" || opc == "SIM" || opc == "Y" || opc == "YES";
+      if (!s.empty() && !sim && opc != "N" && opc != "NAO" && opc != "NO") { escrever("Responda S (sim) ou N (não)."); return; }
+      alinhar(sim);
+      return;
+    }
+    if (s.empty()) { encerrar(); return; }
   }
   if (s.empty()) {
     concluir();
@@ -999,7 +1020,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1214,6 +1235,13 @@ void Sessao::pontoEdicao(geo::Vec2 p) {
     } else {
       escrever("Responda à pergunta da linha de comando.");
     }
+    return;
+  }
+  if (atual_ == "alinhar") {
+    if (pts_.size() >= 4) { escrever("Responda S ou N."); return; }
+    if (pts_.size() == 3 && geo::quase(pts_[1], p)) { escrever("Os dois pontos de destino coincidem."); return; }
+    if (pts_.size() == 2 && geo::quase(pts_[0], p)) { escrever("Os dois pontos de origem coincidem."); return; }
+    pts_.push_back(p);
     return;
   }
   if (pts_.empty()) {
@@ -1915,6 +1943,26 @@ void Sessao::copiarPropriedades(doc::Id modelo) {
   doc_.confirmar();
   escrever(std::to_string(n) + (n == 1 ? " objeto mudou" : " objetos mudaram") + " para a camada " + mod.camada + ", cor " +
            (mod.cor == doc::COR_DA_CAMADA ? std::string("da camada") : std::to_string(mod.cor)) + (tm ? ", altura de texto " + nf(tm->altura, 2) : "") + ".");
+  encerrar();
+}
+
+void Sessao::alinhar(bool escalar) {
+  // Leva o 1º ponto de origem ao 1º de destino e gira para a direção origem→origem 2 virar destino→destino 2.
+  const geo::Vec2 o1 = pts_[0], d1 = pts_[1], o2 = pts_[2], d2 = pts_[3];
+  const double ang = std::atan2(d2.y - d1.y, d2.x - d1.x) - std::atan2(o2.y - o1.y, o2.x - o1.x);
+  const double f = escalar ? geo::distancia(d1, d2) / geo::distancia(o1, o2) : 1.0;
+  doc::Afim t;
+  t.a = f * std::cos(ang);
+  t.b = -f * std::sin(ang);
+  t.c = f * std::sin(ang);
+  t.d = f * std::cos(ang);
+  t.tx = d1.x - (t.a * o1.x + t.b * o1.y);
+  t.ty = d1.y - (t.c * o1.x + t.d * o1.y);
+  aplicarEdicao(t, false, "Alinhar");
+  double g = geo::graus(ang);
+  while (g <= -180) g += 360;
+  while (g > 180) g -= 360;
+  escrever("Giro de " + nf(g, 4) + "\xC2\xB0" + (escalar ? ", escala " + nf(f, 6) : std::string()) + ".");
   encerrar();
 }
 

@@ -229,6 +229,9 @@ jobs:
           # Copiar propriedades: a linha fica com a cor 3 do círculo modelo.
           "$APP" --executar "COR 3|C|50 50|5|COR DACAMADA|L|0 0|10 0||MA|U||50 55|" --salvar ma.alvs
           grep -q '^LINHA	0	3	' ma.alvs
+          # Alinhar: a linha (0,0)-(10,0) vai para (100,100)-(100,120), girada e escalada.
+          "$APP" --executar "L|0 0|10 0||AL|T||0 0|100 100|10 0|100 120|S" --salvar al.alvs
+          grep -q '^LINHA	0	256	100	100	100	120	' al.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
