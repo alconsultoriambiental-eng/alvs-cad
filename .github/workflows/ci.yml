@@ -146,6 +146,9 @@ jobs:
           # Arco por três pontos e polígono regular, gravados em DXF.
           "$APP" --executar "A|10 0|0 10|-10 0|POLIGONO 6|0 0|8|" --salvar arco.dxf
           grep -q 'ARC' arco.dxf
+          # Explodir: o retângulo vira 4 linhas.
+          "$APP" --executar "RET|0 0|@20 10|X|T||" --salvar explodido.dxf
+          test "$(grep -c '^LINE' explodido.dxf)" = 4
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

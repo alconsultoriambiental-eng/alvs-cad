@@ -31,6 +31,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Matriz (AR/ARRAY): retangular (linhas, colunas e espaçamentos) e polar (centro, itens, ângulo).
   - Cotas (DLI/DIMLINEAR e DAL/DIMALIGNED) no estilo da NBR 10126: linhas de chamada afastadas, traços oblíquos e valor com vírgula decimal; DIMSCALE N ajusta à escala 1:N da folha e DIMDEC n às casas decimais.
   - Quebrar (BR/BREAK; @ no segundo ponto quebra no ponto; QP/BREAKATPOINT) e unir (J/JOIN): linhas colineares viram uma linha; linhas, arcos e polilinhas abertas encadeados viram uma polilinha.
+  - Explodir (X/EXPLODE): polilinhas viram linhas e arcos, na mesma camada e cor.
   - Pontos de topografia, RTK ou estação total (IMPORTAR um .csv ou .txt): PNEZD, PENZD, NEZD ou ENZD detectados sozinhos,
     separador ; , tabulação ou espaço, vírgula ou ponto decimal; repetidos descartados; nome e descrição como atributos.
   - Memorial descritivo (MEMORIAL nome): da polilinha fechada selecionada, em sentido horário a partir do vértice

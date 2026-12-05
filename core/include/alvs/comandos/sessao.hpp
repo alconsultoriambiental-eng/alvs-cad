@@ -124,6 +124,7 @@ class Sessao {
   void comecarEdicao();
   void quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2);
   void unirSelecao();
+  void explodirSelecao();
   void hachurarSelecao();
   void gerarMemorial();
   bool ajustarSuperficie(const std::string& id, const std::vector<std::string>& args);

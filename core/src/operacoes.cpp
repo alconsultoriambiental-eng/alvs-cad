@@ -114,6 +114,27 @@ TrechoCurvo trechoCurvo(geo::Vec2 a, geo::Vec2 b, double bulge) {
   return {c, r, std::atan2(a.y - c.y, a.x - c.x), varia};
 }
 
+std::vector<Geometria> explodir(const Geometria& g) {
+  std::vector<Geometria> r;
+  const auto* pl = std::get_if<Polilinha>(&g);
+  if (!pl || pl->v.size() < 2) return r;
+  const size_t n = pl->v.size(), trechos = pl->fechada ? n : n - 1;
+  for (size_t i = 0; i < trechos; ++i) {
+    const geo::Vec2 a = pl->v[i], b = pl->v[(i + 1) % n];
+    if (geo::quase(a, b)) continue;
+    const double bulge = i < pl->bulge.size() ? pl->bulge[i] : 0.0;
+    if (std::abs(bulge) < 1e-12) {
+      r.emplace_back(std::in_place_type<Linha>, a, b, 0.0, 0.0);
+      continue;
+    }
+    const auto t = trechoCurvo(a, b, bulge);
+    // Arco do documento é anti-horário em graus: um trecho horário vira o mesmo arco percorrido ao contrário.
+    const double i0 = t.varia > 0 ? t.a0 : t.a0 + t.varia, i1 = t.varia > 0 ? t.a0 + t.varia : t.a0;
+    r.emplace_back(std::in_place_type<Arco>, t.c, t.r, geo::graus(i0), geo::graus(i1));
+  }
+  return r;
+}
+
 Geometria transformar(const Geometria& g, const Afim& t) {
   const double f = t.fator();
   return std::visit(
