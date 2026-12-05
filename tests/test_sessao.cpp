@@ -752,3 +752,29 @@ TESTE("Área exata de contorno com trechos curvos; RAREA escreve área e períme
   s.texto("U");
   VERIFICA(d.entidades().size() == 2);
 }
+
+TESTE("Sessão: RCO rotula E e N de vários pontos com linha de chamada; U desfaz o último") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("RCO");
+  s.texto("500123.4567 9400000");
+  s.texto("@10 5");
+  VERIFICA(contem(s.consumirMensagens(), "E 500.123,457  N 9.400.000,000"));
+  VERIFICA(s.emComando());  // pode rotular o próximo
+  s.texto("0 0");
+  s.texto("-10 5");  // à esquerda: o patamar vai para a esquerda
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(d.entidades().size() == 10);
+  size_t textos = 0;
+  for (const auto& e : d.entidades()) {
+    VERIFICA(e.camada == "COORDENADAS");
+    if (const auto* t = std::get_if<doc::Texto>(&e.g); t && t->conteudo == "N 0,000") {
+      ++textos;
+      VERIFICA(t->p.x < -10);
+    }
+  }
+  VERIFICA(textos == 1);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 5);
+}
