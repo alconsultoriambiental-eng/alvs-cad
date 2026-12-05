@@ -151,6 +151,7 @@ class Sessao {
   void desenharFaixa();
   void desenharBuffer();
   void sobrepor();
+  void pontosNosVertices();
   void dividirArea(geo::Vec2 lado);
   void alinhar(bool escalar);
   void copiarPropriedades(doc::Id modelo);

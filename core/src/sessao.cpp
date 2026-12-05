@@ -1030,7 +1030,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1125,6 +1125,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "quadroareas") { quadroAreas(); return; }
   if (atual_ == "estacas") { estaquear(); return; }
   if (atual_ == "simplificar") { simplificarSelecao(); return; }
+  if (atual_ == "vertices") { pontosNosVertices(); return; }
   if (atual_ == "faixa") { desenharFaixa(); return; }
   if (atual_ == "buffer") { desenharBuffer(); return; }
   if (atual_ == "grade") { gradeCoordenadas(); return; }
@@ -2011,6 +2012,41 @@ void Sessao::dividirArea(geo::Vec2 lado) {
   doc_.confirmar();
   escrever("Dividido: " + nf(geo::areaAneis(parte), 2) + " m\xC2\xB2 + " + nf(geo::areaAneis(resto), 2) + " m\xC2\xB2 (total " + nf(total, 2) +
            " m\xC2\xB2); corte a " + nf(std::abs(t), 3) + " m da dire\xC3\xA7\xC3\xA3o dada.");
+  selecao_.clear();
+  encerrar();
+}
+
+void Sessao::pontosNosVertices() {
+  // Um ponto (com nome V1, V2...) em cada vértice das linhas e polilinhas, sem repetir posição, na ordem do traçado.
+  std::vector<geo::Vec2> vs;
+  std::vector<std::string> desc;
+  auto incluir = [&](geo::Vec2 p, const std::string& camada) {
+    for (const auto& q : vs)
+      if (geo::distancia(p, q) < 1e-6) return;
+    vs.push_back(p);
+    desc.push_back(camada);
+  };
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e) continue;
+    if (const auto* l = std::get_if<doc::Linha>(&e->g)) { incluir(l->a, e->camada); incluir(l->b, e->camada); }
+    else if (const auto* p = std::get_if<doc::Polilinha>(&e->g)) for (const auto& v : p->v) incluir(v, e->camada);
+    else if (std::holds_alternative<doc::Arco>(e->g))
+      for (const auto& t : doc::tracado(e->g))
+        if (!t.empty()) { incluir(t.front(), e->camada); incluir(t.back(), e->camada); }
+  }
+  if (vs.empty()) { escrever("Selecione linhas, polilinhas ou arcos."); selecao_.clear(); encerrar(); return; }
+  // Continua a numeração dos vértices que já existem.
+  int proximo = 1;
+  for (const auto& p : levantamento::pontosDoDesenho(doc_)) {
+    long long n = 0;
+    if (p.id.size() > 1 && p.id[0] == 'V' && texto::lerInt(p.id.substr(1), n) && n >= proximo) proximo = int(n) + 1;
+  }
+  std::vector<levantamento::PontoLevantado> pts;
+  for (size_t i = 0; i < vs.size(); ++i) pts.push_back({"V" + std::to_string(proximo + int(i)), vs[i].x, vs[i].y, 0, desc[i]});
+  const size_t n = levantamento::inserirPontos(doc_, pts, "VERTICES");
+  escrever(std::to_string(n) + (n == 1 ? " ponto criado" : " pontos criados") + " (V" + std::to_string(proximo) + " a V" +
+           std::to_string(proximo + int(n) - 1) + ") na camada VERTICES. Use TABELAPONTOS para a tabela de coordenadas.");
   selecao_.clear();
   encerrar();
 }
