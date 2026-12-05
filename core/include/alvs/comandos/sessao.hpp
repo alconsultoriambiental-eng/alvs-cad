@@ -84,7 +84,7 @@ class Sessao {
   std::vector<Pedido> consumirPedidos();
 
  private:
-  enum class Etapa { Pontos, Selecionar, Distancia, Objeto, Lado, ApagarOriginais };
+  enum class Etapa { Pontos, Selecionar, Distancia, Objeto, Lado, ApagarOriginais, Matriz };
 
   void iniciar(const std::string& id, const std::vector<std::string>& args);
   bool ehEdicao(const std::string& id) const;
@@ -107,6 +107,8 @@ class Sessao {
   doc::Entidade novaEntidade() const;
   void comandoCamada(const std::vector<std::string>& args, const std::vector<std::string>& originais);
   void comandoCor(const std::vector<std::string>& args);
+  void textoMatriz(const std::string& s, const std::string& opc);
+  void aplicarMatriz();
   std::optional<std::pair<doc::Id, size_t>> alcaEm(geo::Vec2 p) const;
   void textoCanto(const std::string& s, const std::string& opc);
   void pontoCanto(geo::Vec2 p);
@@ -126,6 +128,15 @@ class Sessao {
   geo::Vec2 cliqueCanto_;
   double raioConcordar_ = 0, chanfro1_ = 0, chanfro2_ = 0;
   std::vector<std::string> argsOriginais_;
+  // Matriz (ARRAY): passo da pergunta e respostas (tipo e quantidades ficam como padrão do próximo uso;
+  // os espaçamentos sugeridos são recalculados pelo tamanho da seleção).
+  struct Matriz {
+    bool polar = false;
+    int passo = 0;
+    int linhas = 2, colunas = 3, itens = 6;
+    double dLinhas = 0, dColunas = 0, angulo = 360;
+    geo::Vec2 centro;
+  } matriz_;
   std::vector<std::string> msgs_;
   std::vector<Pedido> pedidos_;
 };

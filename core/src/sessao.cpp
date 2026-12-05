@@ -51,6 +51,19 @@ std::string Sessao::aviso() const {
     return "Clique do lado para onde deslocar:";
   }
   if (etapa_ == Etapa::ApagarOriginais) return "Apagar os originais? [Sim/Não] <Não>:";
+  if (etapa_ == Etapa::Matriz) {
+    const auto& m = matriz_;
+    if (m.passo == 0) return std::string("Tipo de matriz [Retangular/Polar] <") + (m.polar ? "Polar" : "Retangular") + ">:";
+    if (!m.polar) {
+      if (m.passo == 1) return "Número de linhas <" + std::to_string(m.linhas) + ">:";
+      if (m.passo == 2) return "Número de colunas <" + std::to_string(m.colunas) + ">:";
+      if (m.passo == 3) return "Distância entre linhas (para cima; negativa para baixo) <" + nf(m.dLinhas, 3) + ">:";
+      return "Distância entre colunas (para a direita; negativa para a esquerda) <" + nf(m.dColunas, 3) + ">:";
+    }
+    if (m.passo == 1) return "Centro da matriz polar:";
+    if (m.passo == 2) return "Número de itens, contando o original <" + std::to_string(m.itens) + ">:";
+    return "Ângulo a preencher (graus, anti-horário; negativo = horário) <" + nf(m.angulo, 0) + ">:";
+  }
   if (atual_ == "esticar") return "Novo ponto da alça (Esc cancela):";
   if (atual_ == "aparar") return "Clique no trecho a aparar (Enter conclui):";
   if (atual_ == "estender") return "Clique perto da ponta a estender (Enter conclui):";
@@ -143,6 +156,10 @@ void Sessao::texto(const std::string& entrada) {
       return;
     }
     escrever("Clique nos objetos ou abra uma janela; T seleciona todos; Enter conclui.");
+    return;
+  }
+  if (etapa_ == Etapa::Matriz) {
+    textoMatriz(s, opc);
     return;
   }
   if (etapa_ == Etapa::ApagarOriginais) {
@@ -492,7 +509,8 @@ void Sessao::concluir() {
 // ------------------------------------------------------------------ seleção e edição
 
 bool Sessao::ehEdicao(const std::string& id) const {
-  return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar";
+  return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
+         id == "matriz";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -560,6 +578,18 @@ void Sessao::selecionarEm(geo::Vec2 p) {
 }
 
 void Sessao::comecarEdicao() {
+  if (atual_ == "matriz") {
+    etapa_ = Etapa::Matriz;
+    matriz_.passo = 0;
+    // Espaçamento sugerido: uma vez e meia o tamanho do que foi selecionado (como o AutoCAD).
+    geo::Caixa cx;
+    for (doc::Id id : selecao_)
+      if (const auto* e = doc_.procurar(id)) cx.incluir(doc::caixa(e->g));
+    const double w = cx.max.x - cx.min.x, h = cx.max.y - cx.min.y;
+    matriz_.dColunas = w > 0 ? 1.5 * w : 1;
+    matriz_.dLinhas = h > 0 ? 1.5 * h : 1;
+    return;
+  }
   if (atual_ == "listar") {
     size_t n = 0;
     for (doc::Id id : selecao_) {
@@ -637,6 +667,15 @@ void Sessao::pontoEdicao(geo::Vec2 p) {
       doc_.iniciar("Deslocar");
       ultimaCriada_ = doc_.adicionar(std::move(c));
       doc_.confirmar();
+    }
+    return;
+  }
+  if (atual_ == "matriz") {
+    if (etapa_ == Etapa::Matriz && matriz_.polar && matriz_.passo == 1) {
+      matriz_.centro = p;
+      matriz_.passo = 2;
+    } else {
+      escrever("Responda à pergunta da linha de comando.");
     }
     return;
   }
@@ -783,6 +822,88 @@ void Sessao::comandoCor(const std::vector<std::string>& args) {
   }
   corAtual = cor;
   escrever("Cor atual: " + nomeCor(cor) + ".");
+}
+
+// ------------------------------------------------------------------ matriz (ARRAY)
+
+void Sessao::textoMatriz(const std::string& s, const std::string& opc) {
+  auto& m = matriz_;
+  auto inteiro = [&](int& alvo, int max) {
+    if (s.empty()) return true;
+    long long n = 0;
+    if (!texto::lerInt(s, n) || n < 1 || n > max) { escrever("Digite um número inteiro de 1 a " + std::to_string(max) + "."); return false; }
+    alvo = int(n);
+    return true;
+  };
+  auto real = [&](double& alvo, bool podeZero) {
+    if (s.empty()) return true;
+    const double v = numeroDigitado(s);
+    if (!std::isfinite(v) || (!podeZero && v == 0)) { escrever(podeZero ? "Digite um número." : "Digite um número diferente de zero."); return false; }
+    alvo = v;
+    return true;
+  };
+  if (m.passo == 0) {
+    if (opc == "P" || opc == "POLAR" || opc == "PO") m.polar = true;
+    else if (opc == "R" || opc == "RETANGULAR" || opc == "RE" || opc == "REC" || opc == "RECTANGULAR") m.polar = false;
+    else if (!s.empty()) { escrever("Responda R (retangular) ou P (polar)."); return; }
+    m.passo = 1;
+    return;
+  }
+  if (!m.polar) {
+    if (m.passo == 1 && inteiro(m.linhas, 1000)) m.passo = 2;
+    else if (m.passo == 2 && inteiro(m.colunas, 1000)) {
+      if (m.linhas * m.colunas < 2) { escrever("Com 1 linha e 1 coluna não há cópia: aumente uma delas."); m.passo = 1; return; }
+      if (m.linhas * m.colunas > 100000) { escrever("No máximo 100.000 itens por matriz."); m.passo = 1; return; }
+      m.passo = m.linhas > 1 ? 3 : 4;
+    } else if (m.passo == 3 && real(m.dLinhas, false)) m.passo = m.colunas > 1 ? 4 : 5;
+    else if (m.passo == 4 && real(m.dColunas, false)) m.passo = 5;
+    if (m.passo == 5) aplicarMatriz();
+    return;
+  }
+  if (m.passo == 1) {
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (!p.ok) { escrever(p.erro); return; }
+    m.centro = p.p;
+    m.passo = 2;
+    return;
+  }
+  if (m.passo == 2) {
+    if (!inteiro(m.itens, 10000)) return;
+    if (m.itens < 2) { escrever("São precisos pelo menos 2 itens."); return; }
+    m.passo = 3;
+    return;
+  }
+  if (m.passo == 3 && real(m.angulo, false)) {
+    if (std::abs(m.angulo) > 360) { escrever("O ângulo vai de -360 a 360 graus."); return; }
+    aplicarMatriz();
+  }
+}
+
+void Sessao::aplicarMatriz() {
+  filtrarSelecao();
+  const auto& m = matriz_;
+  std::vector<doc::Afim> ts;
+  if (!m.polar) {
+    for (int i = 0; i < m.linhas; ++i)
+      for (int j = 0; j < m.colunas; ++j)
+        if (i || j) ts.push_back(doc::Afim::translacao({j * m.dColunas, i * m.dLinhas}));
+  } else {
+    // Volta inteira: os itens se repartem em 360°; senão o primeiro e o último ficam nas pontas do ângulo.
+    const bool voltaInteira = std::abs(std::abs(m.angulo) - 360) < 1e-9;
+    const double passo = voltaInteira ? m.angulo / m.itens : m.angulo / (m.itens - 1);
+    for (int k = 1; k < m.itens; ++k) ts.push_back(doc::Afim::rotacao(m.centro, geo::rad(passo * k)));
+  }
+  doc_.iniciar("Matriz");
+  for (const auto& t : ts)
+    for (doc::Id id : selecao_) {
+      doc::Entidade e = *doc_.procurar(id);
+      e.g = doc::transformar(e.g, t);
+      ultimaCriada_ = doc_.adicionar(std::move(e));
+    }
+  doc_.confirmar();
+  escrever("Matriz " + std::string(m.polar ? "polar" : "retangular") + ": " + std::to_string(ts.size()) + (ts.size() == 1 ? " cópia de " : " cópias de ") +
+           std::to_string(selecao_.size()) + (selecao_.size() == 1 ? " objeto." : " objetos."));
+  encerrar();
 }
 
 // ------------------------------------------------------------------ alças

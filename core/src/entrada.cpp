@@ -64,6 +64,7 @@ const std::vector<Comando>& comandos() {
       {"girar", {"RO", "ROTATE", "GIRAR", "ROTACIONAR"}, "Girar objetos em torno de um ponto base"},
       {"escala", {"SC", "SCALE", "ESCALA"}, "Ampliar ou reduzir objetos a partir de um ponto base"},
       {"espelhar", {"MI", "MIRROR", "ESPELHAR"}, "Espelhar objetos por um eixo de dois pontos"},
+      {"matriz", {"AR", "ARRAY", "MATRIZ", "ARRANJO"}, "Copiar em matriz retangular (linhas e colunas) ou polar (em volta de um centro)"},
       {"deslocar", {"O", "OFFSET", "DESLOCAR", "EQUIDISTANTE"}, "Cópia paralela a uma distância (offset)"},
       {"aparar", {"TR", "TRIM", "APARAR", "CORTAR"}, "Aparar o trecho clicado entre as interseções (sem corte, apaga)"},
       {"estender", {"EX", "EXTEND", "ESTENDER", "PROLONGAR"}, "Estender a ponta de linha, arco ou polilinha até o próximo objeto"},
