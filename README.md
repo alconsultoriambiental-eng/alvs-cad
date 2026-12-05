@@ -156,7 +156,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Grade de coordenadas (GRADE intervalo C/L): moldura arredondada ao intervalo, rótulos E e N nas bordas e
     cruzetas (C, padrão) ou linhas (L) nos cruzamentos, na camada GRADE COORDENADAS.
   - Hachura (H/HATCH): linhas paralelas recortadas pelos contornos fechados selecionados, com ilhas vazias; H ângulo espaçamento X (cruzada) ou S (simples).
-  - Camadas (LA): criar, tornar atual, cor, desligar, travar e mover os selecionados; COR para a cor dos
+  - Camadas (LA): criar, tornar atual, cor, desligar, travar, renomear (LA REN) e mover os selecionados; COR para a cor dos
     objetos novos ou dos selecionados. Nomes com acento, sem diferenciar maiúsculas. ISOLAR (LAYISO) deixa
     visíveis só as camadas dos objetos selecionados; DESISOLAR religa as que ele desligou. COPIARCAMADA nome copia os
     selecionados, no mesmo lugar, para outra camada (criada se ainda não existe). CAMADAOBJ (LAYMCUR) torna

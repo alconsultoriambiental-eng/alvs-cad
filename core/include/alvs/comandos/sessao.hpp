@@ -228,6 +228,7 @@ class Sessao {
   void relatarDistancia(geo::Vec2 a, geo::Vec2 b);
   bool ehCanto(const std::string& id) const;
   doc::Entidade novaEntidade() const;
+  void renomearCamada(const std::vector<std::string>& orig);
   void comandoCamada(const std::vector<std::string>& args, const std::vector<std::string>& originais);
   void comandoCor(const std::vector<std::string>& args);
   void textoMatriz(const std::string& s, const std::string& opc);

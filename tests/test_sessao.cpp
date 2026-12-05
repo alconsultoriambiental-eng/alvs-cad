@@ -2338,3 +2338,24 @@ TESTE("Sess\xC3\xA3o: LIMPARCAMADAS apaga s\xC3\xB3 as camadas vazias, e desfaze
   VERIFICA(d.entidades().size() == 1);
   VERIFICA(d.camada("LOTES"));
 }
+
+TESTE("Sess\xC3\xA3o: LA REN renomeia a camada e leva os objetos junto") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("LA S LOTE");
+  s.texto("LA COR LOTE 3");
+  s.texto("L");
+  s.ponto({0, 0});
+  s.ponto({10, 0});
+  s.texto("");
+  s.texto("LA REN lote LOTES");  // sem diferenciar maiúsculas
+  VERIFICA(!d.camada("LOTE"));
+  VERIFICA(d.camada("LOTES") && d.camada("LOTES")->cor == 3);
+  VERIFICA(d.entidades().size() == 1 && d.entidades()[0].camada == "LOTES");
+  VERIFICA(s.camadaAtual == "LOTES");
+  s.texto("LA N RUAS");
+  s.texto("LA REN LOTES RUAS");  // nome já usado: não muda nada
+  VERIFICA(d.camada("LOTES") && d.entidades()[0].camada == "LOTES");
+  s.texto("LA REN 0 X");
+  VERIFICA(d.camada("0") && !d.camada("X"));
+}

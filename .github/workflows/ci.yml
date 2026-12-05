@@ -365,6 +365,10 @@ jobs:
           "$APP" --executar "LA N VAZIA|LA S LOTES|L|0 0|10 0||LA S 0|PURGE" --salvar pu.alvs
           if grep -q "$(printf 'CAMADA\tVAZIA')" pu.alvs; then exit 1; fi
           grep -q "$(printf 'CAMADA\tLOTES')" pu.alvs
+          # Renomear camada: LOTE vira LOTES e a linha vai junto.
+          "$APP" --executar "LA S LOTE|L|0 0|10 0||LA REN LOTE LOTES" --salvar ren.alvs
+          grep -q "$(printf 'LINHA\tLOTES\t')" ren.alvs
+          if grep -q "$(printf 'CAMADA\tLOTE\t')" ren.alvs; then exit 1; fi
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
