@@ -104,6 +104,8 @@ class Sessao {
   /// CARIMBO: formato da folha (A0 a A4) e escala 1:N.
   std::string folhaFormato = "A3";
   double folhaEscala = 1000;
+  /// PONTO: cota dos pontos clicados (quem digita x y z usa a cota digitada).
+  double pontoCota = 0;
   /// TABELAPONTOS: altura do texto da tabela (0 = automática).
   double tabelaAltura = 0;
   /// GRADE: intervalo (0 = automático) e se desenha linhas inteiras em vez de cruzetas.
@@ -137,6 +139,7 @@ class Sessao {
   void marcarAoLongo();
   void rotularSegmentos();
   void desenharFolha(geo::Vec2 cantoInferiorEsquerdo);
+  void criarPonto(geo::Vec2 p, double z);
   void hachurarSelecao();
   void gerarMemorial();
   bool ajustarSuperficie(const std::string& id, const std::vector<std::string>& args);

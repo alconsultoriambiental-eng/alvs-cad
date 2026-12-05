@@ -79,6 +79,7 @@ std::string Sessao::aviso() const {
   if (atual_ == "arco") return n == 0 ? "Início do arco:" : (n == 1 ? "Ponto do arco:" : "Fim do arco:");
   if (atual_ == "poligono") return n == 0 ? "Centro do polígono de " + std::to_string(poligonoLados) + " lados:" : "Vértice (ou raio):";
   if (atual_ == "carimbo") return "Canto inferior esquerdo da folha " + folhaFormato + " em 1:" + nf(folhaEscala, 0) + ":";
+  if (atual_ == "ponto") return "Ponto (clique, x y ou x y z; cota " + nf(pontoCota, 3) + "; Enter conclui):";
   if (atual_ == "retangulo") return n == 0 ? "Primeiro canto:" : "Canto oposto (ou @largura altura):";
   if (atual_ == "texto") return n == 0 ? "Ponto de inserção do texto (altura " + nf(textoAltura, 2) + "):" : "Texto (Enter conclui; clique para mudar o ponto):";
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
@@ -187,6 +188,21 @@ void Sessao::texto(const std::string& entrada) {
     if (s.empty()) { encerrar(); return; }
     escrever("Clique no objeto a deslocar (Enter conclui).");
     return;
+  }
+  if (atual_ == "ponto") {
+    if (s.empty()) { encerrar(); return; }
+    // "x y z": três números separados por espaço ou ponto e vírgula.
+    std::vector<std::string> partes;
+    std::string atual;
+    for (char c : s) {
+      if (c == ' ' || c == ';' || c == '\t') { if (!atual.empty()) partes.push_back(atual), atual.clear(); }
+      else atual += c;
+    }
+    if (!atual.empty()) partes.push_back(atual);
+    if (partes.size() == 3) {
+      const double x = numeroDigitado(partes[0]), y = numeroDigitado(partes[1]), z = numeroDigitado(partes[2]);
+      if (std::isfinite(x) && std::isfinite(y) && std::isfinite(z)) { criarPonto({x, y}, z); return; }
+    }
   }
   if (atual_ == "texto" && pts_.size() == 1) {
     if (s.empty()) { encerrar(); return; }
@@ -500,6 +516,11 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     }
     return;
   }
+  if (id == "ponto" && !args.empty()) {
+    const double z = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
+    if (!std::isfinite(z)) { escrever("Use PONTO [cota]. Ex.: PONTO 102,35"); encerrar(); return; }
+    pontoCota = z;
+  }
   if (id == "carimbo") {
     bool ok = args.size() <= 2;
     for (const auto& a : args) {
@@ -636,6 +657,10 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     escrever("Polígono de " + std::to_string(poligonoLados) + " lados de " + nf(lado, 3) + ", raio " + nf(r, 3) + ", área " +
              nf(poligonoLados * r * r * std::sin(2 * geo::PI / poligonoLados) / 2, 3) + ".");
     encerrar();
+    return;
+  }
+  if (atual_ == "ponto") {
+    criarPonto(p, pontoCota);
     return;
   }
   if (atual_ == "carimbo") {
@@ -1337,6 +1362,28 @@ void Sessao::quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2) {
   doc_.confirmar();
   escrever(r.pedacos.size() == 2 ? "Objeto quebrado em dois." : r.pedacos.empty() ? "O objeto saiu inteiro." : "Trecho retirado.");
   encerrar();
+}
+
+void Sessao::criarPonto(geo::Vec2 p, double z) {
+  // Número seguinte ao maior "Pn" (ou "n") já usado no desenho.
+  long long maior = 0;
+  for (const auto& e : doc_.entidades())
+    for (const auto& [k, v] : e.atributos)
+      if (k == "PONTO") {
+        std::string_view t = v;
+        if (!t.empty() && (t[0] == 'P' || t[0] == 'p')) t.remove_prefix(1);
+        long long n = 0;
+        if (texto::lerInt(t, n)) maior = std::max(maior, n);
+      }
+  const std::string nome = "P" + std::to_string(maior + 1);
+  doc::Entidade e = novaEntidade();
+  e.g = doc::Ponto{p, z};
+  e.atributos = {{"PONTO", nome}, {"DESCRICAO", ""}};
+  doc_.iniciar("Ponto");
+  ultimaCriada_ = doc_.adicionar(std::move(e));
+  doc_.confirmar();
+  escrever(nome + ": E " + nf(p.x, 3) + "  N " + nf(p.y, 3) + "  cota " + nf(z, 3));
+  pts_.push_back(p);  // para @ relativo ao último ponto
 }
 
 void Sessao::desenharFolha(geo::Vec2 o) {
