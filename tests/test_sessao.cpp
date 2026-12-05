@@ -1063,3 +1063,23 @@ TESTE("Sessão: CONTORNO cria a polilinha fechada da área clicada, com ilha; U 
   s.texto("U");
   VERIFICA(d.entidades().size() == antes + 1);
 }
+
+TESTE("Sessão: SIMPLIFICAR reduz os vértices das polilinhas sem arcos; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  std::vector<geo::Vec2> v;
+  for (int i = 0; i <= 20; ++i) v.push_back({double(i), i % 2 ? 0.02 : 0.0});
+  d.adicionar({0, "RIO", 256, doc::Polilinha{v, std::vector<double>(v.size(), 0.0), false, 0}});
+  d.adicionar({0, "0", 256, doc::Polilinha{{{0, 5}, {10, 5}}, {1, 0}, false, 0}});  // com arco: fica igual
+  s.texto("SIMPLIFICAR");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Use SIMPLIFICAR"));
+  s.texto("SIMPLIFICAR 0,1");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "1 polilinha simplificada: 21 \xE2\x86\x92 2 v\xC3\xA9rtices (toler\xC3\xA2ncia 0,100). 1 com arcos ficaram como estavam."));
+  VERIFICA(std::get<doc::Polilinha>(d.entidades()[0].g).v.size() == 2);
+  s.texto("U");
+  VERIFICA(std::get<doc::Polilinha>(d.entidades()[0].g).v.size() == 21);
+}

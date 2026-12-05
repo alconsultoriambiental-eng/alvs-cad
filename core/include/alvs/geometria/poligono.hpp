@@ -21,6 +21,10 @@ bool dentro(const std::vector<Vec2>& v, Vec2 p);
 /// Pares de lados que se cruzam (lados vizinhos não contam). Índices dos lados (i, j).
 std::vector<std::pair<int, int>> autoIntersecoes(const std::vector<Vec2>& v);
 
+/// Douglas-Peucker: tira os vértices que se afastam menos de `tolerancia` da linha simplificada.
+/// Fechado: o primeiro vértice não se repete no fim; o resultado fica com pelo menos 3 vértices.
+std::vector<Vec2> simplificar(const std::vector<Vec2>& v, double tolerancia, bool fechado);
+
 /// Azimute de a para b, em graus, horário a partir do norte (eixo y), em [0, 360).
 double azimute(Vec2 a, Vec2 b);
 

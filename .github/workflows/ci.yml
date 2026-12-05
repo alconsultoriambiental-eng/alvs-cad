@@ -223,6 +223,9 @@ jobs:
           # Contorno: o lote da direita, cercado por linhas soltas, vira uma polilinha fechada.
           "$APP" --executar "L|0 0|40 0|40 25|0 25|0 0||L|20 0|20 25||CONTORNO|30 5|" --salvar contorno.alvs
           test "$(grep -c '^POLI' contorno.alvs)" = 1
+          # Simplificar: polilinha de 5 vértices com ruído de 1 cm vira uma reta de 2 vértices.
+          "$APP" --executar "PL|0 0|10 0.01|20 0|30 0.01|40 0||SIMPLIFICAR 0,1|T|" --salvar simp.alvs
+          test "$(awk -F'\t' '/^POLI/{print $6}' simp.alvs)" = 2
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

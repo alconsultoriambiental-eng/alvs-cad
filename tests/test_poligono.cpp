@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "alvs/geometria/poligono.hpp"
 #include "teste.hpp"
 
@@ -41,4 +43,27 @@ TESTE("Azimute, rumo e graus/minutos/segundos") {
   VERIFICA(rumoDe(315).quadrante == "NO");
   VERIFICA(gms(94.27138889) == "94°16'17\"");
   VERIFICA(gms(10.5, 2) == "10°30'00,00\"");
+}
+
+TESTE("Simplificar (Douglas-Peucker): tira vértices quase alinhados e mantém os cantos") {
+  // Linha com ruído de 1 cm em volta do eixo x, com um degrau de 5 m no meio.
+  std::vector<Vec2> v;
+  for (int i = 0; i <= 100; ++i) v.push_back({double(i), (i % 2 ? 0.01 : -0.01) + (i >= 50 ? 5.0 : 0.0)});
+  auto r = simplificar(v, 0.05, false);
+  VERIFICA(r.front() == v.front() && r.back() == v.back());
+  VERIFICA(r.size() <= 6);
+  for (const auto& p : v) {
+    double menor = 1e300;
+    for (size_t i = 0; i + 1 < r.size(); ++i) menor = std::min(menor, distancia(p, Segmento{r[i], r[i + 1]}));
+    VERIFICA(menor <= 0.05 + 1e-12);
+  }
+  // Com tolerância menor que o ruído, nada sai.
+  VERIFICA(simplificar(v, 0.001, false).size() == v.size());
+  // Fechado: quadrado com pontos no meio dos lados volta a ter 4 vértices e a mesma área.
+  std::vector<Vec2> q{{0, 0}, {5, 0}, {10, 0}, {10, 5}, {10, 10}, {5, 10}, {0, 10}, {0, 5}};
+  auto s = simplificar(q, 0.01, true);
+  VERIFICA(s.size() == 4);
+  PERTO(area(s), 100.0, 1e-12);
+  // Nunca menos de 3 vértices num fechado.
+  VERIFICA(simplificar({{0, 0}, {1, 0}, {2, 0.001}}, 1, true).size() == 3);
 }
