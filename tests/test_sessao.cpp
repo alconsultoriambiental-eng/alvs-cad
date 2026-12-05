@@ -204,6 +204,31 @@ TESTE("Sessão: RET desenha retângulo fechado por dois cantos, também com @lar
   VERIFICA(d.entidades().size() == 1);
 }
 
+TESTE("Sess\xC3\xA3o: CENTROIDE marca o centro de gravidade de cada contorno fechado") {
+  doc::Documento d;
+  Sessao s(d);
+  // Um "L": quadrado 0..20 × 0..10 mais 0..10 × 10..20. Área 300; centroide (8,333; 8,333).
+  s.texto("PL");
+  for (const char* p : {"0 0", "20 0", "20 10", "10 10", "10 20", "0 20"}) s.texto(p);
+  s.texto("F");
+  s.texto("L");  // linha aberta: fica de fora
+  s.texto("50 0");
+  s.texto("60 0");
+  s.texto("");
+  s.texto("CENTROIDE");
+  s.texto("T");
+  s.texto("");
+  size_t pontos = 0;
+  for (const auto& e : d.entidades())
+    if (const auto* p = std::get_if<doc::Ponto>(&e.g)) {
+      ++pontos;
+      PERTO(p->p.x, 25.0 / 3, 1e-9);
+      PERTO(p->p.y, 25.0 / 3, 1e-9);
+    }
+  VERIFICA(pontos == 1);
+  VERIFICA(contem(s.consumirMensagens(), "1 centroide marcado"));
+}
+
 TESTE("Sess\xC3\xA3o: MC marca o centro de c\xC3\xADrculo e arco com duas linhas em cruz") {
   doc::Documento d;
   Sessao s(d);

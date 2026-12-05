@@ -74,6 +74,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     linhas importadas de GIS ou GPS com milhares de pontos; a linha nova não se afasta da original mais que a tolerância.
   - Dividir área (DIVIDIRAREA m²): selecione o lote, Enter, dê a direção do corte (dois pontos) e clique do lado que
     fica com a área pedida; o lote vira dois, cortado por uma reta paralela à direção (desmembramento).
+  - Centroide (CENTROIDE/CENTROID): um ponto no centro de gravidade de cada contorno fechado selecionado (lote,
+    gleba, círculo), com as coordenadas na linha de comando.
   - Apagar repetidos (OVERKILL): objetos iguais (mesmo tipo, camada, cor e posição, a 0,1 mm, linhas também ao
     contrário) ficam uma vez só; comum em DXF e GIS importados, que trazem divisas desenhadas duas vezes.
   - Estirar (S, STRETCH): dois cantos de uma janela, ponto base e destino; os vértices e pontas dentro da janela

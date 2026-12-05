@@ -1391,7 +1391,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1477,6 +1477,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "explodir") { explodirSelecao(); return; }
   if (atual_ == "inverter") { inverterSelecao(); return; }
   if (atual_ == "rotuloarea") { rotularAreas(); return; }
+  if (atual_ == "centroide") { marcarCentroides(); return; }
   if (atual_ == "dividir" || atual_ == "medir") { marcarAoLongo(); return; }
   if (atual_ == "azdist") { rotularSegmentos(); return; }
   if (atual_ == "hachura") { hachurarSelecao(); return; }
@@ -3018,6 +3019,29 @@ void Sessao::rotularAreas() {
   if (n == 0) escrever("Selecione contornos fechados: polilinhas fechadas ou círculos.");
   else escrever(std::to_string(n) + (n == 1 ? " área rotulada" : " áreas rotuladas") + "; soma " + nf(total, 2) + " m² (" + nf(total / 10000, 4) +
                 " ha), na camada AREAS.");
+  selecao_.clear();
+  encerrar();
+}
+
+void Sessao::marcarCentroides() {
+  std::vector<geo::Vec2> centros;
+  doc_.iniciar("Centroide");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e || !doc::contornoFechado(e->g)) continue;
+    // Trechos curvos entram pelo polígono que os aproxima (o mesmo da área).
+    const geo::Vec2 c = std::holds_alternative<doc::Circulo>(e->g) ? std::get<doc::Circulo>(e->g).c : geo::centroide(doc::poligonoDe(e->g));
+    doc::Entidade x = novaEntidade();
+    x.g = doc::Ponto{c, 0};
+    ultimaCriada_ = doc_.adicionar(std::move(x));
+    centros.push_back(c);
+  }
+  doc_.confirmar();
+  if (centros.empty()) escrever("Selecione contornos fechados: polilinhas fechadas ou c\xC3\xADrculos.");
+  else {
+    escrever(std::to_string(centros.size()) + (centros.size() == 1 ? " centroide marcado:" : " centroides marcados:"));
+    for (const auto& c : centros) escrever("  " + nf(c.x, 3) + " " + nf(c.y, 3));
+  }
   selecao_.clear();
   encerrar();
 }

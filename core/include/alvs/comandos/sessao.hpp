@@ -153,6 +153,8 @@ class Sessao {
   void explodirSelecao();
   void inverterSelecao();
   void rotularAreas();
+  /// CENTROIDE: um ponto no centroide de cada contorno fechado da seleção.
+  void marcarCentroides();
   void quadroAreas();
   void estaquear();
   void desenharFaixa();
