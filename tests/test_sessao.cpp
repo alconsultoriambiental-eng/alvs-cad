@@ -856,3 +856,38 @@ TESTE("Sessão: ESTACAS marca e numera as estacas do eixo, com a final fracioná
   s.texto("ESTACAS 0");
   VERIFICA(!s.emComando());
 }
+
+TESTE("Sessão: FAIXA 30 desenha as paralelas dos dois lados do rio, na camada da faixa") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "RIO", 256, doc::Polilinha{{{0, 0}, {100, 0}, {200, 50}}, {0, 0, 0}, false, 0}});
+  s.texto("FAIXA 30");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Faixa de 30,00 m para cada lado de 1 objeto"));
+  std::vector<const doc::Polilinha*> lados;
+  for (const auto& e : d.entidades())
+    if (e.camada == "FAIXA 30,00 m")
+      if (const auto* p = std::get_if<doc::Polilinha>(&e.g)) lados.push_back(p);
+  VERIFICA(lados.size() == 2);
+  if (lados.size() == 2) {
+    // Um lado começa em (0, 30) e o outro em (0, −30).
+    const double y0 = lados[0]->v[0].y, y1 = lados[1]->v[0].y;
+    PERTO(std::max(y0, y1), 30.0, 1e-9);
+    PERTO(std::min(y0, y1), -30.0, 1e-9);
+  }
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 1);
+  s.texto("FAIXA");
+  VERIFICA(!s.emComando());
+  // Nascente (ponto): círculo de 50 m em volta.
+  d.adicionar({0, "NASCENTES", 256, doc::Ponto{{500, 500}, 0}});
+  s.texto("FAIXA 50");
+  s.ponto({500, 500});
+  s.texto("");
+  bool circulo = false;
+  for (const auto& e : d.entidades())
+    if (const auto* c = std::get_if<doc::Circulo>(&e.g); c && e.camada == "FAIXA 50,00 m") circulo = c->r == 50 && c->c == geo::Vec2(500, 500);
+  VERIFICA(circulo);
+}

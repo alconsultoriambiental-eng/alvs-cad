@@ -537,6 +537,11 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     }
     dividirPartes = int(n);
   }
+  if (id == "faixa") {
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
+    if (!(d > 0)) { escrever("Use FAIXA distância (para cada lado). Ex.: FAIXA 30 (APP de rio com até 10 m de largura)."); return; }
+    faixaDistancia = d;
+  }
   if (id == "estacas") {
     estacasIntervalo = 20;
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : (args.empty() ? 20 : std::numeric_limits<double>::quiet_NaN());
@@ -948,7 +953,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1028,6 +1033,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "tabelapontos") { tabelaPontos(); return; }
   if (atual_ == "quadroareas") { quadroAreas(); return; }
   if (atual_ == "estacas") { estaquear(); return; }
+  if (atual_ == "faixa") { desenharFaixa(); return; }
   if (atual_ == "grade") { gradeCoordenadas(); return; }
   if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume" || atual_ == "perfil" || atual_ == "secoes" || atual_ == "declividade") { gerarSuperficie(); return; }
   if (atual_ == "matriz") {
@@ -1740,6 +1746,55 @@ void Sessao::rotularSegmentos() {
   doc_.confirmar();
   escrever(std::to_string(lados.size()) + (lados.size() == 1 ? " lado rotulado" : " lados rotulados") + " com " +
            (azdistRumo ? "rumo" : "azimute") + " e distância, na camada AZIMUTES DISTANCIAS (texto de " + nf(h, 2) + ").");
+  encerrar();
+}
+
+void Sessao::desenharFaixa() {
+  const std::string camada = "FAIXA " + nf(faixaDistancia, 2) + " m";
+  if (!doc_.camada(camada)) doc_.definirCamada(doc::Camada{camada, 3});
+  size_t feitos = 0, perdidos = 0;
+  doc_.iniciar("Faixa");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e) continue;
+    const doc::Geometria g = e->g;
+    if (const auto* pt = std::get_if<doc::Ponto>(&g)) {
+      // Ponto (nascente, poço): a faixa é o círculo em volta dele (APP de nascente = 50 m de raio).
+      doc::Entidade x = novaEntidade();
+      x.camada = camada;
+      x.cor = 256;
+      x.g = doc::Circulo{pt->p, faixaDistancia};
+      ultimaCriada_ = doc_.adicionar(std::move(x));
+      ++feitos;
+      continue;
+    }
+    const double total = doc::comprimento(g);
+    if (!(total > 0) || std::holds_alternative<doc::Texto>(g)) continue;
+    // Um ponto logo ao lado do começo do objeto, à esquerda e à direita do sentido dele, escolhe cada lado.
+    const double d0 = std::min(total / 2, std::max(total * 1e-3, 1e-6));
+    const auto p = doc::pontoNaDistancia(g, d0), a = doc::pontoNaDistancia(g, 0), b = doc::pontoNaDistancia(g, 2 * d0);
+    if (!p || !a || !b) continue;
+    const geo::Vec2 n = geo::perpendicular(geo::unitario(*b - *a)) * std::min(faixaDistancia, d0) * 0.5;
+    bool algum = false;
+    for (const geo::Vec2 lado : {*p + n, *p - n}) {
+      if (auto r = doc::deslocar(g, faixaDistancia, lado)) {
+        doc::Entidade x = novaEntidade();
+        x.camada = camada;
+        x.cor = 256;
+        x.g = std::move(*r);
+        ultimaCriada_ = doc_.adicionar(std::move(x));
+        algum = true;
+      } else {
+        ++perdidos;  // curva do lado de dentro com raio menor que a distância
+      }
+    }
+    if (algum) ++feitos;
+  }
+  doc_.confirmar();
+  if (feitos == 0) escrever("Nada a fazer: selecione linhas, polilinhas, arcos, círculos ou pontos.");
+  else escrever("Faixa de " + nf(faixaDistancia, 2) + " m para cada lado de " + std::to_string(feitos) + (feitos == 1 ? " objeto" : " objetos") +
+                ", na camada " + camada + "." + (perdidos ? " Algum lado ficou de fora: a curva do lado de dentro é mais fechada que a distância." : ""));
+  selecao_.clear();
   encerrar();
 }
 
