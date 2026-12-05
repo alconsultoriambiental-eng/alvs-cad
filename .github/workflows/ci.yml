@@ -375,6 +375,10 @@ jobs:
           # Rotação do texto: o texto selecionado passa para 30°.
           "$APP" --executar "TEXTO|0 0|Rio||ROTACAOTEXTO 30|T|" --salvar rt.alvs
           grep -q "$(printf 'TEXTO\t0\t256\t0\t0\t2.5\t30\tRio')" rt.alvs
+          # Selecionar por camada: SELCAMADA LOTES e E apagam só a linha de LOTES.
+          "$APP" --executar "LA S LOTES|L|0 0|10 0||LA S RUAS|L|0 20|10 20||SELCAMADA LOTES|E" --salvar sc.alvs
+          test "$(grep -c '^LINHA' sc.alvs)" = 1
+          grep -q "$(printf 'LINHA\tRUAS')" sc.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

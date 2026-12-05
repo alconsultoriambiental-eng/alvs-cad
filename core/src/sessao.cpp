@@ -713,6 +713,21 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     ultimo_ = id;
     return;
   }
+  if (id == "selcamada") {
+    // Seleciona todos os objetos (visíveis e destravados) de uma camada, pelo nome; a seleção fica para o próximo comando.
+    std::string nome;
+    for (const auto& a : argsOriginais_) nome += (nome.empty() ? "" : " ") + a;
+    if (nome.empty()) { escrever("Use SELCAMADA nome (ex.: SELCAMADA LOTES)."); return; }
+    std::string achada;
+    for (const auto& [n, c] : doc_.camadas())
+      if (texto::maiusculaSemAcento(n) == texto::maiusculaSemAcento(nome)) achada = n;
+    if (achada.empty()) { escrever("N\xC3\xA3o existe a camada " + nome + ". Use LA para ver a lista."); return; }
+    selecao_.clear();
+    for (const auto& e : doc_.entidades())
+      if (e.camada == achada && editavel(e)) selecao_.push_back(e.id);
+    escrever(std::to_string(selecao_.size()) + (selecao_.size() == 1 ? " objeto selecionado" : " objetos selecionados") + " na camada " + achada + ".");
+    return;
+  }
   if (id == "limparcamadas") {
     // Como o PURGE do AutoCAD para camadas: apaga as camadas sem nenhum objeto (menos a 0 e a atual).
     std::vector<std::string> vazias;

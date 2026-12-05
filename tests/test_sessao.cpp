@@ -2404,3 +2404,28 @@ TESTE("Sess\xC3\xA3o: ROTACAOTEXTO muda s\xC3\xB3 a rota\xC3\xA7\xC3\xA3o dos te
   t = std::get_if<doc::Texto>(&d.entidades()[0].g);
   VERIFICA(t && t->rotacao == 0.0);
 }
+
+TESTE("Sess\xC3\xA3o: SELCAMADA seleciona os objetos da camada e o pr\xC3\xB3ximo comando usa a sele\xC3\xA7\xC3\xA3o") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("LA S LOTES");
+  s.texto("L");
+  s.ponto({0, 0});
+  s.ponto({10, 0});
+  s.texto("");
+  s.texto("C");
+  s.ponto({5, 5});
+  s.texto("2");
+  s.texto("LA S RUAS");
+  s.texto("L");
+  s.ponto({0, 20});
+  s.ponto({10, 20});
+  s.texto("");
+  VERIFICA(d.entidades().size() == 3);
+  s.texto("SELCAMADA lotes");
+  VERIFICA(s.selecao().size() == 2);
+  s.texto("E");
+  VERIFICA(d.entidades().size() == 1 && d.entidades()[0].camada == "RUAS");
+  s.texto("SELCAMADA NADA");
+  VERIFICA(s.selecao().empty());
+}
