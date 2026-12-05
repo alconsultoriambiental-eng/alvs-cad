@@ -1,0 +1,39 @@
+#pragma once
+// Superfície TIN (rede irregular de triângulos) por triangulação de Delaunay e curvas de nível.
+// A triangulação segue o algoritmo de varredura radial do Delaunator (Vladimir Agafonkin, licença ISC;
+// ver docs/licencas-terceiros.md), reescrito em C++: casca convexa exata, sem triângulo envolvente.
+
+#include <array>
+#include <optional>
+#include <vector>
+
+#include "alvs/geometria/analitica.hpp"
+
+namespace alvs::superficie {
+
+struct Tin {
+  std::vector<geo::Vec2> p;            ///< posições (E, N)
+  std::vector<double> z;               ///< cotas, uma por posição
+  std::vector<std::array<int, 3>> t;   ///< triângulos, vértices no sentido anti-horário
+};
+
+/// Triangulação de Delaunay dos pontos (x, y, z). Pontos repetidos na mesma posição ficam de fora.
+/// arestaMaxima > 0 tira os triângulos com algum lado maior que ela (bordas côncavas, áreas sem levantamento).
+Tin triangular(const std::vector<geo::Vec2>& p, const std::vector<double>& z, double arestaMaxima = 0);
+
+/// Cota interpolada no plano do triângulo que contém o ponto; nullopt fora da superfície.
+std::optional<double> cotaEm(const Tin& tin, geo::Vec2 q);
+
+/// Arestas únicas da TIN (pares de índices de vértice).
+std::vector<std::array<int, 2>> arestas(const Tin& tin);
+
+struct Curva {
+  double nivel = 0;
+  bool mestra = false;
+  std::vector<std::vector<geo::Vec2>> linhas;  ///< trechos encadeados (fechado quando o primeiro ponto = último)
+};
+
+/// Curvas de nível a cada `intervalo`; uma em cada `mestraCada` é mestra (nível múltiplo de intervalo × mestraCada).
+std::vector<Curva> curvasDeNivel(const Tin& tin, double intervalo, int mestraCada = 5);
+
+}  // namespace alvs::superficie

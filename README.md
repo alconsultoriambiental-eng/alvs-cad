@@ -31,6 +31,9 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     separador ; , tabulação ou espaço, vírgula ou ponto decimal; repetidos descartados; nome e descrição como atributos.
   - Memorial descritivo (MEMORIAL nome): da polilinha fechada selecionada, em sentido horário a partir do vértice
     mais ao norte, com área, perímetro, azimutes e distâncias no plano UTM SIRGAS 2000, e o quadro de vértices em CSV.
+  - Superfície TIN e curvas de nível dos pontos selecionados: TIN [aresta máxima] desenha os triângulos de Delaunay
+    (camada TIN); CURVAS [intervalo] [mestra a cada] [aresta máxima] (ex.: CURVAS 1 5) traça as curvas como polilinhas
+    com a cota, nas camadas CURVAS e CURVAS MESTRAS.
   - Hachura (H/HATCH): linhas paralelas recortadas pelos contornos fechados selecionados, com ilhas vazias; H ângulo espaçamento X (cruzada) ou S (simples).
   - Camadas (LA): criar, tornar atual, cor, desligar, travar e mover os selecionados; COR para a cor dos
     objetos novos ou dos selecionados. Nomes com acento, sem diferenciar maiúsculas.
@@ -117,6 +120,8 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 | `core/include/alvs/comandos` | Entrada de comandos e pontos; sessão da linha de comando |
 | `core/include/alvs/documento` | Entidades, camadas, transações |
 | `core/include/alvs/arquivos` | DXF, projeto .alvs, folhas e SVG |
+| `core/include/alvs/levantamento` | Pontos de topografia e memorial descritivo |
+| `core/include/alvs/superficie` | TIN (Delaunay) e curvas de nível |
 | `core/include/alvs/gis` | Importar e exportar Shapefile, GeoPackage, GeoJSON, KML e KMZ |
 | `third_party/sqlite` | SQLite (domínio público), base do GeoPackage |
 | `core/include/alvs/compressao` | ZIP e DEFLATE |

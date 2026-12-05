@@ -79,6 +79,8 @@ const std::vector<Comando>& comandos() {
       {"unir", {"J", "JOIN", "UNIR", "JUNTAR"}, "Unir linhas, arcos e polilinhas que se tocam pelas pontas"},
       {"hachura", {"H", "HATCH", "BH", "BHATCH", "HACHURA", "HACHURAR"}, "Hachurar contornos fechados selecionados (H ângulo espaçamento X/S; ilhas ficam vazias)"},
       {"memorial", {"MEMORIAL", "MD", "QUADRO", "MEMORIALDESCRITIVO"}, "Memorial descritivo e quadro de vértices da polilinha fechada selecionada (MEMORIAL nome)"},
+      {"tin", {"TIN", "SUPERFICIE", "TRIANGULAR"}, "Superfície TIN (Delaunay) dos pontos selecionados, como linhas na camada TIN (TIN aresta máxima)"},
+      {"curvas", {"CURVAS", "CN", "CURVASDENIVEL", "CONTOUR"}, "Curvas de nível dos pontos selecionados (CURVAS intervalo mestra-a-cada aresta-máxima)"},
       {"zoom", {"Z", "ZOOM"}, "Z E enquadra tudo; Z + aproxima; Z - afasta"},
       {"desfazer", {"U", "UNDO", "DESFAZER"}, "Desfazer a última alteração (Ctrl+Z)"},
       {"refazer", {"REDO", "REFAZER"}, "Refazer o que foi desfeito (Ctrl+Y)"},

@@ -80,6 +80,9 @@ class Sessao {
   doc::EstiloHachura estiloHachura;
   /// Último memorial descritivo e quadro de vértices gerados pelo comando MEMORIAL (a interface grava em arquivo).
   std::string memorialTexto, memorialQuadro, memorialNome;
+  /// Superfície: aresta máxima da TIN (0 = sem limite), intervalo das curvas e de quantas em quantas é mestra.
+  double tinArestaMaxima = 0, curvasIntervalo = 1;
+  int curvasMestra = 5;
   /// Prévia da cota com o cursor na posição da linha de cota (depois das duas origens).
   std::vector<doc::Geometria> previaCota(geo::Vec2 cursor) const;
   /// Camada e cor dos objetos novos (comandos LA A nome e COR n).
@@ -106,6 +109,8 @@ class Sessao {
   void unirSelecao();
   void hachurarSelecao();
   void gerarMemorial();
+  bool ajustarSuperficie(const std::string& id, const std::vector<std::string>& args);
+  void gerarSuperficie();
   bool ajustarHachura(const std::vector<std::string>& args);
   void aplicarEdicao(const doc::Afim& t, bool copiar, const char* nome);
   void pontoEdicao(geo::Vec2 p);
