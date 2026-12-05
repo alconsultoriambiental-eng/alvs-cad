@@ -55,7 +55,7 @@ struct Leitor {
 
 struct Entrada {
   std::uint16_t tag = 0, tipo = 0;
-  std::uint32_t qtd = 0;
+  std::uint64_t qtd = 0;
   std::uint64_t posValor = 0;  // onde estão os valores (no próprio registro ou no deslocamento)
 };
 
@@ -65,6 +65,7 @@ int tamanhoTipo(std::uint16_t tipo) {
     case 3: case 8: return 2;                   // SHORT, SSHORT
     case 4: case 9: case 11: return 4;          // LONG, SLONG, FLOAT
     case 5: case 10: case 12: return 8;         // RATIONAL, SRATIONAL, DOUBLE
+    case 16: case 17: case 18: return 8;        // LONG8, SLONG8, IFD8 (BigTIFF)
     default: return 0;
   }
 }
@@ -79,23 +80,28 @@ CabecalhoTiff lerCabecalhoTiff(const LeitorBytes& ler) {
   if (h[0] == 'I' && h[1] == 'I') L.mm = false;
   else if (h[0] == 'M' && h[1] == 'M') L.mm = true;
   else { r.erro = "Não é um arquivo TIFF."; return r; }
+  // TIFF clássico (42): deslocamentos de 4 bytes, registros de 12. BigTIFF (43): de 8 bytes, registros de 20.
   const auto magico = L.u(2, 2);
-  if (magico == 43u) { r.erro = "BigTIFF (acima de 4 GB) ainda não é aceito nesta versão."; return r; }
-  if (magico != 42u) { r.erro = "Cabeçalho TIFF inválido."; return r; }
-  const auto ifd = L.u(4, 4);
+  if (magico != 42u && magico != 43u) { r.erro = "Cabeçalho TIFF inválido."; return r; }
+  const bool big = magico == 43u;
+  if (big && (L.u(4, 2) != 8u || L.u(6, 2) != 0u)) { r.erro = "Cabeçalho BigTIFF inválido."; return r; }
+  const int desl = big ? 8 : 4;                  // tamanho de um deslocamento
+  const std::uint64_t registro = big ? 20 : 12;  // tamanho de um registro do diretório
+  const auto ifd = L.u(big ? 8 : 4, desl);
   if (!ifd) { r.erro = "Cabeçalho TIFF incompleto."; return r; }
-  const auto n = L.u(*ifd, 2);
+  const auto n = L.u(*ifd, big ? 8 : 2);
   if (!n || *n == 0 || *n > 4096) { r.erro = "Diretório de tags do TIFF inválido."; return r; }
 
   std::vector<Entrada> ents;
   for (std::uint64_t i = 0; i < *n; ++i) {
-    const std::uint64_t p = *ifd + 2 + i * 12;
-    const auto tag = L.u(p, 2), tipo = L.u(p + 2, 2), qtd = L.u(p + 4, 4);
+    const std::uint64_t p = *ifd + (big ? 8 : 2) + i * registro;
+    const auto tag = L.u(p, 2), tipo = L.u(p + 2, 2), qtd = L.u(p + 4, desl);
     if (!tag || !tipo || !qtd) { r.erro = "Diretório de tags do TIFF cortado."; return r; }
-    Entrada e{std::uint16_t(*tag), std::uint16_t(*tipo), std::uint32_t(*qtd), p + 8};
+    Entrada e{std::uint16_t(*tag), std::uint16_t(*tipo), *qtd, p + 4 + std::uint64_t(desl)};
     const int t = tamanhoTipo(e.tipo);
-    if (t && std::uint64_t(t) * e.qtd > 4) {
-      const auto off = L.u(p + 8, 4);
+    if (e.qtd > (std::uint64_t(1) << 32)) { r.erro = "Diretório de tags do TIFF inválido."; return r; }
+    if (t && std::uint64_t(t) * e.qtd > std::uint64_t(desl)) {
+      const auto off = L.u(e.posValor, desl);
       if (!off) { r.erro = "Diretório de tags do TIFF cortado."; return r; }
       e.posValor = *off;
     }
@@ -108,14 +114,15 @@ CabecalhoTiff lerCabecalhoTiff(const LeitorBytes& ler) {
   };
   auto inteiro = [&](const Entrada& e, std::uint32_t i) -> std::optional<std::uint64_t> {
     const int t = tamanhoTipo(e.tipo);
-    if ((t != 2 && t != 4) || i >= e.qtd) return std::nullopt;
+    const bool ok = e.tipo == 3 || e.tipo == 4 || e.tipo == 16;  // SHORT, LONG, LONG8
+    if (!ok || i >= e.qtd) return std::nullopt;
     return L.u(e.posValor + std::uint64_t(i) * std::uint64_t(t), t);
   };
   auto reais = [&](const Entrada& e) {
     std::vector<double> v;
     if (e.tipo != 12 || e.qtd > 1024) return v;
-    for (std::uint32_t i = 0; i < e.qtd; ++i) {
-      auto d = L.real(e.posValor + std::uint64_t(i) * 8);
+    for (std::uint64_t i = 0; i < e.qtd; ++i) {
+      auto d = L.real(e.posValor + i * 8);
       if (!d) return std::vector<double>{};
       v.push_back(*d);
     }

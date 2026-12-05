@@ -35,7 +35,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   histórico e linha de comando, abrir e salvar DXF, e exportar a folha em PDF, SVG ou PNG (Ctrl+P ou
   EXPORTAR): folhas A4 a A0 (NBR 10068), orientação automática, escala ajustada ou 1:N, desenho inteiro
   ou a vista da tela, cores ACI com a cor 7 em preto no papel.
-- **Imagens de fundo** (comando IMAGEM): TIFF, GeoTIFF, PNG e JPG, georreferenciadas pelas tags GeoTIFF
+- **Imagens de fundo** (comando IMAGEM): TIFF, GeoTIFF e BigTIFF, PNG e JPG, georreferenciadas pelas tags GeoTIFF
   (lidas pelo núcleo, sem biblioteca externa: escala e amarração, matriz com giro, PixelIsPoint, EPSG) ou
   pelo arquivo de mundo (.tfw, .jgw, .pgw, .wld). Pirâmide de resoluções para navegar rápido; entram
   também no PDF e no PNG exportados.
@@ -111,7 +111,7 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 
 1. Renderizador em GPU sobre QRhi.
 2. Mais edição: concordar e chanfrar polilinhas e arcos, alças nos objetos selecionados.
-3. Formatos: BigTIFF, ECW e mapas online;
+3. Formatos: ECW e mapas online;
    gravar a imagem de fundo no DXF (IMAGE); DWG pelo ODA (ver o plano).
 4. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
 5. Empacotar o ALVS Infra 0.3 como instalável para uso imediato enquanto o núcleo cresce.

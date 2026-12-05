@@ -51,12 +51,37 @@ TESTE("GeoTIFF: matriz de transformação com giro, e EPSG geográfico") {
   VERIFICA(c.geo->epsg == 4674 && epsgGeografico(4674) && !epsgGeografico(31983));
 }
 
-TESTE("TIFF: arquivos inválidos, cortados e BigTIFF dão erro claro, sem travar") {
+TESTE("BigTIFF (acima de 4 GB): little-endian com amarração e big-endian com matriz") {
+  const auto c = lerCabecalhoTiffArquivo(DADOS + "/geo_big.tif");
+  VERIFICA(c.ok && c.largura == 4 && c.altura == 3 && c.geo.has_value());
+  if (c.geo) {
+    PERTO(c.geo->a, 0.5, 0);
+    PERTO(c.geo->c, 500000.0, 0);
+    PERTO(c.geo->f, 9400000.0, 0);
+    VERIFICA(c.geo->epsg == 31983);
+  }
+  const auto m = lerCabecalhoTiffArquivo(DADOS + "/geo_big_mm.tif");
+  VERIFICA(m.ok && m.largura == 4 && m.geo.has_value());
+  if (m.geo) {
+    PERTO(m.geo->b, -2 * std::sin(geo::rad(30)), 1e-12);
+    PERTO(m.geo->f, 7000000.0, 0);
+    VERIFICA(m.geo->epsg == 4674);
+  }
+}
+
+TESTE("TIFF: arquivos inválidos e cortados dão erro claro, sem travar") {
   VERIFICA(!lerCabecalhoTiff(std::string_view("abc")).ok);
   VERIFICA(lerCabecalhoTiff(std::string_view("XX*\0\0\0\0\0", 8)).erro == "Não é um arquivo TIFF.");
-  VERIFICA(lerCabecalhoTiff(std::string_view("II+\0\x08\0\0\0", 8)).erro.find("BigTIFF") != std::string::npos);
+  VERIFICA(!lerCabecalhoTiff(std::string_view("II+\0\x08\0\0\0", 8)).ok);              // BigTIFF sem diretório
+  VERIFICA(lerCabecalhoTiff(std::string_view("II+\0\x04\0\0\0", 8)).erro == "Cabeçalho BigTIFF inválido.");
   // Deslocamento do diretório apontando para fora do arquivo.
   VERIFICA(!lerCabecalhoTiff(std::string_view("II*\0\xff\xff\0\0", 8)).ok);
+  // Arquivos reais cortados em todos os tamanhos: sem leitura além do fim (TIFF e BigTIFF).
+  for (const char* nome : {"/geo_big.tif", "/geo_big_mm.tif"}) {
+    std::ifstream f(DADOS + nome, std::ios::binary);
+    const std::string tudo((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    for (size_t k = 0; k < tudo.size(); ++k) lerCabecalhoTiff(std::string_view(tudo.data(), k));
+  }
   // Arquivo real cortado pela metade: sem leitura além do fim.
   std::ifstream f(DADOS + "/geo_area.tif", std::ios::binary);
   std::string tudo((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
