@@ -458,3 +458,48 @@ TESTE("TABELAPONTOS: grade com título, cabeçalho e uma linha por ponto; U desf
   for (const auto& m : s.consumirMensagens()) uso |= m.find("Use TABELAPONTOS") != std::string::npos;
   VERIFICA(uso);
 }
+
+TESTE("GRADE: moldura arredondada ao intervalo, rótulos E/N, cruzetas ou linhas; U desfaz") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Linha{{1012, 2003}, {1188, 2121}, 0, 0}});
+  const size_t antes = d.entidades().size();
+  s.selecionarTudo();
+  s.texto("GRADE 50");
+  // Moldura de 1000 a 1200 (4 colunas) por 2000 a 2150 (3 linhas): 3 × 2 cruzetas internas.
+  size_t tracos = 0, rotE = 0, rotN = 0;
+  const doc::Polilinha* mold = nullptr;
+  for (const auto& e : d.entidades()) {
+    if (e.camada != "GRADE COORDENADAS") continue;
+    if (std::holds_alternative<doc::Linha>(e.g)) ++tracos;
+    if (const auto* pl = std::get_if<doc::Polilinha>(&e.g)) mold = pl;
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) {
+      rotE += t->conteudo.rfind("E ", 0) == 0;
+      if (t->conteudo.rfind("N ", 0) == 0) { ++rotN; PERTO(t->rotacao, 90.0, 1e-12); }
+    }
+  }
+  VERIFICA(mold && mold->fechada);
+  if (mold) {
+    PERTO(mold->v[0].x, 1000.0, 1e-9);
+    PERTO(mold->v[0].y, 2000.0, 1e-9);
+    PERTO(mold->v[2].x, 1200.0, 1e-9);
+    PERTO(mold->v[2].y, 2150.0, 1e-9);
+  }
+  VERIFICA(tracos == 3 * 2 * 2);
+  VERIFICA(rotE == 5 * 2);
+  VERIFICA(rotN == 4 * 2);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == antes);
+  s.selecionarTudo();
+  s.texto("GRADE 50 L");
+  size_t linhas = 0;
+  for (const auto& e : d.entidades()) linhas += e.camada == "GRADE COORDENADAS" && std::holds_alternative<doc::Linha>(e.g);
+  VERIFICA(linhas == 3 + 2);  // linhas internas
+  s.texto("U");
+  s.consumirMensagens();
+  s.texto("GRADE x");
+  bool uso = false;
+  for (const auto& m : s.consumirMensagens()) uso |= m.find("Use GRADE") != std::string::npos;
+  VERIFICA(uso);
+  VERIFICA(d.entidades().size() == antes);
+}

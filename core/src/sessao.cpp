@@ -1,6 +1,7 @@
 #include "alvs/comandos/sessao.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <limits>
 #include <cstdio>
@@ -389,6 +390,20 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   }
   canto_.reset();
   if (id == "hachura" && !ajustarHachura(args)) return;
+  if (id == "grade") {
+    gradeIntervalo = 0;
+    gradeLinhas = false;
+    bool ok = args.size() <= 2;
+    for (const auto& a : args) {
+      std::string m;
+      for (char c : a) m += char(std::toupper(static_cast<unsigned char>(c)));
+      if (m == "L") gradeLinhas = true;
+      else if (m == "C") gradeLinhas = false;
+      else if (const double d = numeroDigitado(a); d > 0) gradeIntervalo = d;
+      else ok = false;
+    }
+    if (!ok) { escrever("Use GRADE [intervalo] [C = cruzetas | L = linhas]. Ex.: GRADE 50 L (sem intervalo, escolhe um redondo)."); return; }
+  }
   if (id == "tabelapontos") {
     tabelaAltura = 0;
     if (args.size() > 1 || (args.size() == 1 && !(numeroDigitado(args[0]) > 0))) {
@@ -557,7 +572,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "rotulos" || id == "tabelapontos";
+         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "rotulos" || id == "tabelapontos" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -630,6 +645,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "memorial") { gerarMemorial(); return; }
   if (atual_ == "rotulos") { rotularPontos(); return; }
   if (atual_ == "tabelapontos") { tabelaPontos(); return; }
+  if (atual_ == "grade") { gradeCoordenadas(); return; }
   if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume" || atual_ == "perfil" || atual_ == "secoes") { gerarSuperficie(); return; }
   if (atual_ == "matriz") {
     etapa_ = Etapa::Matriz;
@@ -1278,6 +1294,66 @@ void Sessao::gerarMemorial() {
   if (c.autoIntersecoes) escrever("Aviso: o perímetro se cruza (" + std::to_string(c.autoIntersecoes) + " cruzamentos); confira os vértices.");
   if (fechadas > 1) escrever("Havia mais de uma polilinha fechada selecionada; o memorial é só da primeira.");
   pedir(Pedido::SalvarMemorial);
+  encerrar();
+}
+
+void Sessao::gradeCoordenadas() {
+  geo::Caixa cx;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id)) cx.incluir(doc::caixa(e->g));
+  const double w = cx.max.x - cx.min.x, hgt = cx.max.y - cx.min.y, maior = std::max(w, hgt);
+  if (!(maior > 0)) { escrever("A seleção não tem extensão: selecione objetos que ocupem uma área."); encerrar(); return; }
+  double passo = gradeIntervalo;
+  if (!(passo > 0)) {
+    // Passo redondo (1, 2 ou 5 × 10^k) com umas 4 a 10 divisões no lado maior.
+    passo = std::pow(10.0, std::floor(std::log10(maior / 4)));
+    for (double m : {1.0, 2.0, 5.0, 10.0}) if (maior / (passo * m) <= 10) { passo *= m; break; }
+  }
+  const double x0 = std::floor(cx.min.x / passo) * passo, x1 = std::ceil(cx.max.x / passo) * passo;
+  const double y0 = std::floor(cx.min.y / passo) * passo, y1 = std::ceil(cx.max.y / passo) * passo;
+  const double nx = std::round((x1 - x0) / passo), ny = std::round((y1 - y0) / passo);
+  if (nx * ny > 40000) { escrever("Intervalo pequeno demais para esta área (mais de 40.000 cruzamentos); use um maior."); encerrar(); return; }
+  const double h = std::max(passo / 12, 0.05);  // altura do texto
+  const int casas = passo < 1 ? 2 : 0;
+  doc_.iniciar("Grade de coordenadas");
+  if (!doc_.camada("GRADE COORDENADAS")) doc_.definirCamada(doc::Camada{"GRADE COORDENADAS", 8});
+  auto add = [&](doc::Geometria g) {
+    doc::Entidade e;
+    e.camada = "GRADE COORDENADAS";
+    e.g = std::move(g);
+    ultimaCriada_ = doc_.adicionar(std::move(e));
+  };
+  doc::Polilinha moldura;
+  moldura.v = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+  moldura.bulge.assign(4, 0.0);
+  moldura.fechada = true;
+  add(moldura);
+  for (int i = 0; i <= int(nx); ++i) {
+    const double x = x0 + passo * i;
+    if (gradeLinhas && i > 0 && i < int(nx)) add(doc::Linha{{x, y0}, {x, y1}, 0, 0});
+    add(doc::Texto{{x - h * 0.4, y0 - h * 1.5}, h, 0, "E " + nf(x, casas)});
+    add(doc::Texto{{x - h * 0.4, y1 + h * 0.5}, h, 0, "E " + nf(x, casas)});
+  }
+  for (int j = 0; j <= int(ny); ++j) {
+    const double y = y0 + passo * j;
+    if (gradeLinhas && j > 0 && j < int(ny)) add(doc::Linha{{x0, y}, {x1, y}, 0, 0});
+    add(doc::Texto{{x0 - h * 0.5, y - h * 0.4}, h, 90, "N " + nf(y, casas)});
+    add(doc::Texto{{x1 + h * 1.5, y - h * 0.4}, h, 90, "N " + nf(y, casas)});
+  }
+  size_t cruzetas = 0;
+  if (!gradeLinhas) {
+    const double c = h * 1.5;  // meia cruzeta
+    for (int i = 1; i < int(nx); ++i)
+      for (int j = 1; j < int(ny); ++j) {
+        const double x = x0 + passo * i, y = y0 + passo * j;
+        add(doc::Linha{{x - c, y}, {x + c, y}, 0, 0});
+        add(doc::Linha{{x, y - c}, {x, y + c}, 0, 0});
+        ++cruzetas;
+      }
+  }
+  doc_.confirmar();
+  escrever("Grade de " + nf(passo, casas) + " m (" + nf(nx, 0) + " × " + nf(ny, 0) + " quadros" +
+           (gradeLinhas ? ", em linhas" : ", " + std::to_string(cruzetas) + " cruzetas") + ") na camada GRADE COORDENADAS.");
   encerrar();
 }
 

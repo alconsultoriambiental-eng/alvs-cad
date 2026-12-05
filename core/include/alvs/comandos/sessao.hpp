@@ -93,6 +93,9 @@ class Sessao {
   double rotulosAltura = 0;
   /// TABELAPONTOS: altura do texto da tabela (0 = automática).
   double tabelaAltura = 0;
+  /// GRADE: intervalo (0 = automático) e se desenha linhas inteiras em vez de cruzetas.
+  double gradeIntervalo = 0;
+  bool gradeLinhas = false;
   /// Prévia da cota com o cursor na posição da linha de cota (depois das duas origens).
   std::vector<doc::Geometria> previaCota(geo::Vec2 cursor) const;
   /// Camada e cor dos objetos novos (comandos LA A nome e COR n).
@@ -123,6 +126,7 @@ class Sessao {
   void gerarSuperficie();
   void rotularPontos();
   void tabelaPontos();
+  void gradeCoordenadas();
   bool ajustarHachura(const std::vector<std::string>& args);
   void aplicarEdicao(const doc::Afim& t, bool copiar, const char* nome);
   void pontoEdicao(geo::Vec2 p);
