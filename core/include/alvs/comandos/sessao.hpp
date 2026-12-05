@@ -12,6 +12,7 @@
 #include "alvs/documento/aderencia.hpp"
 #include "alvs/documento/alcas.hpp"
 #include "alvs/documento/cotas.hpp"
+#include "alvs/documento/hachura.hpp"
 #include "alvs/documento/operacoes.hpp"
 #include "alvs/geodesia/utm.hpp"
 
@@ -76,6 +77,7 @@ class Sessao {
   geodesia::Hemisferio hemisferio = geodesia::Hemisferio::Sul;
   /// Estilo das cotas (DIMSCALE muda a escala; DIMDEC as casas decimais).
   doc::EstiloCota estiloCota;
+  doc::EstiloHachura estiloHachura;
   /// Prévia da cota com o cursor na posição da linha de cota (depois das duas origens).
   std::vector<doc::Geometria> previaCota(geo::Vec2 cursor) const;
   /// Camada e cor dos objetos novos (comandos LA A nome e COR n).
@@ -100,6 +102,8 @@ class Sessao {
   void comecarEdicao();
   void quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2);
   void unirSelecao();
+  void hachurarSelecao();
+  bool ajustarHachura(const std::vector<std::string>& args);
   void aplicarEdicao(const doc::Afim& t, bool copiar, const char* nome);
   void pontoEdicao(geo::Vec2 p);
   std::optional<doc::Id> objetoEm(geo::Vec2 p) const;

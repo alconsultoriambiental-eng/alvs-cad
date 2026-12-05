@@ -77,6 +77,7 @@ const std::vector<Comando>& comandos() {
       {"quebrar", {"BR", "BREAK", "QUEBRAR", "INTERROMPER"}, "Quebrar um objeto entre dois pontos (@ no segundo = quebra no ponto)"},
       {"quebrarponto", {"BREAKATPOINT", "QUEBRARPONTO", "QP"}, "Quebrar um objeto em dois, num ponto"},
       {"unir", {"J", "JOIN", "UNIR", "JUNTAR"}, "Unir linhas, arcos e polilinhas que se tocam pelas pontas"},
+      {"hachura", {"H", "HATCH", "BH", "BHATCH", "HACHURA", "HACHURAR"}, "Hachurar contornos fechados selecionados (H ângulo espaçamento X/S; ilhas ficam vazias)"},
       {"zoom", {"Z", "ZOOM"}, "Z E enquadra tudo; Z + aproxima; Z - afasta"},
       {"desfazer", {"U", "UNDO", "DESFAZER"}, "Desfazer a última alteração (Ctrl+Z)"},
       {"refazer", {"REDO", "REFAZER"}, "Refazer o que foi desfeito (Ctrl+Y)"},
