@@ -85,6 +85,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     com saldo e a cota de equilíbrio (corte = aterro); VOLUME sem cota usa a de equilíbrio.
   - LandXML 1.2 (.xml), o formato de troca do Civil 3D: IMPORTAR lê CgPoints e vértices de superfícies (pés viram
     metros); EXPGIS grava os pontos (selecionados ou todos) e a superfície TIN com o EPSG do fuso.
+  - Exportar pontos (.csv PNEZD: ponto, norte, este, cota, descrição) em Arquivo > Exportar GIS ou com
+    `--exportar pontos.csv`: os pontos selecionados ou todos, para coletora, GPS de RTK ou Civil 3D.
   - Perfil longitudinal (PERFIL exagero): selecione os pontos e o eixo (linha ou polilinha); desenha o terreno
     pela TIN com grade de cotas, estacas de 20 m e exagero vertical (padrão 10×), nas camadas PERFIL.
   - Seções transversais (SECOES meia-largura intervalo exagero): perpendiculares ao eixo a cada intervalo e no fim,
