@@ -2252,3 +2252,21 @@ TESTE("Sessão: U dentro de L, PL e AREA desfaz só o último ponto e continua n
   VERIFICA(contem(s.consumirMensagens(), "Primeiro ponto desfeito."));
   s.cancelar();
 }
+
+TESTE("Sess\xC3\xA3o: CAMADAOBJ torna atual a camada do objeto clicado") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("LA S LOTES");  // cria e torna atual
+  s.texto("L");
+  s.ponto({0, 0});
+  s.ponto({10, 0});
+  s.texto("");
+  s.texto("LA S 0");
+  VERIFICA(s.camadaAtual == "0");
+  s.texto("CAMADAOBJ");
+  s.ponto({20, 20});  // fora: continua esperando
+  VERIFICA(s.camadaAtual == "0");
+  s.ponto({5, 0});
+  VERIFICA(s.camadaAtual == "LOTES");
+  VERIFICA(d.entidades().size() == 1);
+}

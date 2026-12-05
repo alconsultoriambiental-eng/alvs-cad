@@ -157,6 +157,7 @@ const std::vector<Comando>& comandos() {
       {"semelhantes", {"SEMELHANTES", "SELECTSIMILAR", "SELSEMELHANTES", "SS"}, "Clique num objeto: seleciona todos do mesmo tipo e da mesma camada"},
       {"isolar", {"ISOLAR", "LAYISO", "ISOLARCAMADA"}, "Deixa vis\xC3\xADveis s\xC3\xB3 as camadas dos objetos selecionados (DESISOLAR volta)"},
       {"desisolar", {"DESISOLAR", "LAYUNISO"}, "Religa as camadas que o ISOLAR desligou"},
+      {"camadaobj", {"CAMADAOBJ", "LAYMCUR", "CAMADADOOBJETO"}, "Torna atual a camada do objeto clicado"},
       {"camada", {"LA", "LAYER", "CAMADA", "CAMADAS"}, "Camadas: lista; N cria, A torna atual, COR, DESL/LIG, TRAVA/DESTRAVA, PARA (move os selecionados)"},
       {"dividirarea", {"DIVIDIRAREA", "DESMEMBRAR", "SPLITAREA"}, "Divide um lote por uma reta paralela à direção dada, deixando a área pedida de um lado (DIVIDIRAREA m²)"},
       {"alinhar", {"AL", "ALIGN", "ALINHAR"}, "Move e gira (e, se quiser, escala) por dois pares de pontos: origem e destino"},
