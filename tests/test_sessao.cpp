@@ -2429,3 +2429,36 @@ TESTE("Sess\xC3\xA3o: SELCAMADA seleciona os objetos da camada e o pr\xC3\xB3xim
   s.texto("SELCAMADA NADA");
   VERIFICA(s.selecao().empty());
 }
+
+TESTE("Sess\xC3\xA3o: SELTIPO seleciona por tipo e, com sele\xC3\xA7\xC3\xA3o feita, filtra dentro dela") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("LA S LOTES");
+  s.texto("TEXTO");
+  s.ponto({0, 0});
+  s.texto("Lote 1");
+  s.texto("");
+  s.texto("L");
+  s.ponto({0, 5});
+  s.ponto({10, 5});
+  s.texto("");
+  s.texto("LA S RUAS");
+  s.texto("TEXTO");
+  s.ponto({0, 20});
+  s.texto("Rua A");
+  s.texto("");
+  VERIFICA(d.entidades().size() == 3);
+  s.texto("SELTIPO TEXTOS");
+  VERIFICA(s.selecao().size() == 2);
+  s.texto("SELCAMADA LOTES");
+  s.texto("SELTIPO texto");  // filtra: só o texto de LOTES
+  VERIFICA(s.selecao().size() == 1);
+  s.texto("E");
+  VERIFICA(d.entidades().size() == 2);
+  for (const auto& e : d.entidades()) {
+    const auto* t = std::get_if<doc::Texto>(&e.g);
+    VERIFICA(!t || t->conteudo == "Rua A");
+  }
+  s.texto("SELTIPO NADA");
+  VERIFICA(s.selecao().empty());
+}

@@ -165,6 +165,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     atual a camada do objeto clicado; DESLIGARCAMADA (LAYOFF) e TRAVARCAMADA (LAYLCK) desligam ou travam a camada
     de cada objeto clicado; LIGARCAMADAS (LAYON) e DESTRAVARCAMADAS ligam ou destravam todas de uma vez;
     SELCAMADA nome seleciona todos os objetos de uma camada para o próximo comando;
+    SELTIPO tipo (LINHA, POLILINHA, CIRCULO, ARCO, TEXTO, PONTO) seleciona por tipo, ou filtra a seleção já feita;
     LIMPARCAMADAS (PURGE) apaga as camadas sem nenhum objeto (menos a 0 e a atual).
   - Selecionar semelhantes (SS/SELECTSIMILAR): clique num objeto e ficam selecionados todos do mesmo tipo e da
     mesma camada (por exemplo todas as árvores), prontos para o próximo comando (apagar, mover, mudar a cor...).
