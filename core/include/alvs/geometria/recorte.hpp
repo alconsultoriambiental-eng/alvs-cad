@@ -4,6 +4,7 @@
 // As coordenadas viram inteiros com passo de 0,1 mm a partir de uma origem local, então UTM
 // (milhões de metros) não perde precisão.
 
+#include <utility>
 #include <vector>
 
 #include "alvs/geometria/analitica.hpp"
@@ -32,6 +33,12 @@ Aneis afastar(const Aneis& poligonos, double d);
 /// não está cercado. Pontas que não se tocam por menos de `2 × folga` contam como fechadas; os vértices
 /// do resultado que caem a menos de 3 × folga de um vértice das linhas ficam exatamente nele.
 Aneis regiaoFechadaEm(const Aneis& linhas, Vec2 p, double folga = 0.002);
+
+/// Divide o polígono por uma reta paralela a a→b de modo que o lado do ponto `lado` fique com `area`.
+/// Devolve {parte com a área pedida, resto}; vazio se a área não cabe (≤ 0 ou ≥ a área do polígono).
+/// `deslocamento` (opcional) recebe a distância da reta de corte à reta a→b, com sinal.
+std::pair<Aneis, Aneis> dividirPorArea(const std::vector<Vec2>& poligono, Vec2 a, Vec2 b, Vec2 lado, double area,
+                                       double* deslocamento = nullptr);
 
 /// Área do conjunto (externos menos buracos).
 double areaAneis(const Aneis& a);

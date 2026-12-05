@@ -1151,3 +1151,31 @@ TESTE("Sessão: ALINHAR move, gira e escala por dois pares de pontos; U desfaz")
   VERIFICA(!s.emComando());
   PERTO(std::get<doc::Linha>(d.entidades()[0].g).b.x, 15.0, 1e-9);
 }
+
+TESTE("Sessão: DIVIDIRAREA separa a área pedida por reta paralela; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "LOTES", 3, doc::Polilinha{{{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {0, 0, 0, 0}, true, 0}});
+  s.texto("DIVIDIRAREA");
+  VERIFICA(contem(s.consumirMensagens(), "Use DIVIDIRAREA"));
+  s.texto("DIVIDIRAREA 2500");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 0");
+  s.texto("100 0");
+  s.texto("50 10");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Dividido: 2.500,00 m\xC2\xB2 + 7.500,00 m\xC2\xB2 (total 10.000,00 m\xC2\xB2); corte a 75,000 m"));  // o lado clicado (em cima) fica com 2.500
+  VERIFICA(d.entidades().size() == 2);
+  for (const auto& e : d.entidades()) VERIFICA(e.camada == "LOTES" && e.cor == 3);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 1);
+  s.texto("DIVIDIRAREA 20000");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 0");
+  s.texto("100 0");
+  s.texto("50 10");
+  VERIFICA(contem(s.consumirMensagens(), "precisa ser menor"));
+  VERIFICA(d.entidades().size() == 1);
+}

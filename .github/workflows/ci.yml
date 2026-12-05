@@ -232,6 +232,9 @@ jobs:
           # Alinhar: a linha (0,0)-(10,0) vai para (100,100)-(100,120), girada e escalada.
           "$APP" --executar "L|0 0|10 0||AL|T||0 0|100 100|10 0|100 120|S" --salvar al.alvs
           grep -q '^LINHA	0	256	100	100	100	120	' al.alvs
+          # Dividir área: o quadrado de 100 x 100 vira dois lotes (2.500 e 7.500 m²).
+          "$APP" --executar "PL|0 0|100 0|100 100|0 100|F|DIVIDIRAREA 2500|T||0 0|100 0|50 10" --salvar div.alvs
+          test "$(grep -c '^POLI' div.alvs)" = 2
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

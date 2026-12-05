@@ -89,3 +89,25 @@ TESTE("Recorte: região fechada por linhas em volta de um ponto (contorno), com 
   VERIFICA(r.size() == 1 && r[0].size() == 4);
   PERTO(geo::areaAneis(r), 600.0, 1e-6);
 }
+
+TESTE("Recorte: dividir polígono por área com reta paralela (desmembramento)") {
+  const std::vector<geo::Vec2> q{{0, 0}, {100, 0}, {100, 100}, {0, 100}};
+  double t = 0;
+  auto [parte, resto] = geo::dividirPorArea(q, {0, 0}, {1, 0}, {50, -1}, 2500, &t);
+  PERTO(geo::areaAneis(parte), 2500.0, 0.05);
+  PERTO(geo::areaAneis(resto), 7500.0, 0.05);
+  PERTO(std::abs(t), 25.0, 1e-6);  // corte em y = 25
+  // Lado oposto: a área fica em cima.
+  auto [cima, baixo] = geo::dividirPorArea(q, {0, 0}, {1, 0}, {50, 200}, 1000);
+  PERTO(geo::areaAneis(cima), 1000.0, 0.05);
+  double ymin = 1e300;
+  for (const auto& p : cima[0]) ymin = std::min(ymin, p.y);
+  PERTO(ymin, 90.0, 1e-3);
+  // Polígono em L (côncavo), corte vertical: a parte da esquerda com 3000 m².
+  const std::vector<geo::Vec2> l{{0, 0}, {100, 0}, {100, 20}, {20, 20}, {20, 100}, {0, 100}};
+  auto [esq, dir] = geo::dividirPorArea(l, {0, 0}, {0, 1}, {-5, 0}, 3000);
+  PERTO(geo::areaAneis(esq), 3000.0, 0.05);
+  PERTO(geo::areaAneis(esq) + geo::areaAneis(dir), 3600.0, 0.05);
+  // Área impossível.
+  VERIFICA(geo::dividirPorArea(q, {0, 0}, {1, 0}, {0, -1}, 20000).first.empty());
+}
