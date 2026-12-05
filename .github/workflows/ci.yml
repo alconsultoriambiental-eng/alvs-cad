@@ -167,10 +167,15 @@ jobs:
           # Editar texto.
           "$APP" --executar "TEXTO 2|0 0|Velho||ED|0.2 0.2|Novo|" --salvar ed.alvs
           grep -q 'Novo' ed.alvs
-          ! grep -q 'Velho' ed.alvs
+          if grep -q 'Velho' ed.alvs; then exit 1; fi
           # Elipse.
           "$APP" --executar "EL|0 0|30 0|10" --salvar elipse.dxf
           grep -q 'LWPOLYLINE' elipse.dxf
+          # --exportar com .dxf grava DXF; extensão desconhecida dá erro (não vira PDF).
+          "$APP" --executar "EL|0 0|30 0|10" --exportar exportado.dxf
+          grep -q 'LWPOLYLINE' exportado.dxf
+          if "$APP" --executar "EL|0 0|30 0|10" --exportar errado.abc; then exit 1; fi
+          test ! -e errado.abc
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

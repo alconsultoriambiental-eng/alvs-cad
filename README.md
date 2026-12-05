@@ -140,7 +140,8 @@ Sem Qt, o núcleo, os testes e a ferramenta de desempenho compilam normalmente (
 
 O aplicativo aceita, para testes automáticos:
 `"ALVS CAD" desenho.dxf --executar "L|0 0|@100<45|" --captura tela.png`, e também
-`--importar dados.shp`, `--imagem foto.tif`, `--salvar projeto.alvs` e `--exportar folha.pdf`.
+`--importar dados.shp`, `--imagem foto.tif`, `--salvar projeto.alvs` e `--exportar folha.pdf` (também .svg, .png,
+.dxf, .alvs e os formatos GIS; outra extensão dá erro).
 
 A integração contínua (GitHub Actions) compila e testa em Windows, macOS e Linux a cada envio e publica
 o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefatos.

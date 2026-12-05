@@ -3,6 +3,7 @@
 #include <QImageReader>
 #include <QTimer>
 #include <clocale>
+#include <cstdio>
 
 #include "janela.hpp"
 
@@ -13,8 +14,8 @@
 //   --memorial  onde gravar o memorial descritivo (.txt, e o quadro de vértices .csv ao lado) do comando MEMORIAL
 //   --importar  importa Shapefile, GeoJSON ou KML antes do roteiro
 //   --imagem    insere uma imagem de fundo (TIFF, GeoTIFF, PNG, JPG) antes do roteiro
-//   --exportar  grava o desenho numa folha A3 em PDF, SVG ou PNG, ou em Shapefile, GeoPackage, GeoJSON ou KML
-//               (pela extensão), e fecha
+//   --exportar  grava o desenho numa folha A3 em PDF, SVG ou PNG, em DXF ou .alvs, ou em Shapefile, GeoPackage,
+//               GeoJSON ou KML (pela extensão), e fecha; outra extensão dá erro, em vez de virar PDF
 int main(int argc, char** argv) {
   QApplication app(argc, argv);
   // O núcleo formata números por conta própria; a localidade C evita surpresas em bibliotecas de terceiros.
@@ -57,7 +58,13 @@ int main(int argc, char** argv) {
   if (!exportacao.isEmpty()) {
     const QString ext = QFileInfo(exportacao).suffix().toLower();
     const bool gis = ext == "shp" || ext == "geojson" || ext == "kml" || ext == "gpkg" || ext == "xml";
-    const bool ok = gis ? j.exportarGis(exportacao) : j.exportarDireto(exportacao);
+    const bool folha = ext == "pdf" || ext == "svg" || ext == "png";
+    const bool desenho = ext == "dxf" || ext == "alvs";  // o mesmo que --salvar
+    bool ok = false;
+    if (gis) ok = j.exportarGis(exportacao);
+    else if (folha) ok = j.exportarDireto(exportacao);
+    else if (desenho) ok = j.gravarEm(exportacao);
+    else std::fprintf(stderr, "Formato de exportação não reconhecido: .%s\n", qPrintable(ext));
     if (captura.isEmpty()) {
       j.descartarAlteracoes();
       return ok ? 0 : 3;
