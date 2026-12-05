@@ -204,6 +204,42 @@ TESTE("Sessão: RET desenha retângulo fechado por dois cantos, também com @lar
   VERIFICA(d.entidades().size() == 1);
 }
 
+TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("NUVEM");
+  s.ponto({20, 10});
+  s.ponto({0, 0});  // cantos em qualquer ordem
+  VERIFICA(d.entidades().size() == 1);
+  if (d.entidades().empty()) return;
+  const auto* pl = std::get_if<doc::Polilinha>(&d.entidades()[0].g);
+  VERIFICA(pl && pl->fechada);
+  if (!pl) return;
+  // Automático: arco de 2,5 (um quarto do lado menor) → 8 + 4 + 8 + 4 = 24 arcos.
+  VERIFICA(pl->v.size() == 24 && pl->bulge.size() == 24);
+  // Cada arco de 120° com corda 2,5 soma um segmento circular fora do retângulo.
+  const double r = 2.5 / (2 * std::sin(geo::PI / 3));
+  const double seg = r * r / 2 * (2 * geo::PI / 3 - std::sin(2 * geo::PI / 3));
+  PERTO(std::abs(doc::areaDe(d.entidades()[0].g)), 200 + 24 * seg, 1e-6);
+  VERIFICA(contem(s.consumirMensagens(), "24 arcos"));
+  // Comprimento digitado: 5 → 4 + 2 + 4 + 2 = 12 arcos; vale também para a próxima nuvem.
+  s.texto("NUVEM");
+  s.texto("5");
+  s.ponto({0, 0});
+  s.texto("@20 10");
+  VERIFICA(d.entidades().size() == 2);
+  if (d.entidades().size() == 2) {
+    const auto* p2 = std::get_if<doc::Polilinha>(&d.entidades()[1].g);
+    VERIFICA(p2 && p2->v.size() == 12);
+  }
+  VERIFICA(s.nuvemArco == 5);
+  s.texto("NUVEM");
+  s.ponto({0, 0});
+  s.ponto({5, 0});
+  VERIFICA(contem(s.consumirMensagens(), "sem largura ou sem altura"));
+  VERIFICA(d.entidades().size() == 2);
+}
+
 TESTE("Sessão: ARCO por três pontos, nos dois sentidos, e recusa pontos alinhados") {
   doc::Documento d;
   Sessao s(d);

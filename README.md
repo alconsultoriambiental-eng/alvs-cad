@@ -27,6 +27,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Texto (T/TEXTO altura rotação): uma ou mais linhas no ponto clicado, cada Enter desce uma linha (como o DTEXT);
     editar texto (ED/DDEDIT): clique no texto e digite o novo conteúdo;
     retângulo (REC/RET) por dois cantos, também com @largura altura.
+  - Nuvem de revisão (NUVEM/REVCLOUD): retângulo de arcos para fora por dois cantos, para marcar o que mudou na
+    prancha; digite um número antes do primeiro canto para mudar o comprimento do arco (0 = automático).
   - Círculo (C/CIRCLE) por centro e raio, ou pelas opções 2P (as duas pontas de um diâmetro) e 3P (três pontos).
   - U dentro da linha (L), da polilinha (PL) e da área (AREA) desfaz só o último ponto e continua no comando.
   - Polilinha com arcos (PL, depois A): cada ponto faz um arco tangente ao trecho anterior (como o PLINE do

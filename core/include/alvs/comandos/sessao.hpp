@@ -97,6 +97,7 @@ class Sessao {
   double alongarDelta = 0;
   /// POLIGONO: número de lados do polígono regular.
   int poligonoLados = 6;
+  double nuvemArco = 0;  ///< NUVEM: comprimento de cada arco; 0 = automático (um quarto do lado menor)
   /// DIVIDIR: em quantas partes; MEDIR: distância entre os pontos.
   int dividirPartes = 0;
   double medirDistancia = 0;

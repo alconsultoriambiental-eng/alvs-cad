@@ -298,6 +298,9 @@ jobs:
           # Estirar (STRETCH): a janela pega a ponta direita do retângulo, que anda 5 para a direita.
           "$APP" --executar "REC|0 0|10 5|S|8 -1|12 6|0 0|@5 0" --salvar s.alvs
           grep -q "$(printf '\t15\t0\t0\t15\t5\t')" s.alvs
+          # Nuvem de revisão com arco de 5 num retângulo 20 × 10: polilinha fechada de 12 arcos.
+          "$APP" --executar "NUVEM|5|0 0|20 10" --salvar nuv.alvs
+          grep -q "$(printf 'POLI\t0\t256\t1\t0\t12\t')" nuv.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
