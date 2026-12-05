@@ -140,6 +140,8 @@ std::string Sessao::aviso() const {
          : n == 1 ? "Canto oposto da janela:"
          : n == 2 ? "Ponto base:"
                   : "Segundo ponto (ou @dx dy):";
+  if (atual_ == "chamada")
+    return n == 0 ? "Ponta da seta (o que a chamada aponta):" : n == 1 ? "Onde fica o texto:" : "Texto da chamada (altura " + nf(textoAltura, 2) + "):";
   if (atual_ == "retangulo") return n == 0 ? "Primeiro canto:" : "Canto oposto (ou @largura altura):";
   if (atual_ == "texto") return n == 0 ? "Ponto de inserção do texto (altura " + nf(textoAltura, 2) + "):" : "Texto (Enter conclui; clique para mudar o ponto):";
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
@@ -156,7 +158,7 @@ bool Sessao::mostraElastico() const {
   if (pts_.empty()) return false;
   if (ehEdicao(atual_)) return etapa_ == Etapa::Pontos;
   return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" || atual_ == "arco" || atual_ == "poligono" || atual_ == "elipse" || atual_ == "rotcoord" || (atual_ == "cotaangular" && pts_.size() < 3) ||
-         atual_ == "esticar" || (atual_ == "estirar" && pts_.size() != 2) || ((atual_ == "cotalinear" || atual_ == "cotaalinhada") && pts_.size() == 1);
+         atual_ == "esticar" || (atual_ == "chamada" && pts_.size() == 1) || (atual_ == "estirar" && pts_.size() != 2) || ((atual_ == "cotalinear" || atual_ == "cotaalinhada") && pts_.size() == 1);
 }
 
 void Sessao::cancelar() {
@@ -342,6 +344,12 @@ void Sessao::texto(const std::string& entrada) {
       const double x = numeroDigitado(partes[0]), y = numeroDigitado(partes[1]), z = numeroDigitado(partes[2]);
       if (std::isfinite(x) && std::isfinite(y) && std::isfinite(z)) { criarPonto({x, y}, z); return; }
     }
+  }
+  if (atual_ == "chamada" && pts_.size() == 2) {
+    if (s.empty()) { escrever("Digite o texto da chamada (Esc cancela)."); return; }
+    criarChamada(s);
+    encerrar();
+    return;
   }
   if (atual_ == "texto" && pts_.size() == 1) {
     if (s.empty()) { encerrar(); return; }
@@ -877,6 +885,12 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   if (atual_ == "polilinha" || atual_ == "area") {
     if (!pts_.empty() && geo::quase(pts_.back(), p)) { escrever("O ponto coincide com o anterior."); return; }
     pts_.push_back(p);
+    return;
+  }
+  if (atual_ == "chamada") {
+    if (pts_.size() == 1 && geo::quase(pts_[0], p)) { escrever("O ponto coincide com a ponta da seta."); return; }
+    if (pts_.size() < 2) pts_.push_back(p);
+    else pts_[1] = p;  // clique antes de digitar muda o lugar do texto
     return;
   }
   if (atual_ == "texto") {
@@ -2129,6 +2143,33 @@ void Sessao::editarVertice(geo::Vec2 p, bool incluir) {
   escrever(std::string(incluir ? "V\xC3\xA9rtice inclu\xC3\xAD""do" : "V\xC3\xA9rtice tirado") + ": a polilinha tem agora " +
            std::to_string(novo->v.size()) + " v\xC3\xA9rtices" +
            (novo->fechada ? " e \xC3\xA1rea " + nf(std::abs(doc::areaDe(*novo)), 3) : "") + ".");
+}
+
+void Sessao::criarChamada(const std::string& conteudo) {
+  // Chamada (LEADER): seta fechada na ponta, linha até o cotovelo, patamar horizontal e o texto ao lado.
+  const geo::Vec2 ponta = pts_[0], cotovelo = pts_[1];
+  const double h = textoAltura;
+  const geo::Vec2 dir = geo::unitario(cotovelo - ponta), normal{-dir.y, dir.x};
+  const double comprSeta = std::min(h, geo::distancia(ponta, cotovelo) / 2), meiaLargura = comprSeta / 6;
+  const geo::Vec2 baseSeta = ponta + dir * comprSeta;
+  const double lado = cotovelo.x >= ponta.x ? 1 : -1;  // o patamar segue para o lado em que está o texto
+  const geo::Vec2 fimPatamar = cotovelo + geo::Vec2{lado * h, 0};
+  // Largura aproximada do texto (0,6 × altura por letra) para alinhar pela direita quando ele fica à esquerda.
+  size_t letras = 0;
+  for (unsigned char c : conteudo) letras += (c & 0xC0) != 0x80;
+  const double largura = 0.6 * h * double(letras);
+  const geo::Vec2 insercao = lado > 0 ? fimPatamar + geo::Vec2{0.5 * h, -0.5 * h} : fimPatamar + geo::Vec2{-0.5 * h - largura, -0.5 * h};
+  doc_.iniciar("Chamada");
+  auto adicionar = [&](doc::Geometria g) {
+    doc::Entidade e = novaEntidade();
+    e.g = std::move(g);
+    ultimaCriada_ = doc_.adicionar(std::move(e));
+  };
+  adicionar(doc::Polilinha{{ponta, baseSeta + normal * meiaLargura, baseSeta - normal * meiaLargura}, std::vector<double>(3, 0.0), true, 0});
+  adicionar(doc::Polilinha{{baseSeta, cotovelo, fimPatamar}, std::vector<double>(3, 0.0), false, 0});
+  adicionar(doc::Texto{insercao, h, 0, conteudo});
+  doc_.confirmar();
+  escrever("Chamada criada: " + conteudo);
 }
 
 void Sessao::quebrarNasIntersecoes() {

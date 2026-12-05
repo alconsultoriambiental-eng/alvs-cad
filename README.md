@@ -39,6 +39,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Quebrar nas interseções (QT/QUEBRARTODOS, ou BREAKALL): linhas, arcos e polilinhas abertas da seleção são
     quebrados onde se cruzam ou se tocam em T; bom para redes e antes do CONTORNO. Círculos e contornos fechados
     cortam os outros, mas ficam inteiros.
+  - Chamada (LE/LEADER/CHAMADA): clique na ponta da seta e onde fica o texto, e digite o texto; sai uma seta fechada
+    (proporção 1:3, como pede a NBR), a linha com patamar horizontal e o texto ao lado, na altura do comando TEXTO.
   - Matriz (AR/ARRAY): retangular (linhas, colunas e espaçamentos) e polar (centro, itens, ângulo).
   - Cotas (DLI/DIMLINEAR e DAL/DIMALIGNED) no estilo da NBR 10126: linhas de chamada afastadas, traços oblíquos e valor com vírgula decimal; DIMSCALE N ajusta à escala 1:N da folha e DIMDEC n às casas decimais.
   - Cota angular (DAN/DIMANGULAR): vértice, um ponto em cada lado e a posição do arco; cota o ângulo em que a posição está (até o replementar), em graus.

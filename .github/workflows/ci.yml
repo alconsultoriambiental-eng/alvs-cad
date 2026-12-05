@@ -256,6 +256,10 @@ jobs:
           # Altura de texto: o texto de altura 1 passa a 3, no mesmo lugar.
           "$APP" --executar "TEXTO 1|0 0|Lote||ALTURATEXTO 3|T|" --salvar at.alvs
           grep -q "$(printf 'TEXTO\t0\t256\t0\t0\t3\t0\tLote')" at.alvs
+          # Chamada (LEADER): seta, linha com patamar e o texto.
+          "$APP" --executar "LE|0 0|10 10|Marco M1" --salvar le.alvs
+          test "$(grep -c '^POLI' le.alvs)" = 2
+          grep -q 'Marco M1' le.alvs
           # Quebrar nas interseções: duas linhas em cruz viram quatro.
           "$APP" --executar "L|0 5|10 5||L|5 0|5 10||QT|T|" --salvar qt.alvs
           test "$(grep -c '^LINHA' qt.alvs)" = 4

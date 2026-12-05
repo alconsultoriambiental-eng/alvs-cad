@@ -64,6 +64,7 @@ const std::vector<Comando>& comandos() {
       {"escalagrafica", {"ESCALAGRAFICA", "EG", "BARRAESCALA", "SCALEBAR"}, "Escala gráfica (barra de 10 cm no papel) no ponto clicado (ESCALAGRAFICA escala)"},
       {"editartexto", {"ED", "DDEDIT", "TEXTEDIT", "EDITARTEXTO"}, "Trocar o conteúdo de um texto: clique nele e digite o novo"},
       {"estirar", {"S", "STRETCH", "ESTIRAR"}, "Esticar pela janela: o que ela pega estica, o que fica inteiro dentro anda (como o STRETCH)"},
+      {"chamada", {"CHAMADA", "LEADER", "LE", "MLEADER", "MLD"}, "Chamada com seta: ponta, lugar do texto e o texto (usa a altura do TEXTO)"},
       {"retangulo", {"REC", "RECTANG", "RECTANGLE", "RETANGULO", "RET"}, "Retângulo por dois cantos opostos (polilinha fechada)"},
       {"texto", {"T", "TEXT", "TEXTO", "DT", "DTEXT", "MT", "MTEXT"}, "Texto de uma ou mais linhas no ponto clicado (TEXTO altura rotação)"},
       {"distancia", {"DI", "DIST", "DISTANCIA"}, "Medir distância, azimute, rumo, Δx e Δy entre dois pontos"},
