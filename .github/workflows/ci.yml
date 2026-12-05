@@ -158,6 +158,9 @@ jobs:
           # Folha A3 com carimbo, exportada em PDF.
           "$APP" --executar "CARIMBO A3 1:1000|0 0" --exportar folha.pdf
           test -s folha.pdf
+          # Pontos digitados com cota.
+          "$APP" --executar "PONTO 50|10 10|20 20 51|" --salvar ponto.alvs
+          grep -q 'P2' ponto.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

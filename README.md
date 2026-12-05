@@ -55,6 +55,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     marcadas em planta e desenhadas em quadros à direita do desenho, com a cota do eixo em cada estaca.
   - Mapa de declividade (DECLIVIDADE aresta-máxima): triângulos da TIN nas camadas das classes de relevo da Embrapa
     (0-3, 3-8, 8-20, 20-45, 45-75, 75%+), com a área de cada classe e a área acima de 45° (APP de encosta).
+  - Ponto (PO/PONTO cota): pontos clicados ou digitados (x y, ou x y z com a cota), numerados P1, P2... a partir do
+    maior número já usado, prontos para TIN, rótulos e tabela.
   - Rótulos de pontos (ROTULOS altura): número, cota e descrição ao lado de cada ponto selecionado, nas camadas
     PONTOS NUMERO, PONTOS COTA e PONTOS DESCRICAO (desligue uma para esconder aquele rótulo).
   - Tabela de pontos (TABELAPONTOS altura): quadro com número, E, N, cota e descrição dos pontos selecionados,

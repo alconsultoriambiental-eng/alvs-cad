@@ -58,6 +58,7 @@ const std::vector<Comando>& comandos() {
       {"arco", {"A", "ARC", "ARCO"}, "Arco por três pontos: início, um ponto do arco e fim"},
       {"poligono", {"POL", "POLYGON", "POLIGONO"}, "Polígono regular inscrito: centro e um vértice (POLIGONO lados)"},
       {"carimbo", {"CARIMBO", "FOLHA", "MOLDURA", "LEGENDA", "TITLEBLOCK"}, "Folha ABNT (A0 a A4) com margens da NBR 10068 e carimbo, na escala 1:N, a partir do canto inferior esquerdo (CARIMBO A3 1000)"},
+      {"ponto", {"PO", "POINT", "PONTO"}, "Ponto de levantamento clicado ou digitado (x y ou x y z), numerado P1, P2... (PONTO cota)"},
       {"retangulo", {"REC", "RECTANG", "RECTANGLE", "RETANGULO", "RET"}, "Retângulo por dois cantos opostos (polilinha fechada)"},
       {"texto", {"T", "TEXT", "TEXTO", "DT", "DTEXT", "MT", "MTEXT"}, "Texto de uma ou mais linhas no ponto clicado (TEXTO altura rotação)"},
       {"distancia", {"DI", "DIST", "DISTANCIA"}, "Medir distância, azimute, rumo, Δx e Δy entre dois pontos"},

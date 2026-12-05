@@ -454,3 +454,33 @@ TESTE("Sessão: CARIMBO desenha a folha ABNT na escala, com quadro, margens e ca
   VERIFICA(contem(s.consumirMensagens(), "Use CARIMBO"));
   VERIFICA(!s.emComando());
 }
+
+TESTE("Sessão: PONTO cria pontos numerados com cota, por clique, x y z ou relativo") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Ponto{{0, 0}, 5}, {{"PONTO", "P7"}, {"DESCRICAO", ""}}});
+  s.texto("PONTO 100");
+  s.ponto({10, 20});
+  s.texto("30 40 95,5");
+  s.texto("@5 0");
+  s.texto("");
+  VERIFICA(!s.emComando());
+  std::vector<std::pair<std::string, double>> pts;
+  for (const auto& e : d.entidades())
+    if (const auto* p = std::get_if<doc::Ponto>(&e.g)) pts.push_back({e.atributos.empty() ? "" : e.atributos[0].second, p->z});
+  VERIFICA(pts.size() == 4);
+  if (pts.size() == 4) {
+    VERIFICA(pts[1].first == "P8");
+    PERTO(pts[1].second, 100.0, 0);
+    VERIFICA(pts[2].first == "P9");
+    PERTO(pts[2].second, 95.5, 1e-12);
+    VERIFICA(pts[3].first == "P10");
+  }
+  if (const auto* p = std::get_if<doc::Ponto>(&d.entidades().back().g)) {
+    PERTO(p->p.x, 35.0, 1e-12);
+    PERTO(p->p.y, 40.0, 1e-12);
+  }
+  s.texto("PONTO abc");
+  VERIFICA(contem(s.consumirMensagens(), "Use PONTO"));
+  VERIFICA(!s.emComando());
+}
