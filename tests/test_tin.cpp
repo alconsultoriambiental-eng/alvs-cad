@@ -1,0 +1,187 @@
+// TIN de Delaunay e curvas de nível.
+
+#include <cmath>
+#include <cstdio>
+#include <map>
+#include <random>
+
+#include "alvs/comandos/sessao.hpp"
+#include "alvs/levantamento/pontos.hpp"
+#include "alvs/superficie/tin.hpp"
+#include "teste.hpp"
+
+using namespace alvs;
+
+namespace {
+bool noCirculo(geo::Vec2 a, geo::Vec2 b, geo::Vec2 c, geo::Vec2 p) {
+  // Estritamente dentro do círculo de a, b, c (anti-horário), com folga relativa.
+  const double ax = a.x - p.x, ay = a.y - p.y, bx = b.x - p.x, by = b.y - p.y, cx = c.x - p.x, cy = c.y - p.y;
+  const double det = (ax * ax + ay * ay) * (bx * cy - cx * by) - (bx * bx + by * by) * (ax * cy - cx * ay) +
+                     (cx * cx + cy * cy) * (ax * by - bx * ay);
+  return det > 1e-6;
+}
+}  // namespace
+
+TESTE("TIN: Delaunay de 400 pontos aleatórios em UTM — círculo vazio, anti-horário e 2n − h − 2 triângulos") {
+  std::mt19937 g(42);
+  std::uniform_real_distribution<double> ux(0, 500), uy(0, 300);
+  std::vector<geo::Vec2> p;
+  std::vector<double> z;
+  for (int i = 0; i < 400; ++i) {
+    p.push_back({541000 + ux(g), 9438000 + uy(g)});
+    z.push_back(50 + 0.01 * p.back().x);
+  }
+  const auto tin = superficie::triangular(p, z);
+  VERIFICA(tin.p.size() == 400);
+  // Euler: triângulos = 2n − h − 2, com h vértices na casca. Conta h pelas arestas usadas uma vez só.
+  std::map<std::pair<int, int>, int> uso;
+  for (const auto& t : tin.t)
+    for (int k = 0; k < 3; ++k) uso[{std::min(t[k], t[(k + 1) % 3]), std::max(t[k], t[(k + 1) % 3])}]++;
+  size_t h = 0;
+  for (const auto& [a, n] : uso) h += n == 1;
+  VERIFICA(tin.t.size() == 2 * 400 - h - 2);
+  size_t ruins = 0, horarios = 0;
+  for (const auto& t : tin.t) {
+    const auto a = tin.p[t[0]] - geo::Vec2{541000, 9438000}, b = tin.p[t[1]] - geo::Vec2{541000, 9438000},
+               c = tin.p[t[2]] - geo::Vec2{541000, 9438000};
+    if (geo::vetorial(b - a, c - a) <= 0) ++horarios;
+    for (const auto& q0 : tin.p) {
+      const auto q = q0 - geo::Vec2{541000, 9438000};
+      if (noCirculo(a, b, c, q)) ++ruins;
+    }
+  }
+  VERIFICA(horarios == 0);
+  VERIFICA(ruins == 0);
+}
+
+TESTE("TIN: grade regular (pontos cocirculares) e pontos colineares não quebram") {
+  std::vector<geo::Vec2> p;
+  std::vector<double> z;
+  for (int i = 0; i < 10; ++i)
+    for (int j = 0; j < 10; ++j) { p.push_back({double(i), double(j)}); z.push_back(0); }
+  const auto tin = superficie::triangular(p, z);
+  VERIFICA(tin.t.size() == 2 * 9 * 9);
+  double area = 0;
+  for (const auto& t : tin.t) area += geo::vetorial(tin.p[t[1]] - tin.p[t[0]], tin.p[t[2]] - tin.p[t[0]]) / 2;
+  PERTO(area, 81.0, 1e-9);
+  const auto linha = superficie::triangular({{0, 0}, {1, 1}, {2, 2}, {3, 3}}, {0, 0, 0, 0});
+  VERIFICA(linha.t.empty());
+  // Repetidos saem.
+  const auto rep = superficie::triangular({{0, 0}, {1, 0}, {0, 1}, {0, 0}}, {1, 2, 3, 9});
+  VERIFICA(rep.p.size() == 3 && rep.t.size() == 1);
+}
+
+TESTE("TIN: aresta máxima tira os triângulos compridos; cota interpolada no plano") {
+  std::vector<geo::Vec2> p = {{0, 0}, {10, 0}, {10, 10}, {0, 10}, {100, 5}};
+  std::vector<double> z = {100, 100.5, 100.7, 100.2, 105};
+  const auto todos = superficie::triangular(p, z);
+  const auto curtos = superficie::triangular(p, z, 20);
+  VERIFICA(todos.t.size() == 3 + 2 - 0 || todos.t.size() >= 3);
+  VERIFICA(curtos.t.size() == 2);
+  // Plano z = 100 + 0,05x + 0,02y: a cota em qualquer ponto interno é exata.
+  std::vector<double> zp;
+  for (const auto& q : p) zp.push_back(100 + 0.05 * q.x + 0.02 * q.y);
+  const auto plano = superficie::triangular(p, zp);
+  const auto c = superficie::cotaEm(plano, {3.3, 7.1});
+  VERIFICA(c.has_value());
+  if (c) PERTO(*c, 100 + 0.05 * 3.3 + 0.02 * 7.1, 1e-9);
+  VERIFICA(!superficie::cotaEm(plano, {-5, -5}));
+}
+
+TESTE("Curvas de nível num plano: retas, cota exata nos vértices, mestras a cada 5") {
+  std::mt19937 g(7);
+  std::uniform_real_distribution<double> u(0, 200);
+  std::vector<geo::Vec2> p = {{0, 0}, {200, 0}, {200, 200}, {0, 200}};
+  for (int i = 0; i < 300; ++i) p.push_back({u(g), u(g)});
+  std::vector<double> z;
+  for (const auto& q : p) z.push_back(100 + 0.05 * q.x + 0.02 * q.y);
+  const auto tin = superficie::triangular(p, z);
+  const auto cv = superficie::curvasDeNivel(tin, 1, 5);
+  // Níveis de 101 a 113: o 100 e o 114 só tocam um canto (um ponto, não uma linha).
+  VERIFICA(!cv.empty());
+  PERTO(cv.front().nivel, 101, 1e-12);
+  PERTO(cv.back().nivel, 113, 1e-12);
+  double erro = 0;
+  size_t trechos = 0;
+  for (const auto& c : cv) {
+    VERIFICA(c.mestra == (std::fmod(c.nivel, 5) == 0));
+    trechos += c.linhas.size();
+    for (const auto& l : c.linhas)
+      for (const auto& q : l) erro = std::max(erro, std::abs(100 + 0.05 * q.x + 0.02 * q.y - c.nivel));
+  }
+  PERTO(erro, 0, 1e-9);
+  // Num plano, cada nível é um único trecho contínuo.
+  size_t internos = 0;
+  for (const auto& c : cv) if (c.nivel > 100.5 && c.nivel < 113.5) internos += c.linhas.size() == 1;
+  VERIFICA(internos == 13);
+}
+
+TESTE("Curvas de nível num morro: curvas fechadas") {
+  std::vector<geo::Vec2> p;
+  std::vector<double> z;
+  for (int i = -10; i <= 10; ++i)
+    for (int j = -10; j <= 10; ++j) {
+      p.push_back({i * 5.0 + 0.3 * std::sin(j), j * 5.0 + 0.3 * std::cos(i)});
+      z.push_back(50 - 0.01 * (p.back().x * p.back().x + p.back().y * p.back().y));
+    }
+  const auto cv = superficie::curvasDeNivel(superficie::triangular(p, z), 5, 5);
+  bool fechada = false;
+  for (const auto& c : cv)
+    if (std::abs(c.nivel - 40) < 1e-9)
+      for (const auto& l : c.linhas) fechada |= l.size() > 3 && geo::quase(l.front(), l.back(), 1e-9);
+  VERIFICA(fechada);
+}
+
+TESTE("Curvas de nível passando exatamente pelos vértices (cotas inteiras) ficam contínuas") {
+  std::vector<geo::Vec2> p;
+  std::vector<double> z;
+  for (int i = 0; i <= 10; ++i)
+    for (int j = 0; j <= 10; ++j) { p.push_back({double(i), double(j) + 0.01 * i}); z.push_back(double(i)); }
+  const auto cv = superficie::curvasDeNivel(superficie::triangular(p, z), 1, 5);
+  for (const auto& c : cv) {
+    if (c.nivel < 0.5 || c.nivel > 9.5) continue;
+    VERIFICA(c.linhas.size() == 1);
+    if (c.linhas.size() == 1) {
+      double comp = 0;
+      for (size_t k = 1; k < c.linhas[0].size(); ++k) comp += geo::distancia(c.linhas[0][k - 1], c.linhas[0][k]);
+      PERTO(comp, 10.0, 1e-9);
+    }
+  }
+}
+
+TESTE("CURVAS e TIN pela linha de comando: camadas, cota nos atributos e desfazer") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  std::vector<levantamento::PontoLevantado> pts;
+  for (int i = 0; i <= 8; ++i)
+    for (int j = 0; j <= 8; ++j)
+      pts.push_back({std::to_string(i * 9 + j), 500000 + i * 10.0 + 0.1 * j, 9400000 + j * 10.0, 100 + i * 1.3 + j * 0.4, "TN"});
+  VERIFICA(levantamento::inserirPontos(d, pts) == pts.size());
+  const size_t antes = d.entidades().size();
+  s.selecionarTudo();
+  s.texto("CURVAS 0");  // intervalo zero: recusa
+  VERIFICA(d.entidades().size() == antes);
+  s.selecionarTudo();
+  s.texto("CURVAS 1 5");
+  size_t normais = 0, mestras = 0;
+  bool cotaOk = true;
+  for (const auto& e : d.entidades()) {
+    if (e.camada != "CURVAS" && e.camada != "CURVAS MESTRAS") continue;
+    const auto* pl = std::get_if<doc::Polilinha>(&e.g);
+    VERIFICA(pl != nullptr);
+    if (!pl) continue;
+    (e.camada == "CURVAS" ? normais : mestras)++;
+    cotaOk &= !e.atributos.empty() && e.atributos[0].first == "COTA";
+    if (e.camada == "CURVAS MESTRAS") cotaOk &= std::fmod(pl->elevacao, 5.0) == 0;
+  }
+  VERIFICA(cotaOk);
+  VERIFICA(mestras == 2);   // 105 e 110 (cotas de 100 a 113,6)
+  VERIFICA(normais + mestras == 13);  // 101 a 113
+  s.texto("U");
+  VERIFICA(d.entidades().size() == antes);
+  s.selecionarTudo();
+  s.texto("TIN");
+  size_t arestas = 0;
+  for (const auto& e : d.entidades()) arestas += e.camada == "TIN" && std::holds_alternative<doc::Linha>(e.g);
+  VERIFICA(arestas == 3 * 81 - 3 - 32);  // 3n − 3 − h, com h = 32 pontos no contorno
+}

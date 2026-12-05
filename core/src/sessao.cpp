@@ -7,6 +7,7 @@
 #include "alvs/comandos/entrada.hpp"
 #include "alvs/documento/aparar.hpp"
 #include "alvs/levantamento/memorial.hpp"
+#include "alvs/superficie/tin.hpp"
 #include "alvs/geometria/poligono.hpp"
 #include "alvs/texto/texto.hpp"
 
@@ -386,6 +387,7 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   }
   canto_.reset();
   if (id == "hachura" && !ajustarHachura(args)) return;
+  if ((id == "tin" || id == "curvas") && !ajustarSuperficie(id, args)) return;
   if (ehEdicao(id)) {
     atual_ = id;
     filtrarSelecao();
@@ -537,7 +539,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial";
+         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -608,6 +610,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "unir") { unirSelecao(); return; }
   if (atual_ == "hachura") { hachurarSelecao(); return; }
   if (atual_ == "memorial") { gerarMemorial(); return; }
+  if (atual_ == "tin" || atual_ == "curvas") { gerarSuperficie(); return; }
   if (atual_ == "matriz") {
     etapa_ = Etapa::Matriz;
     matriz_.passo = 0;
@@ -1255,6 +1258,87 @@ void Sessao::gerarMemorial() {
   if (c.autoIntersecoes) escrever("Aviso: o perímetro se cruza (" + std::to_string(c.autoIntersecoes) + " cruzamentos); confira os vértices.");
   if (fechadas > 1) escrever("Havia mais de uma polilinha fechada selecionada; o memorial é só da primeira.");
   pedir(Pedido::SalvarMemorial);
+  encerrar();
+}
+
+bool Sessao::ajustarSuperficie(const std::string& id, const std::vector<std::string>& args) {
+  // TIN [aresta máxima] · CURVAS [intervalo] [mestra a cada] [aresta máxima]
+  std::vector<double> v;
+  for (const auto& a : args) {
+    const double d = numeroDigitado(a);
+    if (!std::isfinite(d) || d < 0) {
+      escrever(id == "tin" ? "Use TIN [aresta máxima] (0 = sem limite)." : "Use CURVAS [intervalo] [mestra a cada] [aresta máxima]. Ex.: CURVAS 1 5 50");
+      return false;
+    }
+    v.push_back(d);
+  }
+  if (id == "tin") {
+    if (!v.empty()) tinArestaMaxima = v[0];
+  } else {
+    if (v.size() > 0) {
+      if (!(v[0] > 0)) { escrever("O intervalo das curvas precisa ser maior que zero."); return false; }
+      curvasIntervalo = v[0];
+    }
+    if (v.size() > 1) curvasMestra = int(std::lround(v[1]));
+    if (v.size() > 2) tinArestaMaxima = v[2];
+  }
+  return true;
+}
+
+void Sessao::gerarSuperficie() {
+  std::vector<geo::Vec2> p;
+  std::vector<double> z;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id))
+      if (const auto* q = std::get_if<doc::Ponto>(&e->g)) { p.push_back(q->p); z.push_back(q->z); }
+  if (p.size() < 3) { escrever("Selecione pelo menos três pontos com cota (importe com IMPORTAR um .csv de pontos)."); encerrar(); return; }
+  const auto tin = superficie::triangular(p, z, tinArestaMaxima);
+  if (tin.t.empty()) { escrever("Não deu para formar triângulos: os pontos estão alinhados ou a aresta máxima é pequena demais."); encerrar(); return; }
+  const std::string limite = tinArestaMaxima > 0 ? " (aresta máxima " + nf(tinArestaMaxima, 2) + ")" : "";
+  if (atual_ == "tin") {
+    const auto as = superficie::arestas(tin);
+    doc_.iniciar("TIN");
+    if (!doc_.camada("TIN")) doc_.definirCamada(doc::Camada{"TIN", 8});
+    for (const auto& a : as) {
+      doc::Entidade e;
+      e.camada = "TIN";
+      e.g = doc::Linha{tin.p[size_t(a[0])], tin.p[size_t(a[1])], tin.z[size_t(a[0])], tin.z[size_t(a[1])]};
+      ultimaCriada_ = doc_.adicionar(std::move(e));
+    }
+    doc_.confirmar();
+    escrever("TIN com " + std::to_string(tin.t.size()) + " triângulos e " + std::to_string(as.size()) + " arestas na camada TIN, de " +
+             std::to_string(tin.p.size()) + " pontos" + limite + ".");
+    encerrar();
+    return;
+  }
+  const auto cv = superficie::curvasDeNivel(tin, curvasIntervalo, curvasMestra);
+  if (cv.empty()) { escrever("Nenhuma curva: o intervalo é maior que o desnível do terreno."); encerrar(); return; }
+  size_t n = 0, mestras = 0;
+  doc_.iniciar("Curvas de nível");
+  if (!doc_.camada("CURVAS")) doc_.definirCamada(doc::Camada{"CURVAS", 9});
+  if (!doc_.camada("CURVAS MESTRAS")) doc_.definirCamada(doc::Camada{"CURVAS MESTRAS", 30});
+  for (const auto& c : cv) {
+    for (const auto& l : c.linhas) {
+      doc::Polilinha pl;
+      pl.v = l;
+      pl.elevacao = c.nivel;
+      if (pl.v.size() > 3 && geo::quase(pl.v.front(), pl.v.back(), 1e-9)) {
+        pl.v.pop_back();
+        pl.fechada = true;
+      }
+      pl.bulge.assign(pl.v.size(), 0.0);
+      doc::Entidade e;
+      e.camada = c.mestra ? "CURVAS MESTRAS" : "CURVAS";
+      e.g = std::move(pl);
+      e.atributos = {{"COTA", nf(c.nivel, 3)}};
+      ultimaCriada_ = doc_.adicionar(std::move(e));
+      ++n;
+    }
+    mestras += c.mestra;
+  }
+  doc_.confirmar();
+  escrever(std::to_string(cv.size()) + " curvas de nível a cada " + nf(curvasIntervalo, 2) + " m (de " + nf(cv.front().nivel, 2) + " a " +
+           nf(cv.back().nivel, 2) + "; " + std::to_string(mestras) + " mestras), em " + std::to_string(n) + " polilinhas com a cota" + limite + ".");
   encerrar();
 }
 
