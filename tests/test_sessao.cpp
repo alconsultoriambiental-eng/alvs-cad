@@ -1414,3 +1414,22 @@ TESTE("Sessão: LIST conta o arco da polilinha curva e mostra o total somado da 
   // 25,708 + 4 + 6,283 = 35,991; 39,270 + 3,142 = 42,412
   VERIFICA(contem(m, "Total: 3 objetos · comprimento somado 35,991 (3) · área somada 42,412 (2 contornos)"));
 }
+
+TESTE("Sessão: ALTURATEXTO muda só a altura dos textos selecionados; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Texto{{1, 2}, 1, 30, "Lote 1"}});
+  d.adicionar({0, "0", 256, doc::Texto{{5, 2}, 1, 0, "Lote 2"}});
+  d.adicionar({0, "0", 256, doc::Linha{{0, 0}, {10, 0}, 0, 0}});
+  s.texto("ALTURATEXTO");
+  VERIFICA(contem(s.consumirMensagens(), "Use ALTURATEXTO altura"));
+  VERIFICA(!s.emComando());
+  s.texto("ALTURATEXTO 2,5");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "2 textos passaram para a altura 2,500. 1 objeto(s)"));
+  const auto& t = std::get<doc::Texto>(d.entidades()[0].g);
+  VERIFICA(t.altura == 2.5 && t.rotacao == 30 && t.p.x == 1 && t.conteudo == "Lote 1");
+  s.texto("U");
+  VERIFICA(std::get<doc::Texto>(d.entidades()[1].g).altura == 1);
+}

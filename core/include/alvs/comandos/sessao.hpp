@@ -103,6 +103,8 @@ class Sessao {
   /// ESTACAS: distância entre estacas (20 m é o padrão das obras de estrada).
   double estacasIntervalo = 20;
   double simplificarTolerancia = 0.1;
+  /// ALTURATEXTO: nova altura dos textos selecionados.
+  double alturaTextoNova = 2.5;
   double dividirAreaAlvo = 0;
   /// FAIXA: distância para cada lado.
   double faixaDistancia = 0;
@@ -161,6 +163,7 @@ class Sessao {
   void alinhar(bool escalar);
   void copiarPropriedades(doc::Id modelo);
   void simplificarSelecao();
+  void mudarAlturaTextos();
   void criarContorno(geo::Vec2 p);
   void operacaoAreas(const std::string& op);
   std::optional<doc::Id> contornoNoPonto(geo::Vec2 p, const std::vector<doc::Id>& evitar) const;

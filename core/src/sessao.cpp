@@ -682,6 +682,11 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!(d > 0)) { escrever("Use DIVIDIRAREA \xC3\xA1rea em m\xC2\xB2. Ex.: DIVIDIRAREA 5000 (separa 0,5 ha do lote)."); return; }
     dividirAreaAlvo = d;
   }
+  if (id == "alturatexto") {
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
+    if (!(d > 0)) { escrever("Use ALTURATEXTO altura (a nova altura dos textos selecionados). Ex.: ALTURATEXTO 2,5"); return; }
+    alturaTextoNova = d;
+  }
   if (id == "simplificar") {
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
     if (!(d > 0)) { escrever("Use SIMPLIFICAR tolerância (quanto a linha pode se afastar). Ex.: SIMPLIFICAR 0,5"); return; }
@@ -1147,7 +1152,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1244,6 +1249,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "simplificar") { simplificarSelecao(); return; }
   if (atual_ == "vertices") { pontosNosVertices(); return; }
   if (atual_ == "duplicados") { apagarDuplicados(); return; }
+  if (atual_ == "alturatexto") { mudarAlturaTextos(); return; }
   if (atual_ == "faixa") { desenharFaixa(); return; }
   if (atual_ == "buffer") { desenharBuffer(); return; }
   if (atual_ == "grade") { gradeCoordenadas(); return; }
@@ -2076,6 +2082,28 @@ void Sessao::criarContorno(geo::Vec2 p) {
   escrever("Contorno com " + std::to_string(r[0].size()) + " v\xC3\xA9rtices: \xC3\xA1rea " + nf(geo::areaAneis(r), 2) + " m\xC2\xB2, per\xC3\xADmetro " +
            nf(perimetro, 2) + " m" +
            (r.size() > 1 ? " (" + std::to_string(r.size() - 1) + (r.size() == 2 ? " ilha descontada)." : " ilhas descontadas).") : "."));
+}
+
+void Sessao::mudarAlturaTextos() {
+  // Muda só a altura: o ponto de inserção e a rotação ficam (como o SCALETEXT do AutoCAD com base "Existente").
+  size_t n = 0, outros = 0;
+  doc_.iniciar("Altura do texto");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    const auto* t = e ? std::get_if<doc::Texto>(&e->g) : nullptr;
+    if (!t) { ++outros; continue; }
+    if (t->altura == alturaTextoNova) continue;
+    doc::Texto novo = *t;
+    novo.altura = alturaTextoNova;
+    doc_.substituir(id, novo);
+    ++n;
+  }
+  doc_.confirmar();
+  escrever(n == 0 ? "Nenhum texto mudou (j\xC3\xA1 estavam com altura " + nf(alturaTextoNova, 3) + " ou n\xC3\xA3o h\xC3\xA1 textos na sele\xC3\xA7\xC3\xA3o)."
+                  : std::to_string(n) + (n == 1 ? " texto passou" : " textos passaram") + " para a altura " + nf(alturaTextoNova, 3) + "." +
+                        (outros ? " " + std::to_string(outros) + " objeto(s) que n\xC3\xA3o s\xC3\xA3o texto ficaram como estavam." : ""));
+  selecao_.clear();
+  encerrar();
 }
 
 void Sessao::simplificarSelecao() {
