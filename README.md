@@ -24,6 +24,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     e polilinha com cantos vivos e trechos curvos.
   - Aparar (TRIM) linha, arco, círculo e polilinha, aberta ou fechada, com trechos curvos; estender (EXTEND)
     linha, arco e polilinha até o próximo objeto; concordar (FILLET) e chanfrar (CHAMFER) duas linhas.
+  - Camadas (LA): criar, tornar atual, cor, desligar, travar e mover os selecionados; COR para a cor dos
+    objetos novos ou dos selecionados. Nomes com acento, sem diferenciar maiúsculas.
   - Alças (grips) nos objetos selecionados: esticar extremos e vértices, mudar o raio, refazer o arco pelos
     três pontos, ou mover pelo meio ou pelo centro.
   - DXF: leitura de R12 a 2018 (LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE, TEXT, MTEXT e camadas,

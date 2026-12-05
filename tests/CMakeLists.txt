@@ -21,6 +21,7 @@ add_executable(alvs_testes
   test_aderencia.cpp
   test_licoes.cpp
   test_alcas.cpp
+  test_camadas.cpp
 )
 target_link_libraries(alvs_testes PRIVATE alvs_core)
 target_compile_definitions(alvs_testes PRIVATE ALVS_DADOS_TESTE="${CMAKE_CURRENT_SOURCE_DIR}/dados")

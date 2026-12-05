@@ -177,7 +177,8 @@ void Janela::depoisDoComando() {
 
 void Janela::atualizarEstado() {
   const size_t nsel = sessao_.selecao().size();
-  modos_->setText(QString("%1%2 objetos   ADERÊNCIA %3   ORTO %4")
+  modos_->setText(QString("CAMADA %1   %2%3 objetos   ADERÊNCIA %4   ORTO %5")
+                      .arg(QString::fromStdString(sessao_.camadaAtual))
                       .arg(nsel ? QString("%1 selecionados · ").arg(nsel) : QString())
                       .arg(doc_.tamanho())
                       .arg(sessao_.aderencia ? "lig" : "desl")

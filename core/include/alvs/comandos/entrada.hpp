@@ -23,7 +23,8 @@ const std::vector<Comando>& comandos();
 
 struct ComandoDigitado {
   std::string id;
-  std::vector<std::string> args;
+  std::vector<std::string> args;       ///< em maiúsculas e sem acentos (para comparar opções)
+  std::vector<std::string> originais;  ///< os mesmos argumentos como foram digitados (para nomes)
 };
 /// Primeira palavra digitada → comando (sem diferenciar maiúsculas nem acentos), ou nullopt.
 std::optional<ComandoDigitado> resolverComando(std::string_view texto);

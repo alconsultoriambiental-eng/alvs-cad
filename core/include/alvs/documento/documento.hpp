@@ -125,6 +125,9 @@ class Documento {
   Id carregar(Entidade e);
   bool remover(Id id);
   bool substituir(Id id, Geometria g);
+  /// Troca camada e cor do objeto (a geometria e os atributos ficam), dentro da transação.
+  bool mudarPropriedades(Id id, const std::string& camada, int cor);
+  /// Cria ou altera uma camada (nome, cor, visível, travada). Não entra no desfazer, mas conta como alteração.
   void definirCamada(const Camada& c);
   /// Esvazia o documento e o histórico (ao abrir outro arquivo).
   void limpar();
