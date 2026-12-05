@@ -2053,6 +2053,38 @@ std::string juntar(const std::vector<std::string>& v, size_t de, size_t ate) {
 std::string nomeCor(int c) { return c == doc::COR_DA_CAMADA ? "da camada" : std::to_string(c); }
 }  // namespace
 
+void Sessao::renomearCamada(const std::vector<std::string>& orig) {
+  if (orig.size() != 3) { escrever("Use LA REN nome_atual nome_novo (nomes sem espa\xC3\xA7o; ex.: LA REN LOTE LOTES)."); return; }
+  std::string velho = orig[1];
+  const std::string novo = orig[2];
+  for (const auto& [n, c0] : doc_.camadas())
+    if (texto::maiusculaSemAcento(n) == texto::maiusculaSemAcento(velho)) velho = n;
+  const doc::Camada* c = doc_.camada(velho);
+  if (!c) { escrever("N\xC3\xA3o existe a camada " + velho + ". Use LA para ver a lista."); return; }
+  if (velho == "0") { escrever("A camada 0 n\xC3\xA3o pode ser renomeada."); return; }
+  for (const auto& [n, c0] : doc_.camadas())
+    if (n != velho && texto::maiusculaSemAcento(n) == texto::maiusculaSemAcento(novo)) {
+      escrever("J\xC3\xA1 existe a camada " + n + ". Para juntar, selecione os objetos e use LA PARA " + n + ".");
+      return;
+    }
+  doc::Camada nova = *c;
+  nova.nome = novo;
+  doc_.definirCamada(nova);
+  // Os objetos passam para o nome novo numa transação só (desfazer volta os objetos; a camada velha é recriada).
+  std::vector<doc::Id> ids;
+  for (const auto& e : doc_.entidades())
+    if (e.camada == velho) ids.push_back(e.id);
+  doc_.iniciar("Renomear camada");
+  for (const auto id : ids)
+    if (const auto* e = doc_.procurar(id)) doc_.mudarPropriedades(id, novo, e->cor);
+  doc_.confirmar();
+  if (velho != novo) doc_.removerCamada(velho);
+  if (camadaAtual == velho) camadaAtual = novo;
+  for (auto& n : camadasIsoladas_)
+    if (n == velho) n = novo;
+  escrever("Camada " + velho + " agora se chama " + novo + ".");
+}
+
 void Sessao::comandoCamada(const std::vector<std::string>& args, const std::vector<std::string>& orig) {
   if (args.empty()) {
     escrever("Camadas (atual: " + camadaAtual + "):");
@@ -2062,10 +2094,11 @@ void Sessao::comandoCamada(const std::vector<std::string>& args, const std::vect
       escrever(std::string(nome == camadaAtual ? "  * " : "    ") + nome + " · cor " + std::to_string(c.cor) + (c.visivel ? "" : " · desligada") +
                (c.travada ? " · travada" : "") + " · " + std::to_string(n) + (n == 1 ? " objeto" : " objetos"));
     }
-    escrever("LA N nome cria · LA A nome torna atual · LA COR nome n · LA DESL/LIG nome · LA TRAVA/DESTRAVA nome · LA PARA nome move os selecionados.");
+    escrever("LA N nome cria · LA A nome torna atual · LA COR nome n · LA DESL/LIG nome · LA TRAVA/DESTRAVA nome · LA PARA nome move os selecionados · LA REN nome novo renomeia.");
     return;
   }
   const std::string op = texto::maiusculaSemAcento(args[0]);
+  if (op == "REN" || op == "RENOMEAR" || op == "RENAME") { renomearCamada(orig); return; }
   const bool comCor = op == "COR" || op == "C" || op == "COLOR";
   std::string nome = comCor ? juntar(orig, 1, orig.size() - 1) : juntar(orig, 1, orig.size());
   if (nome.empty()) { escrever("Falta o nome da camada (ex.: LA A LOTES)."); return; }
