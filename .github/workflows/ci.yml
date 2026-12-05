@@ -304,6 +304,9 @@ jobs:
           # Marca de centro: o círculo de raio 10 ganha a cruz de -11 a 11 nos dois eixos.
           "$APP" --executar "C|0 0|10|MC|10 0|" --salvar mc.alvs
           grep -q "$(printf 'LINHA\t0\t256\t-11\t0\t11\t0')" mc.alvs
+          # Centroide: o retângulo 20 × 10 ganha um ponto em (10, 5).
+          "$APP" --executar "REC|0 0|20 10|CENTROIDE|T|" --salvar cen.alvs
+          grep -q "$(printf 'PONTO\t0\t256\t10\t5\t')" cen.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
