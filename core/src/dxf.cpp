@@ -1,5 +1,6 @@
 #include "alvs/arquivos/dxf.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -7,6 +8,7 @@
 #include <sstream>
 #include <vector>
 
+#include "alvs/documento/operacoes.hpp"
 #include "alvs/texto/texto.hpp"
 
 namespace alvs::dxf {
@@ -133,11 +135,44 @@ std::string limparMtext(const std::string& s) {
   return r;
 }
 
+/// INSERT: um bloco posto no desenho (ou dentro de outro bloco), com escala, giro e, no MINSERT, linhas e colunas.
+struct Insercao {
+  std::string bloco, camada = "0";
+  int cor = doc::COR_DA_CAMADA;
+  geo::Vec2 p;
+  double sx = 1, sy = 1, rotacao = 0;
+  int colunas = 1, linhas = 1;
+  double dColunas = 0, dLinhas = 0;
+};
+
+struct Bloco {
+  geo::Vec2 base;
+  std::vector<doc::Entidade> entidades;
+  std::vector<Insercao> insercoes;
+};
+
+doc::Afim compor(const doc::Afim& A, const doc::Afim& B) {  // A depois de B
+  doc::Afim r;
+  r.a = A.a * B.a + A.b * B.c;
+  r.b = A.a * B.b + A.b * B.d;
+  r.c = A.c * B.a + A.d * B.c;
+  r.d = A.c * B.b + A.d * B.d;
+  r.tx = A.a * B.tx + A.b * B.ty + A.tx;
+  r.ty = A.c * B.tx + A.d * B.ty + A.ty;
+  return r;
+}
+
 struct Leitor {
+  Leitor(const std::vector<Par>& pares, doc::Documento& doc, Relatorio& r) : p(pares), d(doc), rel(r) {}
   const std::vector<Par>& p;
   doc::Documento& d;
   Relatorio& rel;
   size_t i = 0;
+
+  // Blocos: lidos na seção BLOCKS e explodidos no fim, quando todos (inclusive os aninhados) são conhecidos.
+  std::map<std::string, Bloco> blocosLidos;
+  std::vector<Insercao> insercoes;      ///< INSERT do desenho
+  Bloco* blocoAtual = nullptr;          ///< bloco sendo lido (as entidades vão para ele)
 
   bool fim() const { return i >= p.size(); }
 
@@ -184,20 +219,117 @@ struct Leitor {
   }
 
   void blocos() {
-    // Blocos ainda não são interpretados (fase 2): pula a seção inteira.
     ++i;
-    size_t n = 0;
     while (!fim() && !(p[i].codigo == 0 && aparar(p[i].valor) == "ENDSEC")) {
-      if (p[i].codigo == 0 && aparar(p[i].valor) == "BLOCK") {
-        // *Model_Space e *Paper_Space são os espaços do desenho (vazios num DXF 2000+), não blocos de verdade.
-        std::string nome;
-        for (size_t k = i + 1; k < p.size() && p[k].codigo != 0; ++k)
-          if (p[k].codigo == 2) { nome = texto::maiusculaSemAcento(aparar(p[k].valor)); break; }
-        if (nome.rfind("*MODEL_SPACE", 0) != 0 && nome.rfind("*PAPER_SPACE", 0) != 0) ++n;
-      }
+      if (!(p[i].codigo == 0 && aparar(p[i].valor) == "BLOCK")) { ++i; continue; }
+      std::string nome;
+      geo::Vec2 base;
       ++i;
+      while (!fim() && p[i].codigo != 0) {
+        if (p[i].codigo == 2) nome = texto(aparar(p[i].valor));
+        else if (p[i].codigo == 10) base.x = num(p[i].valor);
+        else if (p[i].codigo == 20) base.y = num(p[i].valor);
+        ++i;
+      }
+      // *Model_Space e *Paper_Space são os espaços do desenho (vazios num DXF 2000+), não blocos de verdade.
+      const std::string chave = texto::maiusculaSemAcento(nome);
+      Bloco b;
+      b.base = base;
+      blocoAtual = &b;
+      entidades("ENDBLK");
+      blocoAtual = nullptr;
+      if (!fim() && aparar(p[i].valor) == "ENDBLK") pularAteZero();
+      if (chave.rfind("*MODEL_SPACE", 0) != 0 && chave.rfind("*PAPER_SPACE", 0) != 0) blocosLidos[nome] = std::move(b);
     }
-    if (n) rel.ignorados["BLOCK (definições)"] += n;
+  }
+
+  void insert() {
+    Insercao n;
+    lerCampos([&](int c, std::string_view v) {
+      switch (c) {
+        case 2: n.bloco = texto(aparar(v)); break;
+        case 8: n.camada = texto(aparar(v)); break;
+        case 62: n.cor = inteiro(v); break;
+        case 10: n.p.x = num(v); break;
+        case 20: n.p.y = num(v); break;
+        case 41: n.sx = num(v); break;
+        case 42: n.sy = num(v); break;
+        case 50: n.rotacao = num(v); break;
+        case 70: n.colunas = std::max(1, inteiro(v)); break;
+        case 71: n.linhas = std::max(1, inteiro(v)); break;
+        case 44: n.dColunas = num(v); break;
+        case 45: n.dLinhas = num(v); break;
+      }
+    });
+    if (blocoAtual) blocoAtual->insercoes.push_back(std::move(n));
+    else insercoes.push_back(std::move(n));
+  }
+
+  /// Põe as entidades do bloco no desenho, transformadas; as da camada "0" ficam na camada do INSERT,
+  /// e as de cor DOBLOCO (0) ficam com a cor dele, como no AutoCAD.
+  void explodir(const Insercao& n, const doc::Afim& pai, int nivel, size_t& total) {
+    const auto it = blocosLidos.find(n.bloco);
+    if (it == blocosLidos.end()) { rel.ignorados["INSERT (bloco não definido)"]++; return; }
+    if (nivel > 16) { rel.ignorados["INSERT (aninhamento demais)"]++; return; }
+    const Bloco& b = it->second;
+    const double rot = geo::rad(n.rotacao);
+    const double sx = n.sx == 0 ? 1 : n.sx, sy = n.sy == 0 ? 1 : n.sy;
+    for (int lin = 0; lin < n.linhas; ++lin) {
+      for (int col = 0; col < n.colunas; ++col) {
+        doc::Afim esc;
+        esc.a = sx;
+        esc.d = sy;
+        esc.tx = -b.base.x * sx;
+        esc.ty = -b.base.y * sy;
+        const doc::Afim desloc = doc::Afim::translacao({col * n.dColunas, lin * n.dLinhas});
+        const doc::Afim gira = doc::Afim::rotacao({0, 0}, rot);
+        const doc::Afim poe = doc::Afim::translacao(n.p);
+        const doc::Afim t = compor(pai, compor(poe, compor(gira, compor(desloc, esc))));
+        // Escala diferente em x e y deforma círculos e arcos: esses viram polilinhas pelo traçado.
+        const bool uniforme = std::abs(t.a * t.b + t.c * t.d) < 1e-9 * (std::abs(t.a) + std::abs(t.b) + std::abs(t.c) + std::abs(t.d)) &&
+                              std::abs((t.a * t.a + t.c * t.c) - (t.b * t.b + t.d * t.d)) < 1e-9 * (t.a * t.a + t.b * t.b + t.c * t.c + t.d * t.d);
+        for (const doc::Entidade& e : b.entidades) {
+          if (++total > 5000000) { rel.ignorados["INSERT (objetos demais)"]++; return; }
+          doc::Entidade x = e;
+          if (x.camada == "0") x.camada = n.camada;
+          if (x.cor == 0) x.cor = n.cor;
+          const bool curvo = std::holds_alternative<doc::Circulo>(e.g) || std::holds_alternative<doc::Arco>(e.g) ||
+                             (std::holds_alternative<doc::Polilinha>(e.g) &&
+                              std::any_of(std::get<doc::Polilinha>(e.g).bulge.begin(), std::get<doc::Polilinha>(e.g).bulge.end(),
+                                          [](double v) { return v != 0; }));
+          if (!uniforme && curvo) {
+            for (const auto& tr : doc::tracado(e.g)) {
+              doc::Polilinha pl;
+              for (const auto& q : tr) pl.v.push_back(t(q));
+              pl.bulge.assign(pl.v.size(), 0.0);
+              pl.fechada = std::holds_alternative<doc::Circulo>(e.g);
+              if (pl.fechada && pl.v.size() > 1 && geo::quase(pl.v.front(), pl.v.back())) { pl.v.pop_back(); pl.bulge.pop_back(); }
+              x.g = std::move(pl);
+              d.carregar(x);
+              ++rel.lidas;
+            }
+            continue;
+          }
+          x.g = doc::transformar(e.g, t);
+          d.carregar(std::move(x));
+          ++rel.lidas;
+        }
+        for (const Insercao& filho : b.insercoes) {
+          Insercao f = filho;
+          if (f.camada == "0") f.camada = n.camada;
+          if (f.cor == 0) f.cor = n.cor;
+          explodir(f, t, nivel + 1, total);
+        }
+      }
+    }
+  }
+
+  void concluirBlocos() {
+    size_t total = 0;
+    for (const Insercao& n : insercoes) {
+      explodir(n, doc::Afim{}, 0, total);
+      ++rel.insercoes;
+    }
   }
 
   void comum(int codigo, std::string_view v, doc::Entidade& e) {
@@ -205,12 +337,12 @@ struct Leitor {
     else if (codigo == 62) e.cor = inteiro(v);
   }
 
-  void entidades() {
-    ++i;
+  /// Lê entidades até o marcador `ate` (ENDSEC na seção ENTITIES, ENDBLK dentro de um bloco), sem consumi-lo.
+  void entidades(std::string_view ate = "ENDSEC") {
     while (!fim()) {
       if (p[i].codigo != 0) { ++i; continue; }
       const std::string_view tipo = aparar(p[i].valor);
-      if (tipo == "ENDSEC") return;
+      if (tipo == ate || tipo == "ENDSEC") return;
       if (tipo == "LINE") linha();
       else if (tipo == "POINT") ponto();
       else if (tipo == "CIRCLE") circulo();
@@ -220,6 +352,9 @@ struct Leitor {
       else if (tipo == "TEXT") textoSimples();
       else if (tipo == "MTEXT") mtext();
       else if (tipo == "IMAGE") imagem();
+      else if (tipo == "INSERT") insert();
+      else if (tipo == "ATTRIB") atributo();
+      else if (tipo == "ATTDEF" || tipo == "SEQEND") pularAteZero();  // ATTDEF é só o molde do atributo
       else { rel.ignorados[std::string(tipo)]++; pularAteZero(); }
     }
   }
@@ -237,6 +372,7 @@ struct Leitor {
   }
 
   void guardar(doc::Entidade e) {
+    if (blocoAtual) { blocoAtual->entidades.push_back(std::move(e)); return; }
     d.carregar(std::move(e));
     ++rel.lidas;
   }
@@ -411,6 +547,23 @@ struct Leitor {
     }
   }
 
+  /// ATTRIB: o valor de um atributo de bloco, já na posição final; os invisíveis (70 & 1) ficam de fora.
+  void atributo() {
+    doc::Texto t;
+    int flags = 0;
+    auto e = lerCampos([&](int c, std::string_view v) {
+      if (c == 10) t.p.x = num(v);
+      else if (c == 20) t.p.y = num(v);
+      else if (c == 40) t.altura = num(v);
+      else if (c == 50) t.rotacao = num(v);
+      else if (c == 1) t.conteudo = texto(v);
+      else if (c == 70) flags = inteiro(v);
+    });
+    if ((flags & 1) || t.conteudo.empty()) return;
+    e.g = std::move(t);
+    guardar(std::move(e));
+  }
+
   void textoSimples() {
     doc::Texto t;
     auto e = lerCampos([&](int c, std::string_view v) {
@@ -485,7 +638,7 @@ Relatorio ler(std::string_view conteudo, doc::Documento& d) {
   }
   std::vector<Par> pares;
   if (!tokenizar(conteudo, pares, rel.erro)) return rel;
-  Leitor l{pares, d, rel, 0, {}, {}};
+  Leitor l(pares, d, rel);
   while (!l.fim()) {
     if (pares[l.i].codigo == 0 && aparar(pares[l.i].valor) == "SECTION" && l.i + 1 < pares.size() && pares[l.i + 1].codigo == 2) {
       const auto nome = aparar(pares[l.i + 1].valor);
@@ -493,13 +646,14 @@ Relatorio ler(std::string_view conteudo, doc::Documento& d) {
       if (nome == "HEADER") l.header();
       else if (nome == "TABLES") l.tables();
       else if (nome == "BLOCKS") l.blocos();
-      else if (nome == "ENTITIES") l.entidades();
+      else if (nome == "ENTITIES") { ++l.i; l.entidades(); }
       else if (nome == "OBJECTS") l.objetos();
       continue;
     }
     if (pares[l.i].codigo == 0 && aparar(pares[l.i].valor) == "EOF") break;
     ++l.i;
   }
+  l.concluirBlocos();
   l.concluirImagens();
   rel.ok = true;
   return rel;
