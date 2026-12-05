@@ -400,6 +400,7 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     return;
   }
   canto_.reset();
+  if (id == "hachura" && !ajustarHachura(args)) return;
   if (ehEdicao(id)) {
     atual_ = id;
     filtrarSelecao();
@@ -551,7 +552,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir";
+         id == "matriz" || id == "unir" || id == "hachura";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -620,6 +621,7 @@ void Sessao::selecionarEm(geo::Vec2 p) {
 
 void Sessao::comecarEdicao() {
   if (atual_ == "unir") { unirSelecao(); return; }
+  if (atual_ == "hachura") { hachurarSelecao(); return; }
   if (atual_ == "matriz") {
     etapa_ = Etapa::Matriz;
     matriz_.passo = 0;
@@ -1167,6 +1169,49 @@ void Sessao::unirSelecao() {
   escrever(std::to_string(usados.size()) + " objetos unidos em " + (std::holds_alternative<doc::Linha>(melhor->g) ? "uma linha." : "uma polilinha.") +
            (usados.size() + 1 == gs.size() ? " 1 ficou de fora (não se liga)."
             : usados.size() < gs.size() ? " " + std::to_string(gs.size() - usados.size()) + " ficaram de fora (não se ligam)." : ""));
+  encerrar();
+}
+
+bool Sessao::ajustarHachura(const std::vector<std::string>& args) {
+  // H [ângulo] [espaçamento] [X]: os números, se vierem, mudam o estilo para as próximas hachuras.
+  std::vector<double> v;
+  bool cruz = false, simples = false;
+  for (const auto& a : args) {
+    if (a == "X" || a == "CRUZ" || a == "CRUZADA" || a == "CROSS") { cruz = true; continue; }
+    if (a == "S" || a == "SIMPLES" || a == "SINGLE") { simples = true; continue; }
+    const double d = numeroDigitado(a);
+    if (!std::isfinite(d)) { escrever("Use H [ângulo] [espaçamento] [X = cruzada, S = simples]. Ex.: H 45 0,5 X"); return false; }
+    v.push_back(d);
+  }
+  if (v.size() > 2 || (v.size() == 2 && !(v[1] > 0))) { escrever("O espaçamento precisa ser maior que zero."); return false; }
+  if (!v.empty()) estiloHachura.angulo = v[0];
+  if (v.size() == 2) estiloHachura.espacamento = v[1];
+  if (cruz) estiloHachura.cruzada = true;
+  if (simples) estiloHachura.cruzada = false;
+  escrever("Hachura: " + nf(estiloHachura.angulo, 1) + "°, espaçamento " + nf(estiloHachura.espacamento, 3) +
+           (estiloHachura.cruzada ? ", cruzada." : ", simples."));
+  return true;
+}
+
+void Sessao::hachurarSelecao() {
+  std::vector<doc::Geometria> contornos;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id); e && doc::contornoFechado(e->g)) contornos.push_back(e->g);
+  if (contornos.empty()) { escrever("Selecione contornos fechados: círculos ou polilinhas fechadas."); encerrar(); return; }
+  const auto linhas = doc::hachurar(contornos, estiloHachura);
+  if (linhas.empty()) {
+    escrever("Nenhuma linha gerada: o espaçamento é grande demais para a área, ou pequeno demais (mais de 50 mil linhas).");
+    encerrar();
+    return;
+  }
+  doc_.iniciar("Hachura");
+  for (const auto& l : linhas) {
+    doc::Entidade e = novaEntidade();
+    e.g = l;
+    ultimaCriada_ = doc_.adicionar(std::move(e));
+  }
+  doc_.confirmar();
+  escrever("Hachura com " + std::to_string(linhas.size()) + " linhas em " + std::to_string(contornos.size()) + " contorno(s).");
   encerrar();
 }
 
