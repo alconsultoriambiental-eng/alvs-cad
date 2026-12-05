@@ -20,6 +20,8 @@ class Janela : public QMainWindow {
   void executarRoteiro(const QStringList& itens);
   /// Fecha sem perguntar sobre alterações (usado pelo teste de fumaça).
   void descartarAlteracoes() { revisaoSalva_ = doc_.revisao(); }
+  /// Exporta o desenho inteiro numa A3 ajustada, sem diálogo (formato pela extensão). Para a linha de comando do sistema.
+  bool exportarDireto(const QString& caminho);
 
  protected:
   void keyPressEvent(QKeyEvent*) override;
@@ -32,6 +34,7 @@ class Janela : public QMainWindow {
   void escrever(const QString& linha);
   void abrir();
   bool salvarComo();
+  void exportar();
   void novo();
   bool confirmarDescarte();
   void atualizarTitulo();

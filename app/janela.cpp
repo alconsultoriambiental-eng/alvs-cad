@@ -18,6 +18,8 @@
 #include <QVBoxLayout>
 
 #include "alvs/arquivos/dxf.hpp"
+#include "dialogo_exportar.hpp"
+#include "exportar.hpp"
 #include "planta.hpp"
 
 using namespace alvs;
@@ -97,6 +99,7 @@ void Janela::montarMenus() {
   arquivo->addAction("&Novo", QKeySequence::New, this, [this] { novo(); });
   arquivo->addAction("&Abrir DXF…", QKeySequence::Open, this, [this] { abrir(); });
   arquivo->addAction("&Salvar como DXF…", QKeySequence::Save, this, [this] { salvarComo(); });
+  arquivo->addAction("&Exportar PDF, SVG ou PNG…", QKeySequence::Print, this, [this] { exportar(); });
   arquivo->addSeparator();
   arquivo->addAction("Sai&r", QKeySequence::Quit, this, [this] { close(); });
 
@@ -140,6 +143,7 @@ void Janela::depoisDoComando() {
       case cmd::Pedido::ZoomMenos: planta_->aproximar(0.5); break;
       case cmd::Pedido::Abrir: abrir(); break;
       case cmd::Pedido::Salvar: salvarComo(); break;
+      case cmd::Pedido::Exportar: exportar(); break;
     }
   }
   aviso_->setText(QString::fromStdString(sessao_.aviso()));
@@ -239,4 +243,36 @@ bool Janela::salvarComo() {
   escrever("Salvo em " + c);
   atualizarTitulo();
   return true;
+}
+
+void Janela::exportar() {
+  DialogoExportar dlg(doc_.extensao(), planta_->janelaVisivel(), this);
+  if (dlg.exec() != QDialog::Accepted) return;
+  const auto f = dlg.formato();
+  const QString ext = f == saida::Formato::Svg ? "svg" : (f == saida::Formato::Png ? "png" : "pdf");
+  const QString filtro = f == saida::Formato::Svg ? "SVG (*.svg)" : (f == saida::Formato::Png ? "Imagem PNG (*.png)" : "PDF (*.pdf)");
+  QString sugestao = arquivo_.isEmpty() ? QString("desenho.%1").arg(ext) : QFileInfo(arquivo_).path() + "/" + QFileInfo(arquivo_).completeBaseName() + "." + ext;
+  QString c = QFileDialog::getSaveFileName(this, "Exportar folha", sugestao, filtro);
+  if (c.isEmpty()) return;
+  if (!c.endsWith("." + ext, Qt::CaseInsensitive)) c += "." + ext;
+  QString erro;
+  QApplication::setOverrideCursor(Qt::WaitCursor);
+  const bool ok = saida::exportar(c, doc_, dlg.enquadramento(), f, &erro, dlg.dpi());
+  QApplication::restoreOverrideCursor();
+  if (!ok) {
+    QMessageBox::warning(this, "ALVS CAD", erro);
+    return;
+  }
+  const auto e = dlg.enquadramento();
+  escrever(QString("Exportado %1 (folha %2, escala 1:%3).")
+               .arg(c, QString::fromStdString(e.folha.nome), QString::fromStdString(cmd::nf(e.escalaN(), e.escalaN() < 10 ? 2 : 0))));
+}
+
+bool Janela::exportarDireto(const QString& caminho) {
+  const auto ext = doc_.extensao();
+  const auto e = folha::enquadrar(ext, folha::formatoA("A3", folha::melhorRetrato(ext)));
+  QString erro;
+  const bool ok = saida::exportar(caminho, doc_, e, saida::formatoDe(caminho), &erro);
+  if (!ok) escrever("Falha ao exportar: " + erro);
+  return ok;
 }

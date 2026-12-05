@@ -16,6 +16,8 @@ class Planta : public QWidget {
 
   void enquadrar();
   void aproximar(double fator);
+  /// Região do desenho visível agora.
+  alvs::geo::Caixa janelaVisivel() const;
   /// Ponto do desenho sob o cursor, já com aderência e modo ortogonal.
   std::optional<alvs::geo::Vec2> cursor() const { return cursor_; }
 
@@ -37,7 +39,6 @@ class Planta : public QWidget {
  private:
   QPointF paraTela(alvs::geo::Vec2 p) const;
   alvs::geo::Vec2 paraDesenho(QPointF t) const;
-  alvs::geo::Caixa janelaVisivel() const;
   std::optional<alvs::geo::Vec2> aderir(QPointF tela) const;
   void atualizarCursor(QPointF tela);
 

@@ -67,6 +67,10 @@ jobs:
           if [ "${{ runner.os }}" = "Windows" ]; then windeployqt --no-translations "$APP"; fi
           "$APP" tests/dados/exemplo_r2000.dxf --executar "L|0 0|@100<45||ID|0 0" --captura tela.png
           test -s tela.png
+          # Exportação sem diálogo nos três formatos.
+          for f in folha.pdf folha.svg folha.png; do "$APP" tests/dados/exemplo_r2000.dxf --exportar "$f"; test -s "$f"; done
+          head -c 5 folha.pdf | grep -q '%PDF-'
+          grep -q '<svg ' folha.svg
 
       - name: Empacotar (Windows)
         if: runner.os == 'Windows'
@@ -96,4 +100,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tela-${{ matrix.nome }}
-          path: tela.png
+          path: |
+            tela.png
+            folha.pdf
+            folha.svg
