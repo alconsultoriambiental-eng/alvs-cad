@@ -145,6 +145,8 @@ const std::vector<Comando>& comandos() {
       {"listar", {"LI", "LIST", "LISTAR", "PROPRIEDADES"}, "Mostrar tipo, camada, medidas e atributos dos objetos selecionados"},
       {"exportargis", {"EXPORTARGIS", "EXPGIS", "SHP", "GPKG", "GEOJSON", "KML"}, "Exportar para Shapefile, GeoPackage, GeoJSON ou KML (selecionados ou tudo)"},
       {"fuso", {"FUSO", "ZONA", "UTM"}, "Ver ou definir o fuso UTM do desenho (ex.: FUSO 23S)"},
+      {"isolar", {"ISOLAR", "LAYISO", "ISOLARCAMADA"}, "Deixa vis\xC3\xADveis s\xC3\xB3 as camadas dos objetos selecionados (DESISOLAR volta)"},
+      {"desisolar", {"DESISOLAR", "LAYUNISO"}, "Religa as camadas que o ISOLAR desligou"},
       {"camada", {"LA", "LAYER", "CAMADA", "CAMADAS"}, "Camadas: lista; N cria, A torna atual, COR, DESL/LIG, TRAVA/DESTRAVA, PARA (move os selecionados)"},
       {"dividirarea", {"DIVIDIRAREA", "DESMEMBRAR", "SPLITAREA"}, "Divide um lote por uma reta paralela à direção dada, deixando a área pedida de um lado (DIVIDIRAREA m²)"},
       {"alinhar", {"AL", "ALIGN", "ALINHAR"}, "Move e gira (e, se quiser, escala) por dois pares de pontos: origem e destino"},

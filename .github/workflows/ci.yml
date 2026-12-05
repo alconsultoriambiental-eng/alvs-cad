@@ -319,6 +319,9 @@ jobs:
           # Substituir texto: "Lote A" vira "Gleba A".
           "$APP" --executar "TEXTO|0 0|Lote A||SUBSTITUIR|Lote|Gleba" --salvar sub.alvs
           grep -q '^TEXTO	0	256	.*	Gleba A$' sub.alvs
+          # Isolar: com o retângulo (camada 0) selecionado, a camada RUAS é desligada (quarto campo 0).
+          "$APP" --executar "LA N RUAS|LA A RUAS|L|0 0|10 0||LA A 0|REC|0 5|5 10|ISOLAR|U|" --salvar iso.alvs
+          grep -q "$(printf 'CAMADA\tRUAS\t7\t0\t')" iso.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

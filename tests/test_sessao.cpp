@@ -433,6 +433,36 @@ TESTE("Sess\xC3\xA3o: SUBSTITUIR troca um trecho em todos os textos, com um desf
   VERIFICA(conteudo(2) == "Rua B");
 }
 
+TESTE("Sess\xC3\xA3o: ISOLAR deixa s\xC3\xB3 as camadas da sele\xC3\xA7\xC3\xA3o, e DESISOLAR religa s\xC3\xB3 as que ele desligou") {
+  doc::Documento d;
+  Sessao s(d);
+  for (const char* c : {"LA N LOTES", "LA N RUAS", "LA N TEXTOS", "LA DESL TEXTOS"}) s.texto(c);
+  s.texto("LA A LOTES");
+  s.texto("REC");
+  s.texto("0 0");
+  s.texto("10 10");
+  s.texto("LA A RUAS");
+  s.texto("L");
+  s.texto("0 20");
+  s.texto("10 20");
+  s.texto("");
+  s.consumirMensagens();
+  s.texto("ISOLAR");
+  s.ponto({0, 5});  // o retângulo, na camada LOTES
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "Isolada(s): LOTES"));
+  VERIFICA(d.camada("LOTES")->visivel);
+  VERIFICA(!d.camada("RUAS")->visivel);
+  VERIFICA(!d.camada("0")->visivel);
+  VERIFICA(s.camadaAtual == "LOTES");  // a atual (RUAS) sumiu: passa a ser a isolada
+  s.texto("DESISOLAR");
+  VERIFICA(d.camada("RUAS")->visivel && d.camada("0")->visivel);
+  VERIFICA(!d.camada("TEXTOS")->visivel);  // já estava desligada antes: fica
+  VERIFICA(contem(s.consumirMensagens(), "2 camadas religadas"));
+  s.texto("DESISOLAR");
+  VERIFICA(contem(s.consumirMensagens(), "Nada a religar"));
+}
+
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
   doc::Documento d;
   Sessao s(d);

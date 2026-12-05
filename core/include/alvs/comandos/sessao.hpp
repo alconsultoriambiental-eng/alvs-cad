@@ -170,6 +170,8 @@ class Sessao {
   void copiarPropriedades(doc::Id modelo);
   void simplificarSelecao();
   void mudarAlturaTextos();
+  /// ISOLAR: desliga as camadas que não têm nenhum objeto selecionado.
+  void isolarCamadas();
   /// ELEVACAO: põe a cota elevacaoNova em pontos, linhas (as duas pontas) e polilinhas da seleção.
   void mudarElevacao();
   void quebrarNasIntersecoes();
@@ -251,6 +253,7 @@ class Sessao {
   std::optional<std::pair<geo::Vec2, double>> cotaCirculo_;  ///< DRA/DDI: centro e raio do objeto escolhido
   std::vector<doc::Id> lotesSobrepor_, referencias_;  ///< SOBREPOSICAO: áreas a conferir e contornos de referência
   std::optional<doc::Id> textoEditado_;  ///< ED: o texto escolhido, à espera do novo conteúdo
+  std::vector<std::string> camadasIsoladas_;  ///< ISOLAR: as camadas que ele desligou (o DESISOLAR religa só essas)
   std::optional<std::string> substProcurar_;  ///< SUBSTITUIR: o trecho procurado, à espera do novo
   // Aparar, estender, concordar e chanfrar: primeira linha escolhida e medidas (guardadas entre usos).
   std::optional<doc::Id> objCanto_;
