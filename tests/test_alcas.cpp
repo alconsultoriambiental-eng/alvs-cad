@@ -1,5 +1,6 @@
 // Alças (grips): pontos certos em cada tipo, esticar sem degenerar, e o fluxo de clique na sessão.
 
+#include <algorithm>
 #include <cmath>
 
 #include "alvs/comandos/sessao.hpp"
@@ -75,4 +76,30 @@ TESTE("Sessão: clicar numa alça do selecionado estica; Esc cancela; a seleçã
   VERIFICA(!s.emComando());
   s.texto("U");
   VERIFICA(geo::quase(std::get<doc::Linha>(d.procurar(id)->g).b, {10, 0}));
+}
+
+TESTE("Esticar na janela: pontas dentro andam, arco é refeito, inteiro dentro anda junto") {
+  geo::Caixa j;
+  j.incluir({8, -1});
+  j.incluir({12, 6});
+  const Vec2 d{5, 0};
+  // Linha com uma ponta dentro: só ela anda.
+  const auto l = doc::esticarNaJanela(doc::Linha{{0, 0}, {10, 0}, 0, 0}, j, d);
+  VERIFICA(l && std::get<doc::Linha>(*l).b.x == 15 && std::get<doc::Linha>(*l).a.x == 0);
+  // Linha sem ponta dentro (só atravessa): fica.
+  VERIFICA(!doc::esticarNaJanela(doc::Linha{{0, 2}, {20, 2}, 0, 0}, j, d));
+  // Arco com a ponta (10, 0) dentro: ela vai a (15, 0); a outra fica e ele continua passando pelo meio.
+  const auto a = doc::esticarNaJanela(doc::Arco{{5, 0}, 5, 0, 180}, j, d);
+  VERIFICA(a.has_value());
+  const auto pa = doc::alcas(*a);
+  PERTO(std::min(pa[0].x, pa[2].x), 0.0, 1e-9);
+  PERTO(std::max(pa[0].x, pa[2].x), 15.0, 1e-9);
+  PERTO(pa[0].y + pa[2].y, 0.0, 1e-9);
+  VERIFICA(doc::distancia({5, 5}, *a) < 1e-9);
+  // Círculo cruzando a janela com o centro fora: fica. Com o centro dentro: anda.
+  VERIFICA(!doc::esticarNaJanela(doc::Circulo{{13, 2}, 2}, j, d));
+  const auto c = doc::esticarNaJanela(doc::Circulo{{11, 2}, 3}, j, d);
+  VERIFICA(c && std::get<doc::Circulo>(*c).c.x == 16 && std::get<doc::Circulo>(*c).r == 3);
+  // Polilinha cujos vértices se juntariam: degenerada.
+  VERIFICA(!doc::esticarNaJanela(doc::Polilinha{{{5, 0}, {9, 0}}, {}, false, 0}, j, {-4, 0}));
 }

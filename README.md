@@ -52,6 +52,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     fica com a área pedida; o lote vira dois, cortado por uma reta paralela à direção (desmembramento).
   - Apagar repetidos (OVERKILL): objetos iguais (mesmo tipo, camada, cor e posição, a 0,1 mm, linhas também ao
     contrário) ficam uma vez só; comum em DXF e GIS importados, que trazem divisas desenhadas duas vezes.
+  - Estirar (S, STRETCH): dois cantos de uma janela, ponto base e destino; os vértices e pontas dentro da janela
+    andam e o resto fica (muda o tamanho do objeto), e o que está inteiro dentro anda junto, como no AutoCAD.
   - Vértices (VERTICES): cria um ponto numerado (V1, V2...) em cada vértice das linhas e polilinhas selecionadas,
     sem repetir, na camada VERTICES; com TABELAPONTOS vira a tabela de coordenadas.
   - Escala por referência (SC, depois R): diga o comprimento que existe (número ou dois pontos) e o que ele deve ter;

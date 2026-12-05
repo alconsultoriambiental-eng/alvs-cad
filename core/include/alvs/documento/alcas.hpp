@@ -18,4 +18,9 @@ std::vector<geo::Vec2> alcas(const Geometria& g);
 /// (linha de comprimento zero, raio zero, arco com três pontos alinhados).
 std::optional<Geometria> moverAlca(const Geometria& g, size_t indice, geo::Vec2 destino);
 
+/// Esticar (STRETCH): o que estiver inteiro na janela anda `delta`; nos demais, só os vértices e pontas
+/// dentro da janela andam (o resto fica no lugar). Círculo, ponto e texto andam se o centro ou a inserção
+/// estiver na janela. nullopt se nada muda ou se o resultado seria degenerado.
+std::optional<Geometria> esticarNaJanela(const Geometria& g, const geo::Caixa& janela, geo::Vec2 delta);
+
 }  // namespace alvs::doc

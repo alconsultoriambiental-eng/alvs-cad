@@ -73,4 +73,43 @@ std::optional<Geometria> moverAlca(const Geometria& g, size_t i, Vec2 q) {
   return std::nullopt;
 }
 
+std::optional<Geometria> esticarNaJanela(const Geometria& g, const geo::Caixa& j, Vec2 delta) {
+  auto dentro = [&](Vec2 p) { return p.x >= j.min.x && p.x <= j.max.x && p.y >= j.min.y && p.y <= j.max.y; };
+  if (geo::quase(delta, Vec2{0, 0})) return std::nullopt;
+  if (dentroDaJanela(g, j)) return transformar(g, Afim::translacao(delta));
+  if (std::holds_alternative<Ponto>(g) || std::holds_alternative<Texto>(g) || std::holds_alternative<Circulo>(g)) {
+    if (!dentro(alcas(g)[0])) return std::nullopt;
+    return transformar(g, Afim::translacao(delta));
+  }
+  if (const auto* l = std::get_if<Linha>(&g)) {
+    Linha n = *l;
+    bool mudou = false;
+    if (dentro(n.a)) { n.a = n.a + delta; mudou = true; }
+    if (dentro(n.b)) { n.b = n.b + delta; mudou = true; }
+    if (!mudou || geo::quase(n.a, n.b)) return std::nullopt;
+    return n;
+  }
+  if (const auto* pl = std::get_if<Polilinha>(&g)) {
+    Polilinha n = *pl;
+    bool mudou = false;
+    for (auto& v : n.v)
+      if (dentro(v)) { v = v + delta; mudou = true; }
+    if (!mudou) return std::nullopt;
+    // Vértices vizinhos que ficaram iguais deixariam um trecho de comprimento zero.
+    const size_t k = n.v.size();
+    for (size_t i = 0; i + 1 < k + (n.fechada ? 1 : 0); ++i)
+      if (geo::quase(n.v[i], n.v[(i + 1) % k])) return std::nullopt;
+    return n;
+  }
+  if (std::holds_alternative<Arco>(g)) {
+    // Pontas dentro da janela andam; o ponto do meio fica (o arco é refeito pelos três pontos).
+    const auto pts = alcas(g);
+    const bool ini = dentro(pts[0]), fim = dentro(pts[2]);
+    if (!ini && !fim) return std::nullopt;
+    if (ini && fim) return transformar(g, Afim::translacao(delta));
+    return moverAlca(g, ini ? 0 : 2, (ini ? pts[0] : pts[2]) + delta);
+  }
+  return std::nullopt;
+}
+
 }  // namespace alvs::doc
