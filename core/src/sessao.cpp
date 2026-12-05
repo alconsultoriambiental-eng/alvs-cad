@@ -36,6 +36,11 @@ std::string Sessao::aviso() const {
   if (canto_) return "Outro canto da janela:";
   if (atual_ == "sobreposicao" && etapa_ == Etapa::Objeto)
     return "Clique no contorno de refer\xC3\xAAncia (APP, reserva...): " + std::to_string(referencias_.size()) + " escolhido(s); Enter calcula:";
+  if (atual_ == "subtrair" && etapa_ == Etapa::Objeto)
+    return "Clique nos contornos a subtrair (borda ou dentro): " + std::to_string(referencias_.size()) + " escolhido(s); Enter conclui:";
+  if (atual_ == "subtrair" && etapa_ == Etapa::Selecionar) return "Selecione a área de partida (de onde tirar; Enter conclui):";
+  if ((atual_ == "uniao" || atual_ == "intersecao") && etapa_ == Etapa::Selecionar)
+    return "Selecione os contornos fechados (T = todos; Enter conclui):";
   if (atual_ == "sobreposicao" && etapa_ == Etapa::Selecionar) return "Selecione as áreas a conferir (lotes; T = todos; Enter conclui):";
   if (etapa_ == Etapa::Selecionar) return "Selecione objetos (clique ou janela; T = todos; Enter conclui):";
   if (atual_ == "deslocar") {
@@ -209,11 +214,15 @@ void Sessao::texto(const std::string& entrada) {
     etapa_ = Etapa::Objeto;
     return;
   }
-  if (atual_ == "sobreposicao" && etapa_ == Etapa::Objeto) {
-    if (s.empty()) { sobrepor(); return; }
+  if ((atual_ == "sobreposicao" || atual_ == "subtrair") && etapa_ == Etapa::Objeto) {
+    if (s.empty()) {
+      if (atual_ == "subtrair") operacaoAreas("subtrair");
+      else sobrepor();
+      return;
+    }
     const auto p = interpretarPonto(s, std::nullopt);
     if (p.ok) aceitarPonto(p.p);
-    else escrever("Clique no contorno de referência ou Enter para calcular.");
+    else escrever(atual_ == "subtrair" ? "Clique no contorno a subtrair ou Enter para concluir." : "Clique no contorno de referência ou Enter para calcular.");
     return;
   }
   if (atual_ == "deslocar" && etapa_ == Etapa::Objeto) {
@@ -971,7 +980,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1039,7 +1048,8 @@ void Sessao::selecionarEm(geo::Vec2 p) {
 }
 
 void Sessao::comecarEdicao() {
-  if (atual_ == "sobreposicao") {
+  if (atual_ == "uniao" || atual_ == "intersecao") { operacaoAreas(atual_); return; }
+  if (atual_ == "sobreposicao" || atual_ == "subtrair") {
     lotesSobrepor_.assign(selecao_.begin(), selecao_.end());
     referencias_.clear();
     selecao_.clear();
@@ -1127,25 +1137,14 @@ void Sessao::aplicarEdicao(const doc::Afim& t, bool copiar, const char* nome) {
 }
 
 void Sessao::pontoEdicao(geo::Vec2 p) {
-  if (atual_ == "sobreposicao") {
-    auto id = objetoEm(p);
-    const auto* e = id ? doc_.procurar(*id) : nullptr;
-    if (!e || !doc::contornoFechado(e->g)) {
-      // Clique dentro da área também vale: o menor contorno fechado que contém o ponto, de preferência um que
-      // não seja lote (com T, a referência também está entre os lotes).
-      id.reset();
-      double menor = 1e300;
-      bool achouForaDosLotes = false;
-      for (const auto& x : doc_.entidades()) {
-        if (!doc::contornoFechado(x.g) || x.camada == "SOBREPOSICAO" || !geo::dentro(doc::poligonoDe(x.g), p)) continue;
-        const bool lote = std::find(lotesSobrepor_.begin(), lotesSobrepor_.end(), x.id) != lotesSobrepor_.end();
-        if (achouForaDosLotes && lote) continue;
-        const double a = doc::areaDe(x.g);
-        if ((!lote && !achouForaDosLotes) || a < menor) { menor = a; id = x.id; }
-        if (!lote) achouForaDosLotes = true;
-      }
-    }
+  if (atual_ == "sobreposicao" || atual_ == "subtrair") {
+    const auto id = contornoNoPonto(p, lotesSobrepor_);
     if (!id) { escrever("Aí não há contorno fechado (polilinha fechada ou círculo)."); return; }
+    if (atual_ == "subtrair" && std::find(lotesSobrepor_.begin(), lotesSobrepor_.end(), *id) != lotesSobrepor_.end() &&
+        lotesSobrepor_.size() == 1) {
+      escrever("Esse contorno é a própria área de partida.");
+      return;
+    }
     if (std::find(referencias_.begin(), referencias_.end(), *id) == referencias_.end()) referencias_.push_back(*id);
     return;
   }
@@ -2369,6 +2368,88 @@ geo::Aneis unirUmAUm(const geo::Aneis& contornos) {
   return r;
 }
 }  // namespace
+
+std::optional<doc::Id> Sessao::contornoNoPonto(geo::Vec2 p, const std::vector<doc::Id>& evitar) const {
+  // Clique na borda de um contorno fechado; senão, clique dentro: o menor contorno fechado que contém o ponto,
+  // de preferência um que não esteja em "evitar" (com T, a referência também está entre os lotes).
+  if (auto id = objetoEm(p))
+    if (const auto* e = doc_.procurar(*id); e && doc::contornoFechado(e->g)) return id;
+  std::optional<doc::Id> id;
+  double menor = 1e300;
+  bool achouFora = false;
+  for (const auto& x : doc_.entidades()) {
+    if (!doc::contornoFechado(x.g) || x.camada == "SOBREPOSICAO" || !geo::dentro(doc::poligonoDe(x.g), p)) continue;
+    const bool evitado = std::find(evitar.begin(), evitar.end(), x.id) != evitar.end();
+    if (achouFora && evitado) continue;
+    const double a = doc::areaDe(x.g);
+    if ((!evitado && !achouFora) || a < menor) { menor = a; id = x.id; }
+    if (!evitado) achouFora = true;
+  }
+  return id;
+}
+
+void Sessao::operacaoAreas(const std::string& op) {
+  // UNIAO, INTERSECAO e SUBTRAIR com contornos fechados: os originais saem e o resultado entra como polilinhas
+  // fechadas (arcos viram segmentos curtos), na camada e cor do primeiro contorno.
+  std::vector<doc::Id> base;
+  for (doc::Id id : (op == "subtrair" ? lotesSobrepor_ : std::vector<doc::Id>(selecao_.begin(), selecao_.end())))
+    if (const auto* e = doc_.procurar(id); e && doc::contornoFechado(e->g)) base.push_back(id);
+  std::vector<doc::Id> tirar;
+  for (doc::Id id : referencias_)
+    if (std::find(base.begin(), base.end(), id) == base.end()) tirar.push_back(id);
+  base.erase(std::remove_if(base.begin(), base.end(),
+                            [&](doc::Id id) { return std::find(referencias_.begin(), referencias_.end(), id) != referencias_.end(); }),
+             base.end());
+  const size_t minimo = op == "subtrair" ? 1 : 2;
+  if (base.size() < minimo || (op == "subtrair" && tirar.empty())) {
+    escrever(op == "subtrair" ? "Escolha a área de partida e pelo menos um contorno a subtrair."
+                              : "Selecione dois ou mais contornos fechados (polilinhas fechadas ou círculos).");
+    selecao_.clear();
+    encerrar();
+    return;
+  }
+  const auto* primeiro = doc_.procurar(base.front());
+  const std::string camada = primeiro->camada;
+  const int cor = primeiro->cor;
+  const double areaAntes = [&] {
+    double a = 0;
+    for (doc::Id id : base) a += doc::areaDe(doc_.procurar(id)->g);
+    return a;
+  }();
+  geo::Aneis r;
+  if (op == "uniao") {
+    for (doc::Id id : base) r.push_back(doc::poligonoDe(doc_.procurar(id)->g));
+    r = unirUmAUm(r);
+  } else if (op == "intersecao") {
+    r = {doc::poligonoDe(doc_.procurar(base[0])->g)};
+    for (size_t i = 1; i < base.size() && !r.empty(); ++i) r = geo::intersecao(r, {doc::poligonoDe(doc_.procurar(base[i])->g)});
+  } else {
+    geo::Aneis a, b;
+    for (doc::Id id : base) a.push_back(doc::poligonoDe(doc_.procurar(id)->g));
+    for (doc::Id id : tirar) b.push_back(doc::poligonoDe(doc_.procurar(id)->g));
+    r = geo::diferenca(unirUmAUm(a), unirUmAUm(b));
+  }
+  const char* nomeOp = op == "uniao" ? "Uni\xC3\xA3o" : op == "intersecao" ? "Interse\xC3\xA7\xC3\xA3o" : "Subtra\xC3\xA7\xC3\xA3o";
+  doc_.iniciar(nomeOp);
+  for (doc::Id id : base) doc_.remover(id);
+  for (doc::Id id : tirar) doc_.remover(id);
+  for (const auto& anel : r) {
+    doc::Polilinha pl;
+    pl.v = anel;
+    pl.bulge.assign(anel.size(), 0.0);
+    pl.fechada = true;
+    ultimaCriada_ = doc_.adicionar({0, camada, cor, std::move(pl)});
+  }
+  doc_.confirmar();
+  const double areaDepois = geo::areaAneis(r);
+  if (r.empty())
+    escrever(std::string(nomeOp) + ": n\xC3\xA3o sobrou nada (as \xC3\xA1reas n\xC3\xA3o t\xC3\xAAm parte em comum). U desfaz.");
+  else
+    escrever(std::string(nomeOp) + ": " + std::to_string(r.size()) + (r.size() == 1 ? " contorno" : " contornos") + ", \xC3\xA1rea " +
+             nf(areaDepois, 2) + " m\xC2\xB2 (antes " + nf(areaAntes, 2) + " m\xC2\xB2).");
+  selecao_.clear();
+  encerrar();
+}
 
 void Sessao::sobrepor() {
   if (referencias_.empty()) { escrever("Nenhum contorno de referência escolhido."); encerrar(); return; }
