@@ -1398,3 +1398,19 @@ TESTE("Sessão: RO C e SC C giram e escalam uma cópia, mantendo o original; val
   VERIFICA(d.entidades().size() == 2);
   PERTO(std::get<doc::Linha>(d.entidades()[1].g).b.x, 50.0, 1e-9);
 }
+
+TESTE("Sessão: LIST conta o arco da polilinha curva e mostra o total somado da seleção") {
+  doc::Documento d;
+  Sessao s(d);
+  // Meio círculo de raio 5 fechado pelo diâmetro: bulge 1 no trecho de (0,0) a (10,0).
+  d.adicionar({0, "0", 256, doc::Polilinha{{{0, 0}, {10, 0}}, {1, 0}, true, 0}});
+  d.adicionar({0, "0", 256, doc::Linha{{0, 10}, {4, 10}, 0, 0}});
+  d.adicionar({0, "0", 256, doc::Circulo{{50, 50}, 1}});
+  s.texto("LIST");
+  s.texto("T");
+  s.texto("");
+  const auto m = s.consumirMensagens();
+  VERIFICA(contem(m, "área 39,270 · perímetro 25,708"));  // π·5²/2 e π·5 + 10 (a corda daria 0 e 20)
+  // 25,708 + 4 + 6,283 = 35,991; 39,270 + 3,142 = 42,412
+  VERIFICA(contem(m, "Total: 3 objetos · comprimento somado 35,991 (3) · área somada 42,412 (2 contornos)"));
+}

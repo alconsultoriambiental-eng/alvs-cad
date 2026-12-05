@@ -1261,26 +1261,38 @@ void Sessao::comecarEdicao() {
     return;
   }
   if (atual_ == "listar") {
-    size_t n = 0;
+    size_t n = 0, comMedida = 0, fechados = 0;
+    double somaComprimento = 0, somaArea = 0;
     for (doc::Id id : selecao_) {
       const doc::Entidade* e = doc_.procurar(id);
       if (!e) continue;
-      if (++n > 50) { escrever("... e mais " + std::to_string(selecao_.size() - 50) + " objetos."); break; }
+      // Soma de todos (mesmo além dos 50 listados): comprimentos e perímetros, e áreas dos contornos fechados.
+      const double comp = doc::comprimento(e->g);
+      if (comp > 0) { somaComprimento += comp; ++comMedida; }
+      if (doc::contornoFechado(e->g)) { somaArea += std::abs(doc::areaDe(e->g)); ++fechados; }
+      if (++n > 50) continue;
       std::string linha = std::string(doc::nomeTipo(e->g)) + " · camada " + e->camada;
       if (const auto* p = std::get_if<doc::Polilinha>(&e->g)) {
+        // Com trechos curvos (bulge), área e comprimento contam o arco, não a corda.
         linha += " · " + std::to_string(p->v.size()) + " vértices";
-        if (p->fechada) linha += " · área " + nf(geo::area(p->v), 3) + " · perímetro " + nf(geo::perimetro(p->v, true), 3);
-        else linha += " · comprimento " + nf(geo::perimetro(p->v, false), 3);
+        if (p->fechada) linha += " · área " + nf(std::abs(doc::areaDe(e->g)), 3) + " · perímetro " + nf(comp, 3);
+        else linha += " · comprimento " + nf(comp, 3);
       } else if (const auto* l = std::get_if<doc::Linha>(&e->g)) {
         linha += " · comprimento " + nf(geo::distancia(l->a, l->b), 3);
       } else if (const auto* c = std::get_if<doc::Circulo>(&e->g)) {
-        linha += " · raio " + nf(c->r, 3);
+        linha += " · raio " + nf(c->r, 3) + " · área " + nf(geo::PI * c->r * c->r, 3);
+      } else if (std::holds_alternative<doc::Arco>(e->g)) {
+        linha += " · raio " + nf(std::get<doc::Arco>(e->g).r, 3) + " · comprimento " + nf(comp, 3);
       } else if (const auto* p = std::get_if<doc::Ponto>(&e->g)) {
         linha += " · X " + nf(p->p.x, 3) + " Y " + nf(p->p.y, 3) + (p->z != 0 ? " Z " + nf(p->z, 3) : "");
       }
       escrever(linha);
       for (const auto& [k, v] : e->atributos) escrever("    " + k + " = " + v);
     }
+    if (n > 50) escrever("... e mais " + std::to_string(n - 50) + " objetos.");
+    if (n > 1)
+      escrever("Total: " + std::to_string(n) + " objetos · comprimento somado " + nf(somaComprimento, 3) + " (" + std::to_string(comMedida) +
+               ")" + (fechados ? " · área somada " + nf(somaArea, 3) + " (" + std::to_string(fechados) + (fechados == 1 ? " contorno)" : " contornos)") : ""));
     encerrar();
     return;
   }
