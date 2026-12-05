@@ -29,5 +29,9 @@ std::string formatar(double v, int casas = 6);
 std::string numeroBR(double v, int casas = 2);
 
 std::string_view aparar(std::string_view s);
+/// O último número escrito num texto ("Lote 3 - 450,25 m²" → 450.25). Com vírgula, segue o padrão brasileiro
+/// (ponto de milhar e vírgula decimal: "1.234,5" → 1234.5); sem vírgula, o ponto é decimal ("12.5" → 12.5).
+/// Sinal de menos logo antes do número vale. Devolve false se não há número.
+bool ultimoNumero(std::string_view s, double& out);
 
 }  // namespace alvs::texto

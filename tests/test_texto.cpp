@@ -39,3 +39,14 @@ TESTE("Texto: mai\xC3\xBAsculas e min\xC3\xBAsculas mantendo os acentos") {
   VERIFICA(maiuscula("\xC3\xB7") == "\xC3\xB7");  // ÷ fica
   VERIFICA(minuscula("\xC3\x97") == "\xC3\x97");  // × fica
 }
+
+TESTE("Texto: o \xC3\xBAltimo n\xC3\xBAmero de um texto, no padr\xC3\xA3o brasileiro ou com ponto") {
+  double v = 0;
+  VERIFICA(ultimoNumero("Lote 3 - 450,25 m\xC2\xB2", v) && v == 450.25);
+  VERIFICA(ultimoNumero("1.234,5", v) && v == 1234.5);
+  VERIFICA(ultimoNumero("12.5", v) && v == 12.5);
+  VERIFICA(ultimoNumero("Cota -3,2.", v) && v == -3.2);
+  VERIFICA(ultimoNumero("A = 1.250.000,00 m2", v) && v == 1250000.0);  // o 2 de m2 é unidade
+  VERIFICA(ultimoNumero("L-1", v) && v == 1.0);
+  VERIFICA(!ultimoNumero("Rua A", v));
+}

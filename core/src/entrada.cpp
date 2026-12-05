@@ -135,6 +135,7 @@ const std::vector<Comando>& comandos() {
       {"elevacao", {"ELEVACAO", "ELEVA\xC3\x87\xC3\x83O", "ELEV", "COTAZ"}, "D\xC3\xA1 a cota (Z) aos pontos, linhas e polilinhas selecionados (ELEVACAO cota), como ao digitalizar curvas de n\xC3\xADvel"},
       {"maiusculas", {"MAIUSCULAS", "MAIÚSCULAS", "TCASE", "CAIXAALTA"}, "Passa os textos selecionados para mai\xC3\xBA" "sculas, mantendo os acentos"},
       {"minusculas", {"MINUSCULAS", "MINÚSCULAS", "CAIXABAIXA"}, "Passa os textos selecionados para min\xC3\xBA" "sculas, mantendo os acentos"},
+      {"somartextos", {"SOMARTEXTOS", "SOMAR", "SOMA"}, "Soma os n\xC3\xBAmeros dos textos selecionados (\xC3\xA1reas, volumes) e escreve o total onde se clica"},
       {"rotacaotexto", {"ROTACAOTEXTO", "ROTAÇÃOTEXTO", "GIRARTEXTO", "ROTTEXTO"}, "Muda a rota\xC3\xA7\xC3\xA3o dos textos selecionados (ROTACAOTEXTO \xC3\xA2ngulo; 0 deixa na horizontal), sem tirar do lugar"},
       {"alturatexto", {"ALTURATEXTO", "SCALETEXT", "ALTTEXTO"}, "Muda a altura dos textos selecionados (ALTURATEXTO altura), sem tirar do lugar"},
       {"duplicados", {"OVERKILL", "DUPLICADOS", "LIMPARDUP"}, "Apaga objetos repetidos (mesmo tipo, camada, cor e posição), comum em arquivos importados"},
