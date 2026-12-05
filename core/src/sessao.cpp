@@ -713,6 +713,29 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     ultimo_ = id;
     return;
   }
+  if (id == "selcor") {
+    // Seleciona pela cor do objeto (1 a 255, ou PORCAMADA = 256). Com seleção feita, filtra dentro dela, como o SELTIPO.
+    long long n = 0;
+    const std::string t = args.size() == 1 ? texto::maiusculaSemAcento(args[0]) : std::string();
+    if (t == "PORCAMADA" || t == "BYLAYER" || t == "DACAMADA") n = 256;
+    else if (!(args.size() == 1 && texto::lerInt(args[0], n) && n >= 1 && n <= 256)) {
+      escrever("Use SELCOR n\xC3\xBAmero (1 a 255) ou SELCOR PORCAMADA (ex.: SELCOR 1 pega os vermelhos).");
+      return;
+    }
+    const bool filtrar = !selecao_.empty();
+    std::vector<doc::Id> ids;
+    if (filtrar) {
+      for (doc::Id i : selecao_)
+        if (const auto* e = doc_.procurar(i); e && e->cor == n) ids.push_back(i);
+    } else {
+      for (const auto& e : doc_.entidades())
+        if (e.cor == n && editavel(e)) ids.push_back(e.id);
+    }
+    selecao_ = ids;
+    escrever(std::to_string(ids.size()) + (ids.size() == 1 ? " objeto selecionado" : " objetos selecionados") +
+             (filtrar ? " (dentro da sele\xC3\xA7\xC3\xA3o anterior)." : " no desenho."));
+    return;
+  }
   if (id == "inverterselecao") {
     // Troca a seleção: o que estava selecionado sai e todo o resto (visível e destravado) entra.
     std::vector<doc::Id> ids;

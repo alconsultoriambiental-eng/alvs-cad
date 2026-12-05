@@ -165,6 +165,7 @@ const std::vector<Comando>& comandos() {
       {"travarcamada", {"TRAVARCAMADA", "LAYLCK", "TRAVACAMADA"}, "Trava a camada de cada objeto clicado"},
       {"ligarcamadas", {"LIGARCAMADAS", "LAYON", "LIGARTODAS"}, "Liga todas as camadas"},
       {"destravarcamadas", {"DESTRAVARCAMADAS", "DESTRAVARTODAS", "LAYULKALL"}, "Destrava todas as camadas"},
+      {"selcor", {"SELCOR", "SELECIONARCOR"}, "Seleciona pela cor (SELCOR 1 ou SELCOR PORCAMADA); com sele\xC3\xA7\xC3\xA3o feita, filtra dentro dela"},
       {"inverterselecao", {"INVERTERSELECAO", "INVERTERSEL", "SELINVERTER", "INVSEL"}, "Inverte a sele\xC3\xA7\xC3\xA3o: seleciona tudo o que n\xC3\xA3o estava selecionado"},
       {"seltipo", {"SELTIPO", "SELECIONARTIPO", "QSELECT"}, "Seleciona por tipo (SELTIPO TEXTO); com sele\xC3\xA7\xC3\xA3o feita, filtra dentro dela"},
       {"selcamada", {"SELCAMADA", "SELECIONARCAMADA", "LAYSEL"}, "Seleciona todos os objetos de uma camada (SELCAMADA nome)"},
