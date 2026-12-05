@@ -151,6 +151,7 @@ class Sessao {
   void desenharFaixa();
   void desenharBuffer();
   void sobrepor();
+  void apagarDuplicados();
   void aplicarEscalaReferencia(double novo);
   void aplicarGiroReferencia(double novo);
   void pontosNosVertices();

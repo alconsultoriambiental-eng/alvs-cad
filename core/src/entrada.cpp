@@ -117,6 +117,7 @@ const std::vector<Comando>& comandos() {
       {"secoes", {"SECOES", "SEÇÕES", "SECAO", "SECOESTRANSVERSAIS", "SECTIONS", "ST"}, "Seções transversais ao eixo selecionado, com os pontos (SECOES meia-largura intervalo exagero aresta-máxima)"},
       {"declividade", {"DECLIVIDADE", "DECL", "SLOPE", "INCLINACAO", "MAPADECLIVIDADE"}, "Mapa de declividade dos pontos selecionados por classe de relevo da Embrapa, com áreas e APP > 45° (DECLIVIDADE aresta-máxima)"},
       {"rotulos", {"ROTULOS", "RÓTULOS", "ROTULAR", "ROT", "LABELS", "COGOLABEL"}, "Rótulos de número, cota e descrição dos pontos selecionados (ROTULOS altura)"},
+      {"duplicados", {"OVERKILL", "DUPLICADOS", "LIMPARDUP"}, "Apaga objetos repetidos (mesmo tipo, camada, cor e posição), comum em arquivos importados"},
       {"vertices", {"VERTICES", "VÉRTICES", "PONTOSVERTICES"}, "Cria um ponto numerado (V1, V2...) em cada vértice das linhas e polilinhas selecionadas"},
       {"tabelapontos", {"TABELAPONTOS", "TABPONTOS", "TP", "QUADROPONTOS", "POINTTABLE"}, "Tabela de pontos (número, E, N, cota, descrição) dos pontos selecionados, ao lado do desenho (TABELAPONTOS altura)"},
       {"grade", {"GRADE", "GRADECOORDENADAS", "QUADRICULA", "GRID", "MALHA"}, "Grade de coordenadas E/N sobre os objetos selecionados, com moldura e rótulos (GRADE intervalo C/L)"},

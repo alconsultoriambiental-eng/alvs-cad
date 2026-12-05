@@ -1,6 +1,7 @@
 #include "alvs/comandos/sessao.hpp"
 
 #include <algorithm>
+#include <set>
 #include <cctype>
 #include <cmath>
 #include <limits>
@@ -1090,7 +1091,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1186,6 +1187,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "estacas") { estaquear(); return; }
   if (atual_ == "simplificar") { simplificarSelecao(); return; }
   if (atual_ == "vertices") { pontosNosVertices(); return; }
+  if (atual_ == "duplicados") { apagarDuplicados(); return; }
   if (atual_ == "faixa") { desenharFaixa(); return; }
   if (atual_ == "buffer") { desenharBuffer(); return; }
   if (atual_ == "grade") { gradeCoordenadas(); return; }
@@ -2165,6 +2167,60 @@ void Sessao::aplicarEscalaReferencia(double novo) {
   const double f = novo / refComprimento_;
   aplicarEdicao(doc::Afim::escala(pts_[0], f), false, "Escala");
   escrever("Fator " + nf(f, 6) + " (" + nf(refComprimento_, 3) + " \xE2\x86\x92 " + nf(novo, 3) + ").");
+  encerrar();
+}
+
+namespace {
+/// Chave de comparação de um objeto: tipo, camada e coordenadas arredondadas a 0,1 mm. Linhas e polilinhas
+/// abertas valem nos dois sentidos (usa-se o menor dos dois textos).
+std::string chaveDuplicado(const doc::Entidade& e) {
+  auto num = [](double v) {
+    char b[40];
+    std::snprintf(b, sizeof b, "%.4f", std::round(v * 1e4) / 1e4 + 0.0);
+    return std::string(b);
+  };
+  auto pt = [&](geo::Vec2 p) { return num(p.x) + "," + num(p.y) + ";"; };
+  std::string k = e.camada + "|" + std::to_string(e.cor) + "|" + std::to_string(e.g.index()) + "|";
+  if (const auto* l = std::get_if<doc::Linha>(&e.g)) {
+    const std::string a = pt(l->a) + pt(l->b), b = pt(l->b) + pt(l->a);
+    return k + std::min(a, b);
+  }
+  if (const auto* p = std::get_if<doc::Polilinha>(&e.g)) {
+    std::string a = p->fechada ? "F" : "A", b = a;
+    for (size_t i = 0; i < p->v.size(); ++i)
+      a += pt(p->v[i]) + num(i < p->bulge.size() && (p->fechada || i + 1 < p->v.size()) ? p->bulge[i] : 0) + ";";
+    if (p->fechada) return k + a;
+    // Sentido inverso: vértices ao contrário e bulges trocados de sinal e de lugar.
+    const size_t n = p->v.size();
+    for (size_t i = 0; i < n; ++i) {
+      const size_t j = n - 1 - i;
+      const double bj = (j >= 1 && j - 1 < p->bulge.size()) ? -p->bulge[j - 1] : 0;
+      b += pt(p->v[j]) + num(i + 1 < n ? bj : 0) + ";";
+    }
+    return k + std::min(a, b);
+  }
+  if (const auto* c = std::get_if<doc::Circulo>(&e.g)) return k + pt(c->c) + num(c->r);
+  if (const auto* a = std::get_if<doc::Arco>(&e.g)) return k + pt(a->c) + num(a->r) + num(a->anguloInicial) + num(a->anguloFinal);
+  if (const auto* p = std::get_if<doc::Ponto>(&e.g)) return k + pt(p->p) + num(p->z);
+  if (const auto* t = std::get_if<doc::Texto>(&e.g)) return k + pt(t->p) + num(t->altura) + num(t->rotacao) + t->conteudo;
+  return k;
+}
+}  // namespace
+
+void Sessao::apagarDuplicados() {
+  // Objetos iguais (mesmo tipo, camada, cor e geometria, a 0,1 mm) ficam uma vez só: sobra o mais antigo.
+  std::set<std::string> vistos;
+  std::vector<doc::Id> repetidos;
+  std::vector<doc::Id> ids(selecao_.begin(), selecao_.end());
+  std::sort(ids.begin(), ids.end());
+  for (doc::Id id : ids)
+    if (const auto* e = doc_.procurar(id); e && !vistos.insert(chaveDuplicado(*e)).second) repetidos.push_back(id);
+  doc_.iniciar("Apagar duplicados");
+  for (doc::Id id : repetidos) doc_.remover(id);
+  doc_.confirmar();
+  escrever(repetidos.empty() ? std::string("Nenhum objeto repetido.")
+                             : std::to_string(repetidos.size()) + (repetidos.size() == 1 ? " objeto repetido apagado." : " objetos repetidos apagados."));
+  selecao_.clear();
   encerrar();
 }
 
