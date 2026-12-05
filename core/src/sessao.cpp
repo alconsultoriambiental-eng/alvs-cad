@@ -83,6 +83,8 @@ std::string Sessao::aviso() const {
   if (atual_ == "ponto") return "Ponto (clique, x y ou x y z; cota " + nf(pontoCota, 3) + "; Enter conclui):";
   if (atual_ == "norte") return "Ponto da seta do norte (escala 1:" + nf(folhaEscala, 0) + "):";
   if (atual_ == "escalagrafica") return "Canto inferior esquerdo da escala gráfica (1:" + nf(folhaEscala, 0) + "):";
+  if (atual_ == "cotaraio" || atual_ == "cotadiametro")
+    return cotaCirculo_ ? "Posição do valor (fora ou dentro do círculo):" : "Clique no círculo ou arco a cotar:";
   if (atual_ == "alongar") {
     if (alongarDelta == 0) return "Quanto alongar (número; negativo encurta):";
     return "Clique perto da ponta a " + std::string(alongarDelta > 0 ? "alongar " : "encurtar ") + nf(std::abs(alongarDelta), 3) + " (Enter conclui):";
@@ -133,6 +135,7 @@ void Sessao::encerrar() {
   objCanto_.reset();
   alca_.reset();
   textoEditado_.reset();
+  cotaCirculo_.reset();
 }
 
 void Sessao::texto(const std::string& entrada) {
@@ -200,6 +203,13 @@ void Sessao::texto(const std::string& entrada) {
   if (atual_ == "deslocar" && etapa_ == Etapa::Objeto) {
     if (s.empty()) { encerrar(); return; }
     escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if (atual_ == "cotaraio" || atual_ == "cotadiametro") {
+    if (s.empty()) { encerrar(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever(p.erro);
     return;
   }
   if (atual_ == "alongar") {
@@ -773,6 +783,27 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   }
   if (atual_ == "ponto") {
     criarPonto(p, pontoCota);
+    return;
+  }
+  if (atual_ == "cotaraio" || atual_ == "cotadiametro") {
+    if (!cotaCirculo_) {
+      const auto id = objetoEm(p);
+      const auto* e = id ? doc_.procurar(*id) : nullptr;
+      if (const auto* c = e ? std::get_if<doc::Circulo>(&e->g) : nullptr) cotaCirculo_ = {{c->c, c->r}};
+      else if (const auto* a = e ? std::get_if<doc::Arco>(&e->g) : nullptr) cotaCirculo_ = {{a->c, a->r}};
+      else escrever("Aí não há círculo nem arco: clique em cima de um.");
+      return;
+    }
+    const auto partes = doc::cotaRaio(cotaCirculo_->first, cotaCirculo_->second, p, estiloCota, atual_ == "cotadiametro");
+    doc_.iniciar("Cota");
+    for (const auto& g : partes) {
+      doc::Entidade e = novaEntidade();
+      e.g = g;
+      ultimaCriada_ = doc_.adicionar(std::move(e));
+    }
+    doc_.confirmar();
+    if (const auto* t = partes.empty() ? nullptr : std::get_if<doc::Texto>(&partes.back())) escrever("Cota: " + t->conteudo);
+    encerrar();
     return;
   }
   if (atual_ == "alongar") {

@@ -28,6 +28,10 @@ std::vector<Geometria> cota(geo::Vec2 p1, geo::Vec2 p2, geo::Vec2 posicao, geo::
 std::vector<Geometria> cotaAlinhada(geo::Vec2 p1, geo::Vec2 p2, geo::Vec2 posicao, const EstiloCota& e);
 /// Cota horizontal ou vertical, escolhida pela posição (como o DIMLINEAR do AutoCAD).
 std::vector<Geometria> cotaLinear(geo::Vec2 p1, geo::Vec2 p2, geo::Vec2 posicao, const EstiloCota& e);
+/// Cota de raio ("R 5,00") ou de diâmetro ("Ø 10,00") de um círculo ou arco de centro `c` e raio `r`, na direção
+/// do centro para `posicao`. Com a posição fora do círculo, a linha sai para fora e o valor fica do lado de fora;
+/// dentro, o valor fica sobre a linha, no meio do raio (ou no centro, no diâmetro). Setas abertas tocam o círculo.
+std::vector<Geometria> cotaRaio(geo::Vec2 c, double r, geo::Vec2 posicao, const EstiloCota& e, bool diametro = false);
 /// Valor formatado com vírgula decimal (ex.: "12,50").
 std::string valorCota(double v, int casas);
 

@@ -182,6 +182,10 @@ jobs:
           # Alongar a ponta final de uma linha em 5: o fim vai para (105, 0).
           "$APP" --executar "L|0 0|100 0||ALONGAR 5|99 0|" --salvar alongar.alvs
           grep -q $'^LINHA\t0\t256\t0\t0\t105\t0\t' alongar.alvs
+          # Cotas de raio e diâmetro.
+          "$APP" --executar "C|0 0|5|DRA|5 0|10 6|DDI|-5 0|-1 -1" --salvar cotaraio.alvs
+          grep -q 'R 5,00' cotaraio.alvs
+          grep -q '10,00' cotaraio.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

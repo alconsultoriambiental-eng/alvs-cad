@@ -71,4 +71,42 @@ std::vector<Geometria> cotaLinear(Vec2 p1, Vec2 p2, Vec2 pos, const EstiloCota& 
   return cota(p1, p2, pos, horizontal ? Vec2{1, 0} : Vec2{0, 1}, e);
 }
 
+std::vector<Geometria> cotaRaio(Vec2 c, double r, Vec2 pos, const EstiloCota& e, bool diametro) {
+  std::vector<Geometria> out;
+  if (!(r > 0)) return out;
+  auto linha = [&](Vec2 a, Vec2 b) { out.emplace_back(std::in_place_type<Linha>, Linha{a, b, 0, 0}); };
+  Vec2 dir = geo::unitario(pos - c);
+  if (geo::norma(dir) == 0) dir = {1, 0};
+  const Vec2 n = geo::perpendicular(dir);
+  const double k = e.mm(), h = e.alturaTexto * k;
+  const std::string s = (diametro ? "\xC3\x98 " : "R ") + valorCota(diametro ? 2 * r : r, e.casas);
+  const double largura = 0.55 * h * double(s.size() - (diametro ? 1 : 0));  // Ø ocupa 2 bytes e 1 letra
+  const Vec2 q = c + dir * r;  // onde a linha toca o círculo
+  const bool fora = geo::distancia(pos, c) > r;
+  // Linha: do centro (ou do lado oposto, no diâmetro) até o círculo; fora, segue até caber o valor.
+  const Vec2 inicio = diametro ? c - dir * r : c;
+  const Vec2 fim = fora ? q + dir * (largura + 2 * e.marca * k) : q;
+  linha(inicio, fim);
+  // Setas abertas apontando para o círculo (de dentro para fora quando o valor está dentro).
+  auto seta = [&](Vec2 ponta, Vec2 para) {
+    const Vec2 b = ponta - para * (1.5 * e.marca * k);
+    linha(ponta, b + n * (0.5 * e.marca * k));
+    linha(ponta, b - n * (0.5 * e.marca * k));
+  };
+  seta(q, fora ? dir * -1.0 : dir);
+  if (diametro) seta(c - dir * r, fora ? dir : dir * -1.0);
+  // Valor acima da linha, legível de baixo ou da direita.
+  Vec2 dirTexto = dir;
+  if (dirTexto.x < -1e-12 || (std::abs(dirTexto.x) <= 1e-12 && dirTexto.y < 0)) dirTexto = dirTexto * -1.0;
+  const Vec2 cima = geo::perpendicular(dirTexto);
+  const Vec2 meio = fora ? q + dir * (e.marca * k + largura / 2) : (diametro ? c : (c + q) * 0.5);
+  Texto tx;
+  tx.p = meio - dirTexto * (largura / 2) + cima * (0.5 * h);
+  tx.altura = h;
+  tx.rotacao = geo::graus(std::atan2(dirTexto.y, dirTexto.x));
+  tx.conteudo = s;
+  out.emplace_back(std::in_place_type<Texto>, std::move(tx));
+  return out;
+}
+
 }  // namespace alvs::doc

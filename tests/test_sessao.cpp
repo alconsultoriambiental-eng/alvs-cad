@@ -681,3 +681,26 @@ TESTE("Sessão: ALONGAR 5 alonga as pontas clicadas; número troca a distância;
   s.texto("ALONGAR 0");
   VERIFICA(!s.emComando());
 }
+
+TESTE("Sessão: DRA e DDI cotam círculo e arco; recusam linha") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Circulo{{0, 0}, 5}});
+  d.adicionar({0, "0", 256, doc::Arco{{100, 0}, 10, 0, 90}});
+  d.adicionar({0, "0", 256, doc::Linha{{0, 50}, {10, 50}, 0, 0}});
+  s.texto("DRA");
+  s.ponto({5, 50});
+  VERIFICA(contem(s.consumirMensagens(), "não há círculo"));
+  s.ponto({5, 0});
+  VERIFICA(s.aviso().find("Posição do valor") != std::string::npos);
+  s.texto("12 0");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Cota: R 5,00"));
+  s.texto("DIMDIAMETER");
+  s.ponto({100, 10});
+  s.ponto({110, 10});
+  VERIFICA(contem(s.consumirMensagens(), "20,00"));
+  const size_t n = d.entidades().size();
+  s.texto("U");
+  VERIFICA(d.entidades().size() == n - 6);
+}

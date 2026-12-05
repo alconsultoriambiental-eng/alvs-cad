@@ -93,3 +93,36 @@ TESTE("DAL mede o comprimento real de um segmento inclinado") {
     if (const auto* x = std::get_if<doc::Texto>(&en.g)) achou = x->conteudo == "5,00";
   VERIFICA(achou);
 }
+
+TESTE("Cota de raio: linha do centro, seta no círculo, valor fora quando a posição está fora") {
+  doc::EstiloCota e;  // 1:100, texto de 2,5 mm = 0,25 m
+  const auto g = doc::cotaRaio({0, 0}, 5, {10, 0}, e);
+  VERIFICA(g.size() == 4);  // linha, dois traços da seta, texto
+  const auto* l = std::get_if<doc::Linha>(&g[0]);
+  VERIFICA(l && l->a == geo::Vec2(0, 0));
+  if (l) VERIFICA(l->b.x > 5 && l->b.y == 0);
+  const auto* s1 = std::get_if<doc::Linha>(&g[1]);
+  VERIFICA(s1 && s1->a == geo::Vec2(5, 0) && s1->b.x > 5);  // seta de fora, apontando para o círculo
+  const auto* t = std::get_if<doc::Texto>(&g.back());
+  VERIFICA(t && t->conteudo == "R 5,00");
+  if (t) { VERIFICA(t->p.x > 5); PERTO(t->rotacao, 0.0, 1e-9); }
+  // Valor dentro e à esquerda: a linha vai do centro ao círculo e o texto não fica de cabeça para baixo.
+  const auto d = doc::cotaRaio({0, 0}, 5, {-2, 0}, e);
+  const auto* ld = std::get_if<doc::Linha>(&d[0]);
+  VERIFICA(ld && ld->b == geo::Vec2(-5, 0));
+  const auto* td = std::get_if<doc::Texto>(&d.back());
+  if (td) { PERTO(td->rotacao, 0.0, 1e-9); VERIFICA(td->p.x < 0 && td->p.x > -5); }
+}
+
+TESTE("Cota de diâmetro: atravessa o círculo, duas setas e o símbolo Ø") {
+  doc::EstiloCota e;
+  e.casas = 1;
+  const auto g = doc::cotaRaio({10, 10}, 2, {10, 11}, e, true);
+  VERIFICA(g.size() == 6);  // linha, duas setas de dois traços, texto
+  const auto* l = std::get_if<doc::Linha>(&g[0]);
+  VERIFICA(l && l->a == geo::Vec2(10, 8) && l->b == geo::Vec2(10, 12));
+  const auto* t = std::get_if<doc::Texto>(&g.back());
+  VERIFICA(t && t->conteudo == "\xC3\x98 4,0");
+  if (t) PERTO(t->rotacao, 90.0, 1e-9);
+  VERIFICA(doc::cotaRaio({0, 0}, 0, {1, 1}, e).empty());
+}
