@@ -545,3 +545,37 @@ TESTE("Sessão: ED troca o conteúdo do texto clicado, mantendo posição e altu
   t = std::get_if<doc::Texto>(&d.entidades()[0].g);
   VERIFICA(t && t->conteudo == "Lote 1");
 }
+
+TESTE("Sessão: EL desenha elipse por centro, fim do eixo e semieixo digitado ou clicado") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("EL");
+  s.ponto({10, 20});
+  s.texto("40 20");  // fim do primeiro eixo: semieixo 30 na horizontal
+  s.texto("10");     // outro semieixo
+  VERIFICA(!s.emComando());
+  VERIFICA(d.entidades().size() == 1);
+  const auto* pl = std::get_if<doc::Polilinha>(&d.entidades()[0].g);
+  VERIFICA(pl && pl->fechada && pl->v.size() == 128);
+  if (pl) {
+    PERTO(pl->v[0].x, 40.0, 1e-9);
+    PERTO(pl->v[0].y, 20.0, 1e-9);
+    PERTO(pl->v[32].x, 10.0, 1e-9);
+    PERTO(pl->v[32].y, 30.0, 1e-9);
+    PERTO(geo::area(pl->v), geo::PI * 30 * 10, 0.5);  // polígono de 128 lados quase igual à elipse
+  }
+  VERIFICA(contem(s.consumirMensagens(), "área 942,478"));
+  // Eixo inclinado e semieixo por clique (distância do centro ao ponto).
+  s.texto("ELIPSE");
+  s.texto("0 0");
+  s.texto("3 4");     // semieixo 5 inclinado
+  s.ponto({0, 2});    // semieixo 2
+  const auto* p2 = std::get_if<doc::Polilinha>(&d.entidades()[1].g);
+  VERIFICA(p2 && p2->v.size() == 128);
+  if (p2) {
+    PERTO(p2->v[32].x, -1.6, 1e-9);  // perpendicular ao eixo, com 2 de comprimento
+    PERTO(p2->v[32].y, 1.2, 1e-9);
+  }
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 1);
+}

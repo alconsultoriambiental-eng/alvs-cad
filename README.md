@@ -29,6 +29,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     retângulo (REC/RET) por dois cantos, também com @largura altura.
   - Arco (A/ARCO) por três pontos (início, ponto do arco, fim) e polígono regular (POL/POLIGONO lados) inscrito,
     por centro e vértice ou raio digitado.
+  - Elipse (EL/ELIPSE): centro, fim do primeiro eixo e o outro semieixo (digitado ou clicado); mostra área e perímetro.
   - Matriz (AR/ARRAY): retangular (linhas, colunas e espaçamentos) e polar (centro, itens, ângulo).
   - Cotas (DLI/DIMLINEAR e DAL/DIMALIGNED) no estilo da NBR 10126: linhas de chamada afastadas, traços oblíquos e valor com vírgula decimal; DIMSCALE N ajusta à escala 1:N da folha e DIMDEC n às casas decimais.
   - Quebrar (BR/BREAK; @ no segundo ponto quebra no ponto; QP/BREAKATPOINT) e unir (J/JOIN): linhas colineares viram uma linha; linhas, arcos e polilinhas abertas encadeados viram uma polilinha.

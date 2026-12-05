@@ -168,6 +168,9 @@ jobs:
           "$APP" --executar "TEXTO 2|0 0|Velho||ED|0.2 0.2|Novo|" --salvar ed.alvs
           grep -q 'Novo' ed.alvs
           ! grep -q 'Velho' ed.alvs
+          # Elipse.
+          "$APP" --executar "EL|0 0|30 0|10" --salvar elipse.dxf
+          grep -q 'LWPOLYLINE' elipse.dxf
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
