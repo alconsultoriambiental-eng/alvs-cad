@@ -72,6 +72,8 @@ const std::vector<Comando>& comandos() {
       {"salvar", {"SAVE", "QSAVE", "SALVAR"}, "Salvar o desenho em DXF (Ctrl+S)"},
       {"exportar", {"EXPORTAR", "EXPORT", "PLOT", "PLOTAR", "IMPRIMIR"}, "Exportar a folha em PDF, SVG ou PNG (Ctrl+P)"},
       {"imagem", {"IMAGEM", "IMAGE", "IMAGEATTACH", "ANEXAR"}, "Inserir imagem de fundo: TIFF, GeoTIFF, PNG ou JPG (com .tfw/.jgw)"},
+      {"importar", {"IMPORTAR", "IMPORT", "GIS"}, "Importar Shapefile, GeoJSON ou KML (lat/long vira UTM SIRGAS 2000)"},
+      {"listar", {"LI", "LIST", "LISTAR", "PROPRIEDADES"}, "Mostrar tipo, camada, medidas e atributos dos objetos selecionados"},
       {"aderir", {"OS", "OSNAP", "ADERIR"}, "Ligar ou desligar a aderência a extremos e centros (F3)"},
       {"orto", {"ORTHO", "ORTO"}, "Ligar ou desligar o modo ortogonal (F8)"},
       {"ajuda", {"?", "HELP", "AJUDA"}, "Mostrar a lista de comandos"},

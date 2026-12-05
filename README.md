@@ -37,6 +37,10 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   (lidas pelo núcleo, sem biblioteca externa: escala e amarração, matriz com giro, PixelIsPoint, EPSG) ou
   pelo arquivo de mundo (.tfw, .jgw, .pgw, .wld). Pirâmide de resoluções para navegar rápido; entram
   também no PDF e no PNG exportados.
+- **Importar GIS** (comando IMPORTAR): Shapefile (.shp com .dbf, .prj e .cpg; pontos, linhas e polígonos
+  com buracos, com Z), GeoJSON (RFC 7946, todos os tipos de geometria) e KML (Placemark, MultiGeometry,
+  ExtendedData). Latitude e longitude viram UTM SIRGAS 2000 no fuso dos dados (ou no fuso do desenho);
+  cada arquivo vira uma camada e cada objeto guarda os atributos da feição, que o comando LI mostra.
 
 ## Desempenho medido (Portão 1)
 
@@ -90,7 +94,7 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 
 1. Renderizador em GPU sobre QRhi.
 2. Mais edição: aparar, estender, concordar (FILLET), chanfro, alças nos objetos selecionados.
-3. Formatos: BigTIFF, ECW e mapas online e formatos GIS (Shapefile, GeoPackage, KML, GeoJSON) pela GDAL;
+3. Formatos: KMZ, GeoPackage, BigTIFF, ECW e mapas online; exportar Shapefile, GeoJSON e KML;
    gravar a imagem de fundo no DXF (IMAGE); DWG pelo ODA (ver o plano).
 4. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
 5. Empacotar o ALVS Infra 0.3 como instalável para uso imediato enquanto o núcleo cresce.

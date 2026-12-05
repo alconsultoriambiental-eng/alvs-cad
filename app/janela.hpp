@@ -24,6 +24,8 @@ class Janela : public QMainWindow {
   bool exportarDireto(const QString& caminho);
   /// Insere uma imagem de fundo, georreferenciada pelas tags GeoTIFF ou pelo arquivo de mundo ao lado.
   bool inserirImagem(const QString& caminho);
+  /// Importa Shapefile, GeoJSON ou KML numa camada com o nome do arquivo.
+  bool importarGis(const QString& caminho);
 
  protected:
   void keyPressEvent(QKeyEvent*) override;
@@ -38,6 +40,7 @@ class Janela : public QMainWindow {
   bool salvarComo();
   void exportar();
   void escolherImagem();
+  void escolherGis();
   void novo();
   bool confirmarDescarte();
   void atualizarTitulo();

@@ -18,6 +18,7 @@
 #include <QVBoxLayout>
 
 #include "alvs/arquivos/dxf.hpp"
+#include "alvs/gis/importar.hpp"
 #include "dialogo_exportar.hpp"
 #include "exportar.hpp"
 #include "imagens.hpp"
@@ -101,6 +102,7 @@ void Janela::montarMenus() {
   arquivo->addAction("&Abrir DXF…", QKeySequence::Open, this, [this] { abrir(); });
   arquivo->addAction("&Salvar como DXF…", QKeySequence::Save, this, [this] { salvarComo(); });
   arquivo->addAction("Inserir &imagem de fundo…", this, [this] { escolherImagem(); });
+  arquivo->addAction("Importar &GIS (Shapefile, GeoJSON, KML)…", this, [this] { escolherGis(); });
   arquivo->addAction("&Exportar PDF, SVG ou PNG…", QKeySequence::Print, this, [this] { exportar(); });
   arquivo->addSeparator();
   arquivo->addAction("Sai&r", QKeySequence::Quit, this, [this] { close(); });
@@ -147,6 +149,7 @@ void Janela::depoisDoComando() {
       case cmd::Pedido::Salvar: salvarComo(); break;
       case cmd::Pedido::Exportar: exportar(); break;
       case cmd::Pedido::InserirImagem: escolherImagem(); break;
+      case cmd::Pedido::Importar: escolherGis(); break;
     }
   }
   aviso_->setText(QString::fromStdString(sessao_.aviso()));
@@ -334,5 +337,46 @@ bool Janela::inserirImagem(const QString& caminho) {
   if (im.geo.epsg && raster::epsgGeografico(*im.geo.epsg))
     escrever("Atenção: a imagem está em latitude e longitude (graus); o desenho em UTM não vai coincidir com ela.");
   escrever("A imagem de fundo ainda não é gravada no DXF; reinsira ao abrir o desenho.");
+  return true;
+}
+
+void Janela::escolherGis() {
+  const QString c = QFileDialog::getOpenFileName(this, "Importar GIS", QFileInfo(arquivo_).path(),
+                                                 "Dados GIS (*.shp *.geojson *.json *.kml);;Todos os arquivos (*)");
+  if (c.isEmpty()) return;
+  if (importarGis(c)) planta_->enquadrar();
+  depoisDoComando();
+}
+
+bool Janela::importarGis(const QString& caminho) {
+  gis::Opcoes o;
+  if (sessao_.fuso) {
+    // O desenho já tem fuso: os dados em graus entram no mesmo fuso, para coincidirem.
+    o.fuso = sessao_.fuso;
+    o.hemisferio = sessao_.hemisferio;
+  }
+  QApplication::setOverrideCursor(Qt::WaitCursor);
+  const auto r = gis::importarArquivo(caminho.toStdString(), doc_, o);
+  QApplication::restoreOverrideCursor();
+  if (!r.ok) {
+    escrever("Não foi possível importar: " + QString::fromStdString(r.erro));
+    return false;
+  }
+  QString msg = QString("%1 %2: %3 feições, %4 objetos na camada %5")
+                    .arg(QString::fromStdString(r.formato), QFileInfo(caminho).fileName())
+                    .arg(r.feicoes)
+                    .arg(r.criadas)
+                    .arg(QString::fromStdString(r.camada));
+  if (r.ignoradas) msg += QString(" (%1 vazias ou de tipo não suportado)").arg(r.ignoradas);
+  escrever(msg + ".");
+  if (!r.sistema.empty()) escrever("Sistema de origem: " + QString::fromStdString(r.sistema));
+  if (r.geograficas && r.fuso) {
+    const bool sul = r.hemisferio == geodesia::Hemisferio::Sul;
+    escrever(QString("Convertido de latitude/longitude para UTM SIRGAS 2000, fuso %1%2.").arg(*r.fuso).arg(sul ? "S" : "N"));
+    sessao_.fuso = r.fuso;
+    sessao_.hemisferio = r.hemisferio;
+  }
+  for (const auto& a : r.avisos) escrever("Aviso: " + QString::fromStdString(a));
+  escrever("Use LI (listar) para ver os atributos dos objetos selecionados.");
   return true;
 }

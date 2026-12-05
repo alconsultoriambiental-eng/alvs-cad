@@ -12,6 +12,7 @@ add_executable(alvs_testes
   test_edicao.cpp
   test_saida.cpp
   test_georef.cpp
+  test_gis.cpp
 )
 target_link_libraries(alvs_testes PRIVATE alvs_core)
 target_compile_definitions(alvs_testes PRIVATE ALVS_DADOS_TESTE="${CMAKE_CURRENT_SOURCE_DIR}/dados")

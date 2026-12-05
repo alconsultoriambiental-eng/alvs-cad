@@ -245,6 +245,7 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   if (id == "salvar") { pedir(Pedido::Salvar); return; }
   if (id == "exportar") { pedir(Pedido::Exportar); return; }
   if (id == "imagem") { pedir(Pedido::InserirImagem); return; }
+  if (id == "importar") { pedir(Pedido::Importar); return; }
   if (id == "aderir") { aderencia = !aderencia; escrever(std::string("Aderência ") + (aderencia ? "ligada." : "desligada.")); return; }
   if (id == "orto") { orto = !orto; escrever(std::string("Modo ortogonal ") + (orto ? "ligado." : "desligado.")); return; }
   if (id == "ajuda") {
@@ -365,7 +366,7 @@ void Sessao::concluir() {
 // ------------------------------------------------------------------ seleção e edição
 
 bool Sessao::ehEdicao(const std::string& id) const {
-  return id == "apagar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar";
+  return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -433,6 +434,30 @@ void Sessao::selecionarEm(geo::Vec2 p) {
 }
 
 void Sessao::comecarEdicao() {
+  if (atual_ == "listar") {
+    size_t n = 0;
+    for (doc::Id id : selecao_) {
+      const doc::Entidade* e = doc_.procurar(id);
+      if (!e) continue;
+      if (++n > 50) { escrever("... e mais " + std::to_string(selecao_.size() - 50) + " objetos."); break; }
+      std::string linha = std::string(doc::nomeTipo(e->g)) + " · camada " + e->camada;
+      if (const auto* p = std::get_if<doc::Polilinha>(&e->g)) {
+        linha += " · " + std::to_string(p->v.size()) + " vértices";
+        if (p->fechada) linha += " · área " + nf(geo::area(p->v), 3) + " · perímetro " + nf(geo::perimetro(p->v, true), 3);
+        else linha += " · comprimento " + nf(geo::perimetro(p->v, false), 3);
+      } else if (const auto* l = std::get_if<doc::Linha>(&e->g)) {
+        linha += " · comprimento " + nf(geo::distancia(l->a, l->b), 3);
+      } else if (const auto* c = std::get_if<doc::Circulo>(&e->g)) {
+        linha += " · raio " + nf(c->r, 3);
+      } else if (const auto* p = std::get_if<doc::Ponto>(&e->g)) {
+        linha += " · X " + nf(p->p.x, 3) + " Y " + nf(p->p.y, 3) + (p->z != 0 ? " Z " + nf(p->z, 3) : "");
+      }
+      escrever(linha);
+      for (const auto& [k, v] : e->atributos) escrever("    " + k + " = " + v);
+    }
+    encerrar();
+    return;
+  }
   if (atual_ == "apagar") {
     doc_.iniciar("Apagar");
     for (doc::Id id : selecao_) doc_.remover(id);
