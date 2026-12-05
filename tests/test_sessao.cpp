@@ -1,5 +1,6 @@
 // Linha de comando de ponta a ponta, sem interface: o que a pessoa digita e clica, e o que fica no desenho.
 
+#include <algorithm>
 #include <cmath>
 
 #include "alvs/comandos/sessao.hpp"
@@ -420,4 +421,36 @@ TESTE("Sessão: AZDIST escreve azimute (ou rumo) e distância em cada lado reto,
   s.consumirMensagens();
   s.texto("AZDIST -2");
   VERIFICA(contem(s.consumirMensagens(), "Use AZDIST"));
+}
+
+TESTE("Sessão: CARIMBO desenha a folha ABNT na escala, com quadro, margens e carimbo") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("CARIMBO A1 1:2000");
+  s.texto("1000 5000");
+  std::vector<const doc::Polilinha*> folha, carimbo;
+  std::vector<std::string> textos;
+  for (const auto& e : d.entidades()) {
+    if (const auto* pl = std::get_if<doc::Polilinha>(&e.g)) (e.camada == "FOLHA" ? folha : carimbo).push_back(pl);
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) textos.push_back(t->conteudo);
+  }
+  VERIFICA(folha.size() == 2 && carimbo.size() == 1);
+  if (folha.size() == 2) {
+    // A1 = 841 × 594 mm; em 1:2000, 1682 × 1188 m.
+    PERTO(folha[0]->v[2].x, 1000 + 1682.0, 1e-9);
+    PERTO(folha[0]->v[2].y, 5000 + 1188.0, 1e-9);
+    // Quadro: 25 mm à esquerda (50 m) e 10 mm nos outros lados (20 m).
+    PERTO(folha[1]->v[0].x, 1050.0, 1e-9);
+    PERTO(folha[1]->v[0].y, 5020.0, 1e-9);
+    PERTO(folha[1]->v[2].x, 1000 + 1682 - 20.0, 1e-9);
+  }
+  if (carimbo.size() == 1) PERTO(carimbo[0]->v[1].x - carimbo[0]->v[0].x, 350.0, 1e-9);  // 175 mm
+  VERIFICA(std::find(textos.begin(), textos.end(), "ESCALA 1:2.000") != textos.end());
+  VERIFICA(std::find(textos.begin(), textos.end(), "FOLHA A1") != textos.end());
+  VERIFICA(!s.emComando());
+  s.texto("U");
+  VERIFICA(d.entidades().empty());
+  s.texto("CARIMBO A7");
+  VERIFICA(contem(s.consumirMensagens(), "Use CARIMBO"));
+  VERIFICA(!s.emComando());
 }

@@ -101,6 +101,9 @@ class Sessao {
   /// AZDIST: altura do texto (0 = automática) e rumo (NE/SE/SO/NO) em vez de azimute.
   double azdistAltura = 0;
   bool azdistRumo = false;
+  /// CARIMBO: formato da folha (A0 a A4) e escala 1:N.
+  std::string folhaFormato = "A3";
+  double folhaEscala = 1000;
   /// TABELAPONTOS: altura do texto da tabela (0 = automática).
   double tabelaAltura = 0;
   /// GRADE: intervalo (0 = automático) e se desenha linhas inteiras em vez de cruzetas.
@@ -133,6 +136,7 @@ class Sessao {
   void explodirSelecao();
   void marcarAoLongo();
   void rotularSegmentos();
+  void desenharFolha(geo::Vec2 cantoInferiorEsquerdo);
   void hachurarSelecao();
   void gerarMemorial();
   bool ajustarSuperficie(const std::string& id, const std::vector<std::string>& args);

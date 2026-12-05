@@ -36,6 +36,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     longo de linhas, polilinhas (com trechos curvos), arcos e círculos; MEDIR 20 marca as estacas de um eixo.
   - Azimutes e distâncias (AZDIST altura R): em cada lado reto das linhas e polilinhas selecionadas, o azimute
     (ou o rumo, com R) em cima e a distância embaixo, paralelos ao lado e sempre legíveis.
+  - Folha e carimbo (CARIMBO A0..A4 1:N): limite do papel, quadro com as margens da NBR 10068 (25 mm à esquerda)
+    e carimbo de 175 × 50 mm com título, responsável técnico, data, escala e formato, a partir do canto clicado.
   - Pontos de topografia, RTK ou estação total (IMPORTAR um .csv ou .txt): PNEZD, PENZD, NEZD ou ENZD detectados sozinhos,
     separador ; , tabulação ou espaço, vírgula ou ponto decimal; repetidos descartados; nome e descrição como atributos.
   - Memorial descritivo (MEMORIAL nome): da polilinha fechada selecionada, em sentido horário a partir do vértice
