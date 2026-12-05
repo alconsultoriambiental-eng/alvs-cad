@@ -171,6 +171,7 @@ class Sessao {
   void simplificarSelecao();
   void mudarAlturaTextos();
   void trocarCaixaTextos(bool paraMaiuscula);
+  void mudarRotacaoTextos();
   /// ISOLAR: desliga as camadas que não têm nenhum objeto selecionado.
   void isolarCamadas();
   /// CONTAR: quantos objetos da seleção há em cada camada, por tipo.
@@ -270,6 +271,7 @@ class Sessao {
   std::optional<double> textoLinhaAngulo_;  ///< TEXTOLINHA: o ângulo (graus) tirado da linha clicada
   std::string numerarPrefixo_;  ///< NUMERAR: o que vem antes do número
   long long numerarProximo_ = 1;  ///< NUMERAR: o próximo número
+  double rotacaoTextoNova_ = 0;  ///< ROTACAOTEXTO: o ângulo (graus) pedido
   // Aparar, estender, concordar e chanfrar: primeira linha escolhida e medidas (guardadas entre usos).
   std::optional<doc::Id> objCanto_;
   geo::Vec2 cliqueCanto_;
