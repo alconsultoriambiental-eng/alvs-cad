@@ -165,6 +165,7 @@ std::string Sessao::aviso() const {
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
   if (atual_ == "coordenada") return "Ponto:";
   if (atual_ == "contorno") return "Clique dentro da área fechada (Enter conclui):";
+  if (atual_ == "rampa") return rampa_.empty() ? "Primeiro ponto (com cota):" : "Segundo ponto (com cota):";
   if (atual_ == "semelhantes") return "Clique no objeto modelo (mesmo tipo e mesma camada):";
   if (atual_ == "marcacentro") return "Clique no c\xC3\xADrculo ou arco (Enter conclui):";
   if (atual_ == "incluirvertice") return "Clique no trecho da polilinha onde entra o v\xC3\xA9rtice (Enter conclui):";
@@ -208,6 +209,7 @@ void Sessao::encerrar() {
   alca_.reset();
   textoEditado_.reset();
   substProcurar_.reset();
+  rampa_.clear();
   cotaCirculo_.reset();
   lotesSobrepor_.clear();
   referencias_.clear();
@@ -318,6 +320,13 @@ void Sessao::texto(const std::string& entrada) {
     const auto p = interpretarPonto(s, std::nullopt);  // coordenada digitada vale como clique
     if (p.ok) aceitarPonto(p.p);
     else escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if (atual_ == "rampa") {
+    if (s.empty()) { encerrar(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever(p.erro);
     return;
   }
   if (atual_ == "semelhantes") {
@@ -1211,6 +1220,23 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     }
     doc_.confirmar();
     if (const auto* t = std::get_if<doc::Texto>(&partes.back())) escrever("Cota: " + t->conteudo);
+    encerrar();
+    return;
+  }
+  if (atual_ == "rampa") {
+    const auto id = objetoEm(p);
+    const auto* e = id ? doc_.procurar(*id) : nullptr;
+    const auto* q = e ? std::get_if<doc::Ponto>(&e->g) : nullptr;
+    if (!q) { escrever("A\xC3\xAD n\xC3\xA3o h\xC3\xA1 ponto com cota: clique num ponto (PO, ou importado de .csv)."); return; }
+    if (!rampa_.empty() && geo::quase(rampa_[0].first, q->p)) { escrever("\xC3\x89 o mesmo ponto: clique em outro."); return; }
+    rampa_.push_back({q->p, q->z});
+    if (rampa_.size() < 2) return;
+    const double h = geo::distancia(rampa_[0].first, rampa_[1].first);
+    const double dz = rampa_[1].second - rampa_[0].second;
+    const double i = dz / h;
+    escrever("Dist\xC3\xA2ncia horizontal " + nf(h, 3) + "   Desn\xC3\xADvel " + nf(dz, 3) + "   Dist\xC3\xA2ncia inclinada " + nf(std::hypot(h, dz), 3));
+    escrever("Inclina\xC3\xA7\xC3\xA3o " + nf(i * 100, 2) + "% (" + nf(geo::graus(std::atan(std::abs(i))), 2) + "\xC2\xB0" +
+             (std::abs(i) > 1e-12 ? ", 1:" + nf(1 / std::abs(i), 1) : std::string()) + (dz > 0 ? ", subindo" : dz < 0 ? ", descendo" : ", plana") + ")");
     encerrar();
     return;
   }

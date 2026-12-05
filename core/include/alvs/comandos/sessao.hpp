@@ -179,6 +179,7 @@ class Sessao {
   /// COPIARCAMADA: cópias dos selecionados, no mesmo lugar, na camada copiarCamadaDestino_.
   void copiarParaCamada();
   std::string copiarCamadaDestino_;
+  std::vector<std::pair<geo::Vec2, double>> rampa_;  ///< RAMPA: os pontos já clicados e suas cotas
   /// ELEVACAO: põe a cota elevacaoNova em pontos, linhas (as duas pontas) e polilinhas da seleção.
   void mudarElevacao();
   void quebrarNasIntersecoes();
