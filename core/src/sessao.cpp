@@ -570,6 +570,11 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!(d > 0)) { escrever("Use FAIXA distância (para cada lado). Ex.: FAIXA 30 (APP de rio com até 10 m de largura)."); return; }
     faixaDistancia = d;
   }
+  if (id == "simplificar") {
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
+    if (!(d > 0)) { escrever("Use SIMPLIFICAR tolerância (quanto a linha pode se afastar). Ex.: SIMPLIFICAR 0,5"); return; }
+    simplificarTolerancia = d;
+  }
   if (id == "estacas") {
     estacasIntervalo = 20;
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : (args.empty() ? 20 : std::numeric_limits<double>::quiet_NaN());
@@ -985,7 +990,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1073,6 +1078,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "tabelapontos") { tabelaPontos(); return; }
   if (atual_ == "quadroareas") { quadroAreas(); return; }
   if (atual_ == "estacas") { estaquear(); return; }
+  if (atual_ == "simplificar") { simplificarSelecao(); return; }
   if (atual_ == "faixa") { desenharFaixa(); return; }
   if (atual_ == "buffer") { desenharBuffer(); return; }
   if (atual_ == "grade") { gradeCoordenadas(); return; }
@@ -1833,6 +1839,37 @@ void Sessao::criarContorno(geo::Vec2 p) {
   escrever("Contorno com " + std::to_string(r[0].size()) + " v\xC3\xA9rtices: \xC3\xA1rea " + nf(geo::areaAneis(r), 2) + " m\xC2\xB2, per\xC3\xADmetro " +
            nf(perimetro, 2) + " m" +
            (r.size() > 1 ? " (" + std::to_string(r.size() - 1) + (r.size() == 2 ? " ilha descontada)." : " ilhas descontadas).") : "."));
+}
+
+void Sessao::simplificarSelecao() {
+  // Só polilinhas de segmentos retos (com arcos, o desenho mudaria de forma).
+  size_t n = 0, comArco = 0, antes = 0, depois = 0;
+  doc_.iniciar("Simplificar");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    const auto* p = e ? std::get_if<doc::Polilinha>(&e->g) : nullptr;
+    if (!p) continue;
+    if (std::any_of(p->bulge.begin(), p->bulge.end(), [](double b) { return b != 0; })) { ++comArco; continue; }
+    auto v = geo::simplificar(p->v, simplificarTolerancia, p->fechada);
+    if (v.size() >= p->v.size()) continue;
+    antes += p->v.size();
+    depois += v.size();
+    doc::Polilinha q = *p;
+    q.bulge.assign(v.size(), 0.0);
+    q.v = std::move(v);
+    doc_.substituir(id, q);
+    ++n;
+  }
+  doc_.confirmar();
+  if (n == 0)
+    escrever("Nada a simplificar com toler\xC3\xA2ncia de " + nf(simplificarTolerancia, 3) + " (s\xC3\xB3 polilinhas sem arcos)." +
+             (comArco ? " " + std::to_string(comArco) + " com arcos ficaram como estavam." : ""));
+  else
+    escrever(std::to_string(n) + (n == 1 ? " polilinha simplificada: " : " polilinhas simplificadas: ") + std::to_string(antes) + " \xE2\x86\x92 " +
+             std::to_string(depois) + " v\xC3\xA9rtices (toler\xC3\xA2ncia " + nf(simplificarTolerancia, 3) + ")." +
+             (comArco ? " " + std::to_string(comArco) + " com arcos ficaram como estavam." : ""));
+  selecao_.clear();
+  encerrar();
 }
 
 void Sessao::desenharBuffer() {

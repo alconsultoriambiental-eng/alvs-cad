@@ -102,6 +102,7 @@ class Sessao {
   double medirDistancia = 0;
   /// ESTACAS: distância entre estacas (20 m é o padrão das obras de estrada).
   double estacasIntervalo = 20;
+  double simplificarTolerancia = 0.1;
   /// FAIXA: distância para cada lado.
   double faixaDistancia = 0;
   /// AZDIST: altura do texto (0 = automática) e rumo (NE/SE/SO/NO) em vez de azimute.
@@ -149,6 +150,7 @@ class Sessao {
   void desenharFaixa();
   void desenharBuffer();
   void sobrepor();
+  void simplificarSelecao();
   void criarContorno(geo::Vec2 p);
   void operacaoAreas(const std::string& op);
   std::optional<doc::Id> contornoNoPonto(geo::Vec2 p, const std::vector<doc::Id>& evitar) const;

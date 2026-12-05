@@ -103,6 +103,7 @@ const std::vector<Comando>& comandos() {
       {"alongar", {"LEN", "LENGTHEN", "ALONGAR"}, "Alongar ou encurtar a ponta clicada de linha, arco ou polilinha (ALONGAR distância; negativa encurta)"},
       {"inverter", {"INV", "REVERSE", "INVERTER"}, "Inverter o sentido de linhas e polilinhas (o fim vira o início)"},
       {"contorno", {"CONTORNO", "BOUNDARY", "BO"}, "Polilinha fechada em volta da área onde você clica, formada pelas linhas do desenho (com ilhas)"},
+      {"simplificar", {"SIMPLIFICAR", "SIMPLIFY", "SIMP"}, "Tira vértices desnecessários de polilinhas (Douglas-Peucker): SIMPLIFICAR tolerância"},
       {"uniao", {"UNIAO", "UNION", "UNI"}, "Junta contornos fechados (polilinhas fechadas, círculos) numa área só"},
       {"intersecao", {"INTERSECAO", "INTERSECT", "IN"}, "Deixa só a parte comum de contornos fechados"},
       {"subtrair", {"SUBTRAIR", "SUBTRACT", "SU"}, "Tira de uma área os contornos escolhidos: selecione a área, Enter, clique nos contornos a tirar, Enter"},

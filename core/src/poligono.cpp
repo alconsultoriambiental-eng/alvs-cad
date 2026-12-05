@@ -101,4 +101,56 @@ std::string gms(double g, int casas) {
   return s;
 }
 
+namespace {
+void douglasPeucker(const std::vector<Vec2>& v, size_t i, size_t j, double tol, std::vector<char>& manter) {
+  // Pilha em vez de recursão: polilinhas de GIS podem ter centenas de milhares de vértices.
+  std::vector<std::pair<size_t, size_t>> pilha{{i, j}};
+  while (!pilha.empty()) {
+    auto [a, b] = pilha.back();
+    pilha.pop_back();
+    if (b <= a + 1) continue;
+    double maior = -1;
+    size_t k = a;
+    for (size_t m = a + 1; m < b; ++m) {
+      const double d = distancia(v[m], Segmento{v[a], v[b]});
+      if (d > maior) { maior = d; k = m; }
+    }
+    if (maior > tol) {
+      manter[k] = 1;
+      pilha.push_back({a, k});
+      pilha.push_back({k, b});
+    }
+  }
+}
+}  // namespace
+
+std::vector<Vec2> simplificar(const std::vector<Vec2>& v, double tolerancia, bool fechado) {
+  const size_t n = v.size();
+  if (n < 3 || !(tolerancia > 0)) return v;
+  std::vector<char> manter(n, 0);
+  manter[0] = 1;
+  if (!fechado) {
+    manter[n - 1] = 1;
+    douglasPeucker(v, 0, n - 1, tolerancia, manter);
+  } else {
+    // Parte no vértice mais longe do primeiro e simplifica as duas metades (fechando no primeiro).
+    size_t k = 1;
+    for (size_t m = 2; m < n; ++m)
+      if (distancia(v[0], v[m]) > distancia(v[0], v[k])) k = m;
+    manter[k] = 1;
+    douglasPeucker(v, 0, k, tolerancia, manter);
+    std::vector<Vec2> volta(v.begin() + long(k), v.end());
+    volta.push_back(v[0]);
+    std::vector<char> mv(volta.size(), 0);
+    douglasPeucker(volta, 0, volta.size() - 1, tolerancia, mv);
+    for (size_t m = 1; m + 1 < volta.size(); ++m)
+      if (mv[m]) manter[k + m] = 1;
+  }
+  std::vector<Vec2> r;
+  for (size_t m = 0; m < n; ++m)
+    if (manter[m]) r.push_back(v[m]);
+  if (fechado && r.size() < 3) return v;
+  return r;
+}
+
 }  // namespace alvs::geo
