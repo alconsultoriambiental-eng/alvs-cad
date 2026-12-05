@@ -1,0 +1,9 @@
+build/
+build-*/
+out/
+.vscode/
+.idea/
+*.user
+CMakeUserPresets.json
+.DS_Store
+tela.png
