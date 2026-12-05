@@ -600,6 +600,27 @@ TESTE("Sess\xC3\xA3o: RAMPA d\xC3\xA1 a inclina\xC3\xA7\xC3\xA3o entre dois pont
   VERIFICA(contem(m, "Inclina\xC3\xA7\xC3\xA3o 10,00% (5,71\xC2\xB0, 1:10,0, subindo)"));
 }
 
+TESTE("Sess\xC3\xA3o: ABRIRPL abre a polilinha fechada sem mudar o desenho, e FECHAR volta ao que era") {
+  doc::Documento d;
+  Sessao s(d);
+  for (const char* c : {"REC", "0 0", "10 5"}) s.texto(c);
+  const double comp = doc::comprimento(d.entidades()[0].g);
+  s.consumirMensagens();
+  s.texto("ABRIRPL");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "1 polilinha aberta"));
+  const auto* pl = std::get_if<doc::Polilinha>(&d.entidades()[0].g);
+  VERIFICA(pl && !pl->fechada && pl->v.size() == 5);
+  if (pl) VERIFICA(geo::quase(pl->v.front(), pl->v.back()));
+  PERTO(doc::comprimento(d.entidades()[0].g), comp, 1e-9);  // mesmo perímetro: nada sumiu do desenho
+  s.texto("FECHAR");
+  s.texto("T");
+  s.texto("");
+  pl = std::get_if<doc::Polilinha>(&d.entidades()[0].g);
+  VERIFICA(pl && pl->fechada && pl->v.size() == 4);
+}
+
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
   doc::Documento d;
   Sessao s(d);

@@ -342,6 +342,9 @@ jobs:
           # Rampa entre dois pontos com cota: só mede (não cria nada) e não pode travar o programa.
           "$APP" --executar "PO|0 0 100|40 30 105||RAMPA|0 0|40 30" --salvar rampa.alvs
           test "$(grep -c '^PONTO' rampa.alvs)" = 2
+          # Abrir polilinha: o retângulo fica aberto (terceiro campo 0) com 5 vértices, o último em cima do primeiro.
+          "$APP" --executar "REC|0 0|10 5|ABRIRPL|U|" --salvar apl.alvs
+          grep -q "$(printf 'POLI\t0\t256\t0\t0\t5\t')" apl.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

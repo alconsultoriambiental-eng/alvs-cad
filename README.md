@@ -161,7 +161,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Contar (CONTAR/COUNT): quantos objetos selecionados há em cada camada, por tipo (quantas árvores, quantos
     postes); a seleção continua valendo para o próximo comando.
   - Fechar polilinhas (FECHAR/FECHARPL): fecha as polilinhas abertas selecionadas, ligando o último vértice ao
-    primeiro; se o último já estava em cima do primeiro (comum em GIS e GPS), ele vira o próprio fechamento.
+    primeiro; se o último já estava em cima do primeiro (comum em GIS e GPS), ele vira o próprio fechamento. ABRIRPL faz o
+    contrário: a polilinha deixa de ser fechada sem mudar o desenho (o fechamento vira um último vértice).
   - Alças (grips) nos objetos selecionados: esticar extremos e vértices, mudar o raio, refazer o arco pelos
     três pontos, ou mover pelo meio ou pelo centro.
   - DXF: leitura de R12 a 2018 (LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE, TEXT, MTEXT, IMAGE, camadas e
