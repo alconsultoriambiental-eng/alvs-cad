@@ -9,6 +9,10 @@ namespace alvs::texto {
 
 /// Maiúsculas e sem acentos do português (á→A, ç→C, õ→O ...). Outros caracteres não ASCII ficam como estão.
 std::string maiusculaSemAcento(std::string_view s);
+/// Maiúsculas (ou minúsculas) mantendo os acentos: "ação" → "AÇÃO". Vale para ASCII e as letras latinas acentuadas
+/// (Latin-1: à-þ ↔ À-Þ); outros caracteres ficam como estão.
+std::string maiuscula(std::string_view s);
+std::string minuscula(std::string_view s);
 bool utf8Valido(std::string_view s);
 /// Windows-1252 → UTF-8.
 std::string cp1252ParaUtf8(std::string_view s);

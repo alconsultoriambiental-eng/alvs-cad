@@ -170,6 +170,7 @@ class Sessao {
   void copiarPropriedades(doc::Id modelo);
   void simplificarSelecao();
   void mudarAlturaTextos();
+  void trocarCaixaTextos(bool paraMaiuscula);
   /// ISOLAR: desliga as camadas que não têm nenhum objeto selecionado.
   void isolarCamadas();
   /// CONTAR: quantos objetos da seleção há em cada camada, por tipo.
