@@ -1542,3 +1542,34 @@ TESTE("Sessão: ANGULOS escreve o ângulo interno de cada vértice (por dentro) 
   s.texto("U");
   VERIFICA(d.entidades().size() == 1);
 }
+
+TESTE("Sessão: ARCO C faz o arco por centro, início e fim (anti-horário); sem C continua por três pontos") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("A");
+  VERIFICA(contem({s.aviso()}, "[C = centro"));
+  s.texto("C");
+  VERIFICA(s.aviso() == "Centro do arco:");
+  s.texto("0 0");
+  s.texto("10 0");
+  s.texto("0 3");  // só a direção conta: 90°
+  VERIFICA(!s.emComando());
+  const auto& a = std::get<doc::Arco>(d.entidades()[0].g);
+  VERIFICA(a.r == 10 && a.anguloInicial == 0);
+  PERTO(a.anguloFinal, 90.0, 1e-9);
+  VERIFICA(contem(s.consumirMensagens(), "comprimento 15,708"));
+  // Do início (0,10) até a direção (10,0): anti-horário dá 270°.
+  s.texto("A");
+  s.texto("C");
+  s.texto("0 0");
+  s.texto("0 10");
+  s.texto("5 0");
+  VERIFICA(contem(s.consumirMensagens(), "\xC3\xA2ngulo 270,0000\xC2\xB0"));
+  // A opção não fica para o próximo arco.
+  s.texto("A");
+  VERIFICA(contem({s.aviso()}, "In\xC3\xAD" "cio do arco ou"));
+  s.texto("0 0");
+  s.texto("5 5");
+  s.texto("10 0");
+  VERIFICA(d.entidades().size() == 3);
+}

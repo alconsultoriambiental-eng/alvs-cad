@@ -115,7 +115,8 @@ std::string Sessao::aviso() const {
   if (atual_ == "linha") return n == 0 ? "Primeiro ponto:" : (n >= 3 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto (Enter conclui):");
   if (atual_ == "polilinha") return n == 0 ? "Primeiro ponto:" : (n >= 2 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto:");
   if (atual_ == "circulo") return n == 0 ? "Centro:" : "Raio (número ou ponto):";
-  if (atual_ == "arco") return n == 0 ? "Início do arco:" : (n == 1 ? "Ponto do arco:" : "Fim do arco:");
+  if (atual_ == "arco" && arcoCentro_) return n == 0 ? "Centro do arco:" : (n == 1 ? "In\xC3\xAD""cio do arco (d\xC3\xA1 o raio):" : "Fim do arco (sentido anti-hor\xC3\xA1rio; s\xC3\xB3 a dire\xC3\xA7\xC3\xA3o conta):");
+  if (atual_ == "arco") return n == 0 ? "Início do arco ou [C = centro, início e fim]:" : (n == 1 ? "Ponto do arco:" : "Fim do arco:");
   if (atual_ == "elipse") return n == 0 ? "Centro da elipse:" : (n == 1 ? "Fim do primeiro eixo:" : "Outro semieixo (número ou ponto):");
   if (atual_ == "poligono") return n == 0 ? "Centro do polígono de " + std::to_string(poligonoLados) + " lados:" : "Vértice (ou raio):";
   if (atual_ == "carimbo") return "Canto inferior esquerdo da folha " + folhaFormato + " em 1:" + nf(folhaEscala, 0) + ":";
@@ -192,6 +193,7 @@ void Sessao::encerrar() {
   referencias_.clear();
   escalaRef_ = 0;
   copiaEdicao_ = false;
+  arcoCentro_ = false;
 }
 
 void Sessao::texto(const std::string& entrada) {
@@ -349,6 +351,10 @@ void Sessao::texto(const std::string& entrada) {
     if (s.empty()) { escrever("Digite o texto da chamada (Esc cancela)."); return; }
     criarChamada(s);
     encerrar();
+    return;
+  }
+  if (atual_ == "arco" && pts_.empty() && (opc == "C" || opc == "CE" || opc == "CENTRO" || opc == "CENTER")) {
+    arcoCentro_ = true;
     return;
   }
   if (atual_ == "texto" && pts_.size() == 1) {
@@ -896,6 +902,25 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   if (atual_ == "texto") {
     if (pts_.empty()) pts_.push_back(p);
     else pts_[0] = p;  // clique durante a digitação muda o ponto da próxima linha
+    return;
+  }
+  if (atual_ == "arco" && arcoCentro_) {
+    if (!pts_.empty() && geo::quase(pts_.back(), p)) { escrever("O ponto coincide com o anterior."); return; }
+    if (pts_.size() < 2) { pts_.push_back(p); return; }
+    const geo::Vec2 c = pts_[0], ini = pts_[1];
+    if (geo::quase(c, p)) { escrever("O fim coincide com o centro: clique na dire\xC3\xA7\xC3\xA3o do fim."); return; }
+    const double r = geo::distancia(c, ini);
+    const double a0 = geo::graus(std::atan2(ini.y - c.y, ini.x - c.x)), a1 = geo::graus(std::atan2(p.y - c.y, p.x - c.x));
+    double abertura = std::fmod(a1 - a0, 360.0);
+    if (abertura < 0) abertura += 360;
+    if (abertura < 1e-9) { escrever("O fim est\xC3\xA1 na mesma dire\xC3\xA7\xC3\xA3o do in\xC3\xAD""cio: escolha outro fim."); return; }
+    doc::Entidade e = novaEntidade();
+    e.g = doc::Arco{c, r, a0, a1};
+    doc_.iniciar("Arco");
+    ultimaCriada_ = doc_.adicionar(e);
+    doc_.confirmar();
+    escrever("Arco de raio " + nf(r, 3) + ", \xC3\xA2ngulo " + nf(abertura, 4) + "\xC2\xB0, comprimento " + nf(geo::rad(abertura) * r, 3) + ".");
+    encerrar();
     return;
   }
   if (atual_ == "arco") {

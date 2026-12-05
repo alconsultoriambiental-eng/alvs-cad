@@ -260,6 +260,9 @@ jobs:
           "$APP" --executar "LE|0 0|10 10|Marco M1" --salvar le.alvs
           test "$(grep -c '^POLI' le.alvs)" = 2
           grep -q 'Marco M1' le.alvs
+          # Arco por centro, início e fim: raio 10, de 0° a 90°.
+          "$APP" --executar "A|C|0 0|10 0|0 3" --salvar ac.alvs
+          grep -q "$(printf 'ARCO\t0\t256\t0\t0\t10\t0\t90')" ac.alvs
           # Ângulos internos: o quadrado ganha quatro textos de 90° na camada ANGULOS.
           "$APP" --executar "REC|0 0|10 10|ANGULOS|T|" --salvar ang.alvs
           test "$(grep -c '^TEXTO	ANGULOS	256	.*	90°00' ang.alvs)" = 4
