@@ -134,6 +134,9 @@ jobs:
           # Tabela de pontos.
           "$APP" --importar tests/dados/terreno.csv --executar "TABELAPONTOS|T|" --salvar tabela.alvs
           grep -q 'TABELA DE PONTOS (400)' tabela.alvs
+          # Grade de coordenadas.
+          "$APP" --importar tests/dados/terreno.csv --executar "GRADE 50|T|" --salvar grade.alvs
+          grep -q 'GRADE COORDENADAS' grade.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
