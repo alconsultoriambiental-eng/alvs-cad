@@ -209,6 +209,7 @@ class Sessao {
   std::optional<doc::Id> ultimaCriada_;
   Etapa etapa_ = Etapa::Pontos;
   bool deslocarPassante_ = false;  ///< DESLOCAR (O) pela opção P: a cópia passa pelo ponto clicado
+  bool copiaEdicao_ = false;  ///< GIRAR ou ESCALA com a opção C: gira ou escala uma cópia e mantém os originais
   int escalaRef_ = 0;  ///< ESCALA ou GIRAR por referência: 1 = pedindo o valor atual, 2 = o novo
   double refComprimento_ = 0;  ///< comprimento (ESCALA) ou ângulo em graus (GIRAR) de referência
   std::vector<doc::Id> selecao_;
