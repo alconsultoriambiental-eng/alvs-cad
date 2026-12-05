@@ -24,6 +24,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     e polilinha com cantos vivos e trechos curvos.
   - Aparar (TRIM) linha, arco, círculo e polilinha, aberta ou fechada, com trechos curvos; estender (EXTEND)
     linha, arco e polilinha até o próximo objeto; concordar (FILLET) e chanfrar (CHAMFER) duas linhas.
+  - Matriz (AR/ARRAY): retangular (linhas, colunas e espaçamentos) e polar (centro, itens, ângulo).
   - Camadas (LA): criar, tornar atual, cor, desligar, travar e mover os selecionados; COR para a cor dos
     objetos novos ou dos selecionados. Nomes com acento, sem diferenciar maiúsculas.
   - Alças (grips) nos objetos selecionados: esticar extremos e vértices, mudar o raio, refazer o arco pelos
@@ -119,7 +120,7 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 ## Próximos passos da fase 1
 
 1. Renderizador em GPU sobre QRhi.
-2. Mais edição: concordar e chanfrar polilinhas e arcos; matriz (ARRAY); propriedades editáveis.
+2. Mais edição: concordar e chanfrar polilinhas e arcos; quebrar e unir; cotas (dimensões) e hachuras.
 3. Formatos: ECW e mapas online;
    gravar a imagem de fundo no DXF (IMAGE); DWG pelo ODA (ver o plano).
 4. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
