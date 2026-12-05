@@ -2462,3 +2462,27 @@ TESTE("Sess\xC3\xA3o: SELTIPO seleciona por tipo e, com sele\xC3\xA7\xC3\xA3o fe
   s.texto("SELTIPO NADA");
   VERIFICA(s.selecao().empty());
 }
+
+TESTE("Sess\xC3\xA3o: INVERTERSELECAO seleciona o resto do desenho") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("TEXTO");
+  s.ponto({0, 0});
+  s.texto("Lote");
+  s.texto("");
+  s.texto("L");
+  s.ponto({0, 5});
+  s.ponto({10, 5});
+  s.texto("");
+  s.texto("C");
+  s.ponto({20, 20});
+  s.texto("2");
+  VERIFICA(d.entidades().size() == 3);
+  s.texto("SELTIPO TEXTO");
+  s.texto("INVERTERSELECAO");
+  VERIFICA(s.selecao().size() == 2);
+  s.texto("E");
+  VERIFICA(d.entidades().size() == 1 && std::get_if<doc::Texto>(&d.entidades()[0].g));
+  s.texto("INVSEL");  // sem seleção: seleciona tudo
+  VERIFICA(s.selecao().size() == 1);
+}

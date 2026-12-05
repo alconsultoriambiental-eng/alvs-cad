@@ -383,6 +383,10 @@ jobs:
           "$APP" --executar "TEXTO|0 0|Lote||L|0 5|10 5||SELTIPO TEXTO|E" --salvar st.alvs
           test "$(grep -c '^LINHA' st.alvs)" = 1
           if grep -q '^TEXTO' st.alvs; then exit 1; fi
+          # Inverter a seleção: com o texto selecionado, INVERTERSELECAO e E apagam a linha e deixam o texto.
+          "$APP" --executar "TEXTO|0 0|Lote||L|0 5|10 5||SELTIPO TEXTO|INVERTERSELECAO|E" --salvar is.alvs
+          test "$(grep -c '^TEXTO' is.alvs)" = 1
+          if grep -q '^LINHA' is.alvs; then exit 1; fi
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
