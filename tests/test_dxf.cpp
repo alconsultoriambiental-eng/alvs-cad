@@ -88,7 +88,7 @@ TESTE("DXF: gravar em R12 e ler de volta mantém geometria, camadas e acentos") 
 TESTE("DXF: tipos não suportados são contados, \\U+ e %%d são decodificados") {
   const char* s =
       "0\nSECTION\n2\nENTITIES\n"
-      "0\nHATCH\n8\n0\n70\n1\n"
+      "0\n3DSOLID\n8\n0\n70\n1\n"
       "0\nTEXT\n8\nCOTAS\n10\n0\n20\n0\n40\n1\n1\n45%%d \\U+00E1rea\n"
       "0\nMTEXT\n8\n0\n10\n1\n20\n1\n40\n2\n3\nPrimeira\n1\n\\PSegunda {\\fArial|b0;linha}\n"
       "0\nENDSEC\n0\nEOF\n";
@@ -96,7 +96,7 @@ TESTE("DXF: tipos não suportados são contados, \\U+ e %%d são decodificados")
   auto r = dxf::ler(s, d);
   VERIFICA(r.ok);
   VERIFICA(r.lidas == 2);
-  VERIFICA(r.ignorados["HATCH"] == 1);
+  VERIFICA(r.ignorados["3DSOLID"] == 1);
   bool achouTexto = false, achouMtext = false;
   for (const auto& e : d.entidades()) {
     auto t = std::get_if<doc::Texto>(&e.g);

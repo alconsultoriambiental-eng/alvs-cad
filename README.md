@@ -44,7 +44,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Alças (grips) nos objetos selecionados: esticar extremos e vértices, mudar o raio, refazer o arco pelos
     três pontos, ou mover pelo meio ou pelo centro.
   - DXF: leitura de R12 a 2018 (LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE, TEXT, MTEXT, IMAGE, camadas e
-    blocos: INSERT e MINSERT explodidos com escala, giro, aninhamento e atributos; ELLIPSE e SPLINE (NURBS) como polilinhas,
+    blocos: INSERT e MINSERT explodidos com escala, giro, aninhamento e atributos; ELLIPSE e SPLINE (NURBS) como polilinhas; HATCH com contornos de polilinha, linha, arco,
+    elipse e spline, o padrão como linhas recortadas (traços saem contínuos) e a sólida como contorno,
     com acentos em Windows-1252 ou \U+) e gravação em DXF 2000 (padrão, com as imagens de fundo como IMAGE
     georreferenciada, caminho relativo à pasta do DXF) ou R12; as duas auditadas sem erros pelo ezdxf.
   - Linha de comando: apelidos de mercado (L, PL, C, DI, ID, AA, E, M, CO, RO, SC, MI, O, Z, U, REDO,

@@ -31,6 +31,7 @@ add_executable(alvs_testes
   test_pontos.cpp
   test_tin.cpp
   test_landxml.cpp
+  test_dxf_hachura.cpp
 )
 target_link_libraries(alvs_testes PRIVATE alvs_core)
 target_compile_definitions(alvs_testes PRIVATE ALVS_DADOS_TESTE="${CMAKE_CURRENT_SOURCE_DIR}/dados")
