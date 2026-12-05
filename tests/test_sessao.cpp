@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "alvs/comandos/sessao.hpp"
+#include "alvs/documento/hachura.hpp"
 #include "alvs/documento/operacoes.hpp"
 #include "teste.hpp"
 
@@ -716,4 +717,38 @@ TESTE("Sessão: DAN cota o ângulo entre dois lados digitados") {
   VERIFICA(!s.emComando());
   VERIFICA(contem(s.consumirMensagens(), "Cota: 90,00"));
   VERIFICA(!d.entidades().empty());
+}
+
+TESTE("Área exata de contorno com trechos curvos; RAREA escreve área e perímetro na camada AREAS") {
+  // Quadrado 20×20 com o lado de cima trocado por meia volta para fora (raio 10): 400 + π·100/2.
+  doc::Polilinha pl{{{0, 0}, {20, 0}, {20, 20}, {0, 20}}, {0, 0, 1, 0}, true, 0};
+  PERTO(doc::areaDe(pl), 400 + geo::PI * 50, 1e-9);
+  pl.bulge = {0, 0, -1, 0};  // meia volta para dentro
+  PERTO(doc::areaDe(pl), 400 - geo::PI * 50, 1e-9);
+  // Sentido horário dá o mesmo valor.
+  auto inv = doc::inverter(pl);
+  if (inv) PERTO(doc::areaDe(*inv), 400 - geo::PI * 50, 1e-9);
+  PERTO(doc::areaDe(doc::Circulo{{0, 0}, 100}), geo::PI * 10000, 1e-6);
+  VERIFICA(doc::areaDe(doc::Linha{{0, 0}, {1, 1}, 0, 0}) == 0);
+
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "LOTES", 256, doc::Polilinha{{{0, 0}, {100, 0}, {100, 50}, {0, 50}}, {0, 0, 0, 0}, true, 0}});
+  d.adicionar({0, "0", 256, doc::Linha{{0, 100}, {10, 100}, 0, 0}});
+  s.texto("RAREA");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "1 área rotulada; soma 5.000,00 m² (0,5000 ha)"));
+  size_t textos = 0;
+  for (const auto& e : d.entidades())
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) {
+      ++textos;
+      VERIFICA(e.camada == "AREAS");
+      VERIFICA(t->conteudo == "\xC3\x81rea: 5.000,00 m\xC2\xB2" || t->conteudo == "Per\xC3\xADmetro: 300,00 m");
+      VERIFICA(t->p.x < 50 && t->p.x > 30);  // centrado perto de x = 50
+    }
+  VERIFICA(textos == 2);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 2);
 }

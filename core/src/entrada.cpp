@@ -68,6 +68,7 @@ const std::vector<Comando>& comandos() {
       {"distancia", {"DI", "DIST", "DISTANCIA"}, "Medir distância, azimute, rumo, Δx e Δy entre dois pontos"},
       {"coordenada", {"ID", "COORDENADA"}, "Ler as coordenadas de um ponto"},
       {"area", {"AA", "AREA"}, "Medir área e perímetro por pontos"},
+      {"rotuloarea", {"RAREA", "AREAROTULO", "ROTULOAREA"}, "Escrever área e perímetro no meio de contornos fechados (lotes, glebas)"},
       {"apagar", {"E", "ERASE", "APAGAR"}, "Apagar os objetos selecionados (tecla Delete)"},
       {"mover", {"M", "MOVE", "MOVER"}, "Mover objetos de um ponto base a um segundo ponto"},
       {"copiar", {"CO", "CP", "COPY", "COPIAR"}, "Copiar objetos, quantas vezes quiser"},

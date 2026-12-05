@@ -40,6 +40,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Inverter (INV/REVERSE): troca o sentido de linhas e polilinhas, mantendo as curvas (antes de PERFIL, DIVIDIR ou MEDIR).
   - Dividir (DIV/DIVIDE partes) e medir (ME/MEASURE distância): pontos em partes iguais ou a cada distância ao
     longo de linhas, polilinhas (com trechos curvos), arcos e círculos; MEDIR 20 marca as estacas de um eixo.
+  - Rótulo de área (RAREA): área exata (com os trechos curvos) e perímetro no meio de polilinhas fechadas e círculos,
+    na camada AREAS, e a soma em m² e hectares.
   - Azimutes e distâncias (AZDIST altura R): em cada lado reto das linhas e polilinhas selecionadas, o azimute
     (ou o rumo, com R) em cima e a distância embaixo, paralelos ao lado e sempre legíveis.
   - Folha e carimbo (CARIMBO A0..A4 1:N): limite do papel, quadro com as margens da NBR 10068 (25 mm à esquerda)

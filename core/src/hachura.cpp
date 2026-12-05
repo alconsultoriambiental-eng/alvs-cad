@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "alvs/documento/operacoes.hpp"
+#include "alvs/geometria/poligono.hpp"
 
 namespace alvs::doc {
 
@@ -14,8 +15,6 @@ bool contornoFechado(const Geometria& g) {
   if (const auto* p = std::get_if<Polilinha>(&g)) return p->fechada && p->v.size() >= 2;
   return false;
 }
-
-namespace {
 
 /// Contorno como polígono: trechos curvos viram cordas curtas (erro ≤ 2,4 milionésimos do raio, invisível na hachura).
 std::vector<Vec2> poligonoDe(const Geometria& g) {
@@ -45,6 +44,24 @@ std::vector<Vec2> poligonoDe(const Geometria& g) {
   }
   return out;
 }
+
+double areaDe(const Geometria& g) {
+  if (const auto* c = std::get_if<Circulo>(&g)) return geo::PI * c->r * c->r;
+  const auto* p = std::get_if<Polilinha>(&g);
+  if (!p || !p->fechada || p->v.size() < 2) return 0;
+  double a = geo::areaAssinada(p->v);
+  const size_t n = p->v.size();
+  for (size_t i = 0; i < n && i < p->bulge.size(); ++i) {
+    const double b = p->bulge[i];
+    if (b == 0 || geo::quase(p->v[i], p->v[(i + 1) % n])) continue;
+    // Segmento circular entre a corda e o arco: r²/2·(θ − sen θ), com o sinal do bulge.
+    const double th = 4 * std::atan(std::abs(b)), r = trechoCurvo(p->v[i], p->v[(i + 1) % n], b).r;
+    a += (b > 0 ? 1 : -1) * r * r / 2 * (th - std::sin(th));
+  }
+  return std::abs(a);
+}
+
+namespace {
 
 void familia(const std::vector<std::vector<Vec2>>& polis, const geo::Caixa& cx, double anguloGraus, double passo, size_t limite,
              std::vector<Linha>& out, bool& estourou) {
