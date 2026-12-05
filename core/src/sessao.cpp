@@ -713,6 +713,15 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     ultimo_ = id;
     return;
   }
+  if (id == "inverterselecao") {
+    // Troca a seleção: o que estava selecionado sai e todo o resto (visível e destravado) entra.
+    std::vector<doc::Id> ids;
+    for (const auto& e : doc_.entidades())
+      if (editavel(e) && std::find(selecao_.begin(), selecao_.end(), e.id) == selecao_.end()) ids.push_back(e.id);
+    selecao_ = ids;
+    escrever(std::to_string(ids.size()) + (ids.size() == 1 ? " objeto selecionado." : " objetos selecionados."));
+    return;
+  }
   if (id == "seltipo") {
     // Seleciona por tipo (LINHA, POLILINHA, CIRCULO, ARCO, TEXTO, PONTO). Se já há seleção, filtra dentro dela
     // (assim SELCAMADA LOTES e depois SELTIPO TEXTO pega só os textos de LOTES).
