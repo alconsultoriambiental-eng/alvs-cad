@@ -12,18 +12,10 @@
 
 #include "alvs/documento/operacoes.hpp"
 #include "alvs/texto/texto.hpp"
+#include "gis_interno.hpp"
 
 namespace alvs::gis {
-namespace {
-
-/// Uma feição pronta para sair: tipo, partes (em UTM) e atributos (camada primeiro).
-struct Saida {
-  enum Tipo { Ponto, Linha, Poligono } tipo;
-  std::vector<geo::Vec2> pts;
-  double z = 0;
-  doc::Atributos atr;
-  std::string nome;
-};
+namespace interno {
 
 std::vector<Saida> coletar(const doc::Documento& d, const OpcoesExportacao& o, RelatorioExportacao& r) {
   std::vector<const doc::Entidade*> ents;
@@ -73,6 +65,12 @@ std::vector<Saida> coletar(const doc::Documento& d, const OpcoesExportacao& o, R
   }
   return out;
 }
+
+}  // namespace interno
+
+using namespace interno;
+
+namespace {
 
 std::string num(double v, int casas) { return texto::formatar(v, casas); }
 
@@ -211,17 +209,6 @@ std::string cortarUtf8(const std::string& s, size_t n) {
   return s.substr(0, k);
 }
 
-std::string wktUtm(int fuso, geodesia::Hemisferio h) {
-  const bool sul = h == geodesia::Hemisferio::Sul;
-  const std::string nome = "SIRGAS 2000 / UTM zone " + std::to_string(fuso) + (sul ? "S" : "N");
-  return "PROJCS[\"" + nome +
-         "\",GEOGCS[\"SIRGAS 2000\",DATUM[\"Sistema_de_Referencia_Geocentrico_para_las_AmericaS_2000\","
-         "SPHEROID[\"GRS 1980\",6378137,298.257222101]],PRIMEM[\"Greenwich\",0],UNIT[\"Degree\",0.0174532925199433]],"
-         "PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\"," +
-         texto::formatar(geodesia::meridianoCentral(fuso), 1) +
-         "],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\"," +
-         (sul ? "10000000" : "0") + "],UNIT[\"Meter\",1]]";
-}
 
 }  // namespace
 
@@ -379,8 +366,21 @@ RelatorioExportacao exportarArquivo(const std::string& caminho, const doc::Docum
       if (!gravarTexto(base + sufixo, conteudo)) return r;
     return r;
   }
-  r.erro = "Formato não reconhecido: ." + ext + " (aceitos: .shp, .geojson, .kml).";
+  if (ext == "gpkg") return gravarGeoPackage(caminho, d, o);
+  r.erro = "Formato não reconhecido: ." + ext + " (aceitos: .shp, .geojson, .kml, .gpkg).";
   return r;
+}
+
+std::string interno::wktUtm(int fuso, geodesia::Hemisferio h) {
+  const bool sul = h == geodesia::Hemisferio::Sul;
+  const std::string nome = "SIRGAS 2000 / UTM zone " + std::to_string(fuso) + (sul ? "S" : "N");
+  return "PROJCS[\"" + nome +
+         "\",GEOGCS[\"SIRGAS 2000\",DATUM[\"Sistema_de_Referencia_Geocentrico_para_las_AmericaS_2000\","
+         "SPHEROID[\"GRS 1980\",6378137,298.257222101]],PRIMEM[\"Greenwich\",0],UNIT[\"Degree\",0.0174532925199433]],"
+         "PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\"," +
+         texto::formatar(geodesia::meridianoCentral(fuso), 1) +
+         "],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\"," +
+         (sul ? "10000000" : "0") + "],UNIT[\"Meter\",1]]";
 }
 
 }  // namespace alvs::gis

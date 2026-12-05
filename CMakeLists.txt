@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.21)
 project(ALVS_CAD
   VERSION 0.1.0
   DESCRIPTION "ALVS CAD: CAD desktop com civil, GIS e conferência"
-  LANGUAGES CXX)
+  LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,6 +23,7 @@ else()
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
+add_subdirectory(third_party/sqlite)
 add_subdirectory(core)
 
 if(ALVS_TESTES)

@@ -1,7 +1,7 @@
 #pragma once
 // Importação de formatos de GIS para o desenho, escrita a partir das especificações públicas:
 // Shapefile (ESRI Shapefile Technical Description, 1998) com atributos do .dbf e sistema do .prj,
-// GeoJSON (RFC 7946) e KML 2.2 (OGC). Sem bibliotecas externas.
+// GeoJSON (RFC 7946), KML 2.2 e KMZ (OGC) e GeoPackage 1.4 (OGC, sobre o SQLite embutido).
 //
 // Coordenadas em latitude e longitude são convertidas para UTM SIRGAS 2000 (WGS 84 e SIRGAS 2000
 // coincidem no nível do centímetro); coordenadas já projetadas entram como estão.
@@ -38,7 +38,7 @@ struct Relatorio {
   std::vector<std::string> avisos;
 };
 
-/// Pelo tipo do arquivo (.shp, .geojson, .json, .kml). Os objetos entram numa única transação (U desfaz).
+/// Pelo tipo do arquivo (.shp, .geojson, .json, .kml, .kmz, .gpkg). Os objetos entram numa única transação (U desfaz).
 Relatorio importarArquivo(const std::string& caminho, doc::Documento& d, const Opcoes& o = {});
 
 // Formatos individuais, a partir do conteúdo (para testes e para quem já tem os bytes).
@@ -46,5 +46,7 @@ Relatorio importarShapefile(std::string_view shp, std::string_view dbf, std::str
                             doc::Documento& d, const Opcoes& o);
 Relatorio importarGeoJson(std::string_view texto, doc::Documento& d, const Opcoes& o);
 Relatorio importarKml(std::string_view texto, doc::Documento& d, const Opcoes& o);
+/// GeoPackage (.gpkg): cada tabela de feições vira uma camada com o nome da tabela.
+Relatorio importarGeoPackage(const std::string& caminho, doc::Documento& d, const Opcoes& o);
 
 }  // namespace alvs::gis

@@ -399,7 +399,7 @@ bool Janela::inserirImagem(const QString& caminho) {
 
 void Janela::escolherGis() {
   const QString c = QFileDialog::getOpenFileName(this, "Importar GIS", QFileInfo(arquivo_).path(),
-                                                 "Dados GIS (*.shp *.geojson *.json *.kml);;Todos os arquivos (*)");
+                                                 "Dados GIS (*.shp *.geojson *.json *.kml *.kmz *.gpkg);;Todos os arquivos (*)");
   if (c.isEmpty()) return;
   if (importarGis(c)) planta_->enquadrar();
   depoisDoComando();
@@ -433,6 +433,12 @@ bool Janela::importarGis(const QString& caminho) {
     sessao_.fuso = r.fuso;
     sessao_.hemisferio = r.hemisferio;
   }
+  if (!r.geograficas && r.fuso && !sessao_.fuso) {
+    // Dados já em UTM com o fuso declarado (EPSG): o desenho passa a usar esse fuso.
+    sessao_.fuso = r.fuso;
+    sessao_.hemisferio = r.hemisferio;
+    escrever(QString("Fuso UTM do desenho: %1%2.").arg(*r.fuso).arg(r.hemisferio == geodesia::Hemisferio::Sul ? "S" : "N"));
+  }
   for (const auto& a : r.avisos) escrever("Aviso: " + QString::fromStdString(a));
   escrever("Use LI (listar) para ver os atributos dos objetos selecionados.");
   return true;
@@ -441,9 +447,9 @@ bool Janela::importarGis(const QString& caminho) {
 void Janela::escolherExportarGis() {
   QString filtro;
   const QString sugestao = arquivo_.isEmpty() ? "desenho.shp" : QFileInfo(arquivo_).path() + "/" + QFileInfo(arquivo_).completeBaseName() + ".shp";
-  QString c = QFileDialog::getSaveFileName(this, "Exportar GIS", sugestao, "Shapefile (*.shp);;GeoJSON (*.geojson);;KML (*.kml)", &filtro);
+  QString c = QFileDialog::getSaveFileName(this, "Exportar GIS", sugestao, "Shapefile (*.shp);;GeoPackage (*.gpkg);;GeoJSON (*.geojson);;KML (*.kml)", &filtro);
   if (c.isEmpty()) return;
-  const QString ext = filtro.startsWith("GeoJSON") ? "geojson" : (filtro.startsWith("KML") ? "kml" : "shp");
+  const QString ext = filtro.startsWith("GeoJSON") ? "geojson" : filtro.startsWith("KML") ? "kml" : filtro.startsWith("GeoPackage") ? "gpkg" : "shp";
   if (QFileInfo(c).suffix().isEmpty()) c += "." + ext;
   exportarGis(c);
   depoisDoComando();
