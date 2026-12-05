@@ -260,6 +260,10 @@ jobs:
           "$APP" --executar "LE|0 0|10 10|Marco M1" --salvar le.alvs
           test "$(grep -c '^POLI' le.alvs)" = 2
           grep -q 'Marco M1' le.alvs
+          # Cópia paralela apagando o original: só fica a linha a 2 do original.
+          "$APP" --executar "L|0 0|10 0||O|A|2|5 0|5 5|" --salvar oa.alvs
+          test "$(grep -c '^LINHA' oa.alvs)" = 1
+          grep -q "$(printf 'LINHA\t0\t256\t0\t2\t10\t2')" oa.alvs
           # Círculo por dois pontos do diâmetro.
           "$APP" --executar "C|2P|0 0|10 0" --salvar c2p.alvs
           grep -q "$(printf 'CIRC\t0\t256\t5\t0\t5')" c2p.alvs

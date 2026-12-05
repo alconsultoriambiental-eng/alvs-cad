@@ -218,6 +218,7 @@ class Sessao {
   std::vector<geo::Vec2> pts_;
   std::optional<doc::Id> ultimaCriada_;
   Etapa etapa_ = Etapa::Pontos;
+  bool deslocarApaga_ = false;  ///< DESLOCAR (O) com a opção A: apaga o original (fica valendo, como o OFFSETERASE)
   bool deslocarPassante_ = false;  ///< DESLOCAR (O) pela opção P: a cópia passa pelo ponto clicado
   bool copiaEdicao_ = false;  ///< GIRAR ou ESCALA com a opção C: gira ou escala uma cópia e mantém os originais
   bool arcoCentro_ = false;   ///< ARCO com a opção C: centro, início e fim
