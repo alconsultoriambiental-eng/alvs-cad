@@ -149,6 +149,8 @@ class Sessao {
   void desenharFaixa();
   void desenharBuffer();
   void sobrepor();
+  void operacaoAreas(const std::string& op);
+  std::optional<doc::Id> contornoNoPonto(geo::Vec2 p, const std::vector<doc::Id>& evitar) const;
   std::string nomeDoContorno(const std::vector<geo::Vec2>& poli, geo::Vec2 centro, size_t n) const;
   /// Tabela com título, cabeçalho e linhas; canto superior esquerdo em `o`, texto de altura `h`.
   void desenharTabela(const std::string& titulo, const std::string& camada, const std::vector<std::string>& cab,

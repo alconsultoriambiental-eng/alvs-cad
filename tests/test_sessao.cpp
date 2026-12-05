@@ -980,3 +980,61 @@ TESTE("Sessão: SOBREPOSICAO com referências que se cobrem não conta a parte c
   s.texto("");
   VERIFICA(contem(s.consumirMensagens(), "\xC3\x81rea 1: 2.500,00 m\xC2\xB2 dentro (50,00%)"));
 }
+
+TESTE("Sessão: UNIAO, INTERSECAO e SUBTRAIR trocam os contornos pelo resultado; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  auto quadrado = [&](double x, double y) {
+    d.adicionar({0, "LOTES", 3, doc::Polilinha{{{x, y}, {x + 10, y}, {x + 10, y + 10}, {x, y + 10}}, {0, 0, 0, 0}, true, 0}});
+  };
+  auto soma = [&] {
+    double a = 0;
+    for (const auto& e : d.entidades())
+      if (const auto* p = std::get_if<doc::Polilinha>(&e.g)) a += geo::area(p->v);
+    return a;
+  };
+  quadrado(0, 0);
+  quadrado(5, 5);
+  // União: 100 + 100 - 25.
+  s.texto("UNIAO");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Uni\xC3\xA3o: 1 contorno, \xC3\xA1rea 175,00 m\xC2\xB2 (antes 200,00 m\xC2\xB2)."));
+  VERIFICA(d.entidades().size() == 1);
+  VERIFICA(d.entidades()[0].camada == "LOTES" && d.entidades()[0].cor == 3);
+  PERTO(soma(), 175.0, 1e-6);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 2);
+  // Interseção: só o quadrado de 5 × 5 do meio.
+  s.texto("IN");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(d.entidades().size() == 1);
+  PERTO(soma(), 25.0, 1e-6);
+  s.texto("U");
+  // Subtrair: do primeiro quadrado tira o segundo (clique dentro dele, fora da área de partida).
+  s.texto("SUBTRAIR");
+  s.ponto({0, 5});
+  s.texto("");
+  s.ponto({12, 12});
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Subtra\xC3\xA7\xC3\xA3o: 1 contorno, \xC3\xA1rea 75,00 m\xC2\xB2"));
+  VERIFICA(d.entidades().size() == 1);
+  PERTO(soma(), 75.0, 1e-6);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 2);
+  // Um furo: subtrair um círculo de dentro deixa dois anéis (área 100 - π).
+  d.adicionar({0, "0", 256, doc::Circulo{{3, 3}, 1}});
+  s.texto("SU");
+  s.ponto({0, 5});
+  s.texto("");
+  s.ponto({3, 3});
+  s.texto("");
+  double liquida = 0;
+  for (const auto& e : d.entidades())
+    if (const auto* p = std::get_if<doc::Polilinha>(&e.g); p && p->v.size() > 4) liquida = std::abs(geo::area(p->v));
+  VERIFICA(d.entidades().size() == 3);  // contorno externo, furo e o segundo quadrado intacto
+  PERTO(liquida, geo::PI, 1e-2);
+}
