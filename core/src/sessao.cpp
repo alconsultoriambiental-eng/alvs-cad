@@ -652,6 +652,19 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     ultimo_ = id;
     return;
   }
+  if (id == "desisolar") {
+    size_t n = 0;
+    for (const auto& nome : camadasIsoladas_)
+      if (const auto* c = doc_.camada(nome); c && !c->visivel) {
+        doc::Camada x = *c;
+        x.visivel = true;
+        doc_.definirCamada(x);
+        ++n;
+      }
+    camadasIsoladas_.clear();
+    escrever(n == 0 ? "Nada a religar (o ISOLAR n\xC3\xA3o desligou camadas)." : std::to_string(n) + (n == 1 ? " camada religada." : " camadas religadas."));
+    return;
+  }
   if (id == "desfazer") {
     const auto nome = doc_.desfazer();
     escrever(nome.empty() ? "Nada para desfazer." : "Desfeito: " + nome);
@@ -1471,7 +1484,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1570,6 +1583,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "vertices") { pontosNosVertices(); return; }
   if (atual_ == "duplicados") { apagarDuplicados(); return; }
   if (atual_ == "alturatexto") { mudarAlturaTextos(); return; }
+  if (atual_ == "isolar") { isolarCamadas(); return; }
   if (atual_ == "elevacao") { mudarElevacao(); return; }
   if (atual_ == "quebrartodos") { quebrarNasIntersecoes(); return; }
   if (atual_ == "angulos") { rotularAngulosInternos(); return; }
@@ -2637,6 +2651,36 @@ void Sessao::mudarElevacao() {
   doc_.confirmar();
   escrever(std::to_string(n) + (n == 1 ? " objeto passou" : " objetos passaram") + " para a cota " + nf(z, 3) + "." +
            (outros ? " " + std::to_string(outros) + " objeto(s) sem cota (c\xC3\xADrculo, arco, texto...) ficaram como estavam." : ""));
+  selecao_.clear();
+  encerrar();
+}
+
+void Sessao::isolarCamadas() {
+  std::set<std::string> manter;
+  std::string primeira;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id)) {
+      if (manter.empty()) primeira = e->camada;
+      manter.insert(e->camada);
+    }
+  size_t n = 0;
+  for (const auto& [nome, c] : doc_.camadas()) {
+    if (manter.count(nome) || !c.visivel) continue;
+    if (std::find(camadasIsoladas_.begin(), camadasIsoladas_.end(), nome) == camadasIsoladas_.end()) camadasIsoladas_.push_back(nome);
+    ++n;
+  }
+  for (const auto& nome : camadasIsoladas_)
+    if (const auto* c = doc_.camada(nome); c && c->visivel && !manter.count(nome)) {
+      doc::Camada x = *c;
+      x.visivel = false;
+      doc_.definirCamada(x);
+    }
+  // A camada atual precisa continuar à vista: passa a ser a do primeiro objeto selecionado.
+  if (!manter.empty() && !manter.count(camadaAtual)) camadaAtual = primeira;
+  std::string lista;
+  for (const auto& nome : manter) lista += (lista.empty() ? "" : ", ") + nome;
+  escrever(n == 0 ? "Nenhuma camada a desligar: s\xC3\xB3 " + lista + " j\xC3\xA1 est\xC3\xA1(\xC3\xA3o) vis\xC3\xADvel(is)."
+                  : "Isolada(s): " + lista + ". " + std::to_string(n) + (n == 1 ? " camada desligada" : " camadas desligadas") + " (DESISOLAR religa).");
   selecao_.clear();
   encerrar();
 }
