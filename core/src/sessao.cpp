@@ -122,6 +122,7 @@ void Sessao::texto(const std::string& entrada) {
       escrever("Comando desconhecido: \"" + s + "\". Digite ? para ver a lista.");
       return;
     }
+    argsOriginais_ = c->originais;
     iniciar(c->id, c->args);
     return;
   }
@@ -192,7 +193,7 @@ void Sessao::texto(const std::string& entrada) {
   }
   if ((atual_ == "linha" || atual_ == "polilinha") && (opc == "F" || opc == "FECHAR" || opc == "C" || opc == "CLOSE")) {
     if (atual_ == "linha" && pts_.size() >= 3) {
-      doc::Entidade e;
+      doc::Entidade e = novaEntidade();
       e.g = doc::Linha{pts_.back(), pts_.front()};
       doc_.iniciar("Linha");
       ultimaCriada_ = doc_.adicionar(e);
@@ -202,7 +203,7 @@ void Sessao::texto(const std::string& entrada) {
       return;
     }
     if (atual_ == "polilinha" && pts_.size() >= 3) {
-      doc::Entidade e;
+      doc::Entidade e = novaEntidade();
       e.g = doc::Polilinha{pts_, std::vector<double>(pts_.size(), 0.0), true, 0};
       doc_.iniciar("Polilinha");
       ultimaCriada_ = doc_.adicionar(e);
@@ -305,6 +306,8 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
              (epsg ? ", EPSG " + std::to_string(*epsg) : "") + ").");
     return;
   }
+  if (id == "camada") { comandoCamada(args, argsOriginais_.size() == args.size() ? argsOriginais_ : args); return; }
+  if (id == "cor") { comandoCor(args); return; }
   if (id == "aderir") {
     struct Modo { const char* nomes[3]; bool doc::ModosAderencia::*campo; const char* rotulo; };
     static const Modo lista[] = {
@@ -410,7 +413,7 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   if (atual_ == "linha") {
     if (!pts_.empty()) {
       if (geo::quase(pts_.back(), p)) { escrever("O ponto coincide com o anterior."); return; }
-      doc::Entidade e;
+      doc::Entidade e = novaEntidade();
       e.g = doc::Linha{pts_.back(), p};
       doc_.iniciar("Linha");
       ultimaCriada_ = doc_.adicionar(e);
@@ -428,7 +431,7 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     if (pts_.empty()) { pts_.push_back(p); return; }
     const double r = geo::distancia(pts_[0], p);
     if (!(r > 0)) { escrever("O raio precisa ser maior que zero."); return; }
-    doc::Entidade e;
+    doc::Entidade e = novaEntidade();
     e.g = doc::Circulo{pts_[0], r};
     doc_.iniciar("Círculo");
     ultimaCriada_ = doc_.adicionar(e);
@@ -469,7 +472,7 @@ void Sessao::concluir() {
     aplicarEdicao(doc::Afim::translacao(pts_[0]), false, "Mover");
   } else if (atual_ == "polilinha") {
     if (pts_.size() >= 2) {
-      doc::Entidade e;
+      doc::Entidade e = novaEntidade();
       e.g = doc::Polilinha{pts_, std::vector<double>(pts_.size(), 0.0), false, 0};
       doc_.iniciar("Polilinha");
       ultimaCriada_ = doc_.adicionar(e);
@@ -678,6 +681,108 @@ std::optional<doc::Afim> Sessao::previa(geo::Vec2 cursor) const {
   if (atual_ == "escala") return doc::Afim::escala(base, geo::distancia(base, cursor));
   if (atual_ == "espelhar") return doc::Afim::espelho(base, cursor);
   return std::nullopt;
+}
+
+// ------------------------------------------------------------------ camadas e cor
+
+doc::Entidade Sessao::novaEntidade() const {
+  doc::Entidade e;
+  e.camada = camadaAtual;
+  e.cor = corAtual;
+  return e;
+}
+
+namespace {
+std::string juntar(const std::vector<std::string>& v, size_t de, size_t ate) {
+  std::string s;
+  for (size_t i = de; i < ate && i < v.size(); ++i) s += (s.empty() ? "" : " ") + v[i];
+  return s;
+}
+std::string nomeCor(int c) { return c == doc::COR_DA_CAMADA ? "da camada" : std::to_string(c); }
+}  // namespace
+
+void Sessao::comandoCamada(const std::vector<std::string>& args, const std::vector<std::string>& orig) {
+  if (args.empty()) {
+    escrever("Camadas (atual: " + camadaAtual + "):");
+    for (const auto& [nome, c] : doc_.camadas()) {
+      size_t n = 0;
+      for (const auto& e : doc_.entidades()) n += e.camada == nome;
+      escrever(std::string(nome == camadaAtual ? "  * " : "    ") + nome + " · cor " + std::to_string(c.cor) + (c.visivel ? "" : " · desligada") +
+               (c.travada ? " · travada" : "") + " · " + std::to_string(n) + (n == 1 ? " objeto" : " objetos"));
+    }
+    escrever("LA N nome cria · LA A nome torna atual · LA COR nome n · LA DESL/LIG nome · LA TRAVA/DESTRAVA nome · LA PARA nome move os selecionados.");
+    return;
+  }
+  const std::string op = texto::maiusculaSemAcento(args[0]);
+  const bool comCor = op == "COR" || op == "C" || op == "COLOR";
+  std::string nome = comCor ? juntar(orig, 1, orig.size() - 1) : juntar(orig, 1, orig.size());
+  if (nome.empty()) { escrever("Falta o nome da camada (ex.: LA A LOTES)."); return; }
+  // Nomes de camada não diferenciam maiúsculas nem acentos (como no AutoCAD): usa a que já existe.
+  for (const auto& [n, c0] : doc_.camadas())
+    if (texto::maiusculaSemAcento(n) == texto::maiusculaSemAcento(nome)) nome = n;
+  const doc::Camada* existente = doc_.camada(nome);
+  doc::Camada c = existente ? *existente : doc::Camada{nome, 7, true, false};
+  if (op == "N" || op == "NOVA" || op == "NEW" || op == "M" || op == "MAKE" || op == "A" || op == "ATUAL" || op == "S" || op == "SET") {
+    if (!existente) { doc_.definirCamada(c); escrever("Camada " + nome + " criada."); }
+    if (op != "N" && op != "NOVA" && op != "NEW") {
+      camadaAtual = nome;
+      escrever("Camada atual: " + nome + ".");
+    }
+    return;
+  }
+  if (!existente && op != "PARA" && op != "P") { escrever("Não existe a camada " + nome + ". Use LA para ver a lista."); return; }
+  if (comCor) {
+    long long n = 0;
+    if (!texto::lerInt(args.back(), n) || n < 1 || n > 255) { escrever("A cor é um número de 1 a 255 (ex.: LA COR LOTES 3)."); return; }
+    c.cor = int(n);
+    doc_.definirCamada(c);
+    escrever("Camada " + nome + " com a cor " + std::to_string(n) + ".");
+    return;
+  }
+  if (op == "DESL" || op == "DESLIGAR" || op == "OFF" || op == "LIG" || op == "LIGAR" || op == "ON") {
+    c.visivel = op == "LIG" || op == "LIGAR" || op == "ON";
+    doc_.definirCamada(c);
+    escrever("Camada " + nome + (c.visivel ? " ligada." : " desligada.") + (!c.visivel && nome == camadaAtual ? " (Ela é a atual: o que você desenhar nela não vai aparecer.)" : ""));
+    if (!c.visivel)  // o que some da tela sai da seleção
+      std::erase_if(selecao_, [&](doc::Id id) { const auto* e = doc_.procurar(id); return !e || e->camada == nome; });
+    return;
+  }
+  if (op == "TRAVA" || op == "TRAVAR" || op == "LOCK" || op == "DESTRAVA" || op == "DESTRAVAR" || op == "UNLOCK") {
+    c.travada = op == "TRAVA" || op == "TRAVAR" || op == "LOCK";
+    doc_.definirCamada(c);
+    escrever("Camada " + nome + (c.travada ? " travada (aparece, mas não se edita)." : " destravada."));
+    return;
+  }
+  if (op == "PARA" || op == "P") {
+    filtrarSelecao();
+    if (selecao_.empty()) { escrever("Selecione antes os objetos e depois use LA PARA nome."); return; }
+    doc_.iniciar("Mudar de camada");
+    for (doc::Id id : selecao_) doc_.mudarPropriedades(id, nome, doc_.procurar(id)->cor);
+    doc_.confirmar();
+    escrever(std::to_string(selecao_.size()) + (selecao_.size() == 1 ? " objeto foi" : " objetos foram") + " para a camada " + nome + ".");
+    return;
+  }
+  escrever("Opção desconhecida: " + args[0] + ". Digite LA para ver as opções.");
+}
+
+void Sessao::comandoCor(const std::vector<std::string>& args) {
+  if (args.empty()) { escrever("Cor atual: " + nomeCor(corAtual) + ". Use COR n (1 a 255) ou COR DACAMADA."); return; }
+  const std::string a = texto::maiusculaSemAcento(juntar(args, 0, args.size()));
+  int cor = 0;
+  long long n = 0;
+  if (a == "DACAMADA" || a == "DA CAMADA" || a == "BYLAYER" || a == "CAMADA") cor = doc::COR_DA_CAMADA;
+  else if (texto::lerInt(a, n) && n >= 1 && n <= 255) cor = int(n);
+  else { escrever("A cor é um número de 1 a 255 ou DACAMADA (1 vermelho, 2 amarelo, 3 verde, 4 ciano, 5 azul, 6 magenta, 7 branco/preto)."); return; }
+  filtrarSelecao();
+  if (!selecao_.empty()) {
+    doc_.iniciar("Mudar cor");
+    for (doc::Id id : selecao_) doc_.mudarPropriedades(id, doc_.procurar(id)->camada, cor);
+    doc_.confirmar();
+    escrever("Cor " + nomeCor(cor) + " em " + std::to_string(selecao_.size()) + (selecao_.size() == 1 ? " objeto." : " objetos."));
+    return;
+  }
+  corAtual = cor;
+  escrever("Cor atual: " + nomeCor(cor) + ".");
 }
 
 // ------------------------------------------------------------------ alças

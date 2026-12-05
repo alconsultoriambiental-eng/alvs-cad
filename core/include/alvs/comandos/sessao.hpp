@@ -73,6 +73,9 @@ class Sessao {
   /// Fuso UTM do desenho, quando ele é georreferenciado: o ID passa a mostrar latitude e longitude.
   std::optional<int> fuso;
   geodesia::Hemisferio hemisferio = geodesia::Hemisferio::Sul;
+  /// Camada e cor dos objetos novos (comandos LA A nome e COR n).
+  std::string camadaAtual = "0";
+  int corAtual = doc::COR_DA_CAMADA;
   /// Lição pedida no comando APRENDER (1 = primeira); 0 = a interface escolhe.
   int licaoPedida = 0;
 
@@ -101,6 +104,9 @@ class Sessao {
   void aceitarPonto(geo::Vec2 p);
   void relatarDistancia(geo::Vec2 a, geo::Vec2 b);
   bool ehCanto(const std::string& id) const;
+  doc::Entidade novaEntidade() const;
+  void comandoCamada(const std::vector<std::string>& args, const std::vector<std::string>& originais);
+  void comandoCor(const std::vector<std::string>& args);
   std::optional<std::pair<doc::Id, size_t>> alcaEm(geo::Vec2 p) const;
   void textoCanto(const std::string& s, const std::string& opc);
   void pontoCanto(geo::Vec2 p);
@@ -119,6 +125,7 @@ class Sessao {
   std::optional<doc::Id> objCanto_;
   geo::Vec2 cliqueCanto_;
   double raioConcordar_ = 0, chanfro1_ = 0, chanfro2_ = 0;
+  std::vector<std::string> argsOriginais_;
   std::vector<std::string> msgs_;
   std::vector<Pedido> pedidos_;
 };

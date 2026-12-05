@@ -239,7 +239,26 @@ bool Documento::substituir(Id id, Geometria g) {
   return true;
 }
 
-void Documento::definirCamada(const Camada& c) { camadas_[c.nome] = c; }
+bool Documento::mudarPropriedades(Id id, const std::string& camada, int cor) {
+  const Entidade* atual = procurar(id);
+  if (!atual) return false;
+  if (atual->camada == camada && atual->cor == cor) return true;
+  bool abri;
+  garantirTransacao(abri, "Propriedades");
+  Entidade novo = *atual;
+  novo.camada = camada;
+  novo.cor = cor;
+  if (!camadas_.count(camada)) camadas_[camada] = Camada{camada, 7, true, false};
+  registrar(id, *atual, novo);
+  aplicar(id, novo);
+  if (abri) confirmar();
+  return true;
+}
+
+void Documento::definirCamada(const Camada& c) {
+  camadas_[c.nome] = c;
+  ++revisao_;
+}
 
 void Documento::limpar() {
   ents_.clear();

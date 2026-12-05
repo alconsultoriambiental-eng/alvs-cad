@@ -81,6 +81,8 @@ const std::vector<Comando>& comandos() {
       {"listar", {"LI", "LIST", "LISTAR", "PROPRIEDADES"}, "Mostrar tipo, camada, medidas e atributos dos objetos selecionados"},
       {"exportargis", {"EXPORTARGIS", "EXPGIS", "SHP", "GPKG", "GEOJSON", "KML"}, "Exportar para Shapefile, GeoPackage, GeoJSON ou KML (selecionados ou tudo)"},
       {"fuso", {"FUSO", "ZONA", "UTM"}, "Ver ou definir o fuso UTM do desenho (ex.: FUSO 23S)"},
+      {"camada", {"LA", "LAYER", "CAMADA", "CAMADAS"}, "Camadas: lista; N cria, A torna atual, COR, DESL/LIG, TRAVA/DESTRAVA, PARA (move os selecionados)"},
+      {"cor", {"COR", "COLOR", "COLOUR"}, "Cor dos objetos novos, ou dos selecionados (1 a 255 ou DACAMADA)"},
       {"aderir", {"OS", "OSNAP", "ADERIR"}, "Ligar ou desligar a aderência (F3); OS PER, OS TAN, OS PRO... liga ou desliga cada modo"},
       {"orto", {"ORTHO", "ORTO"}, "Ligar ou desligar o modo ortogonal (F8)"},
       {"aprender", {"APRENDER", "LICOES", "TUTORIAL"}, "Abrir as lições: uso do programa, desenho geométrico, topografia e mais (F1)"},
@@ -94,7 +96,11 @@ std::optional<ComandoDigitado> resolverComando(std::string_view texto) {
   if (partes.empty()) return std::nullopt;
   for (const auto& c : comandos()) {
     for (const auto& a : c.apelidos) {
-      if (a == partes[0]) return ComandoDigitado{c.id, std::vector<std::string>(partes.begin() + 1, partes.end())};
+      if (a == partes[0]) {
+        const auto orig = palavras(texto);
+        return ComandoDigitado{c.id, std::vector<std::string>(partes.begin() + 1, partes.end()),
+                               std::vector<std::string>(orig.begin() + std::min<long>(1, long(orig.size())), orig.end())};
+      }
     }
   }
   return std::nullopt;
