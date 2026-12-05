@@ -29,6 +29,8 @@ class Janela : public QMainWindow {
   bool inserirImagem(const QString& caminho);
   /// Importa Shapefile, GeoJSON ou KML numa camada com o nome do arquivo.
   bool importarGis(const QString& caminho);
+  /// Pontos de topografia em CSV ou TXT (PNEZD, PENZD, NEZD, ENZD), na camada PONTOS.
+  bool importarPontos(const QString& caminho);
   /// Exporta os selecionados (ou tudo) para Shapefile, GeoJSON ou KML, pelo tipo do arquivo.
   bool exportarGis(const QString& caminho);
   /// Grava no caminho (.alvs = projeto completo; .dxf = DXF R12) e passa a usá-lo como arquivo atual.
