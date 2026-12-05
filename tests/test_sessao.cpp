@@ -579,3 +579,53 @@ TESTE("Sessão: EL desenha elipse por centro, fim do eixo e semieixo digitado ou
   s.texto("U");
   VERIFICA(d.entidades().size() == 1);
 }
+
+TESTE("Inverter: linha troca as pontas; polilinha aberta e fechada mantêm as curvas") {
+  auto l = doc::inverter(doc::Linha{{0, 0}, {10, 0}, 1, 2});
+  const auto* li = l ? std::get_if<doc::Linha>(&*l) : nullptr;
+  VERIFICA(li && li->a.x == 10 && li->b.x == 0 && li->za == 2 && li->zb == 1);
+  // Aberta: reto de (0,0) a (10,0), depois meia volta até (10,10).
+  doc::Polilinha pl{{{0, 0}, {10, 0}, {10, 10}}, {0, 1, 0}, false, 0};
+  auto r = doc::inverter(pl);
+  const auto* pi = r ? std::get_if<doc::Polilinha>(&*r) : nullptr;
+  VERIFICA(pi && pi->v.size() == 3 && pi->bulge.size() == 3);
+  if (pi) {
+    VERIFICA(pi->v[0].y == 10 && pi->v[2].x == 0);
+    PERTO(pi->bulge[0], -1.0, 0);
+    PERTO(pi->bulge[1], 0.0, 0);
+    PERTO(doc::comprimento(*r), doc::comprimento(pl), 1e-9);
+    // O meio do trecho curvo continua do mesmo lado (x = 15).
+    const auto m = doc::pontoNaDistancia(*r, geo::PI * 5 / 2);
+    VERIFICA(m.has_value());
+    if (m) { PERTO(m->x, 15.0, 1e-9); PERTO(m->y, 5.0, 1e-9); }
+  }
+  // Fechada com o fechamento curvo: área e comprimento iguais, o primeiro vértice vira o último.
+  doc::Polilinha f{{{0, 0}, {10, 0}, {10, 10}, {0, 10}}, {0, 0, 0, 0.5}, true, 0};
+  auto rf = doc::inverter(f);
+  const auto* pf = rf ? std::get_if<doc::Polilinha>(&*rf) : nullptr;
+  VERIFICA(pf && pf->fechada && pf->v[3].x == 0 && pf->v[3].y == 0);
+  if (pf) PERTO(pf->bulge[3], -0.5, 0);
+  PERTO(doc::comprimento(*rf), doc::comprimento(f), 1e-9);
+  // Inverter duas vezes devolve o original.
+  auto ff = doc::inverter(*rf);
+  const auto* pff = ff ? std::get_if<doc::Polilinha>(&*ff) : nullptr;
+  VERIFICA(pff && pff->v == f.v && pff->bulge == f.bulge);
+  VERIFICA(!doc::inverter(doc::Circulo{{0, 0}, 5}).has_value());
+}
+
+TESTE("Sessão: INV inverte a seleção e U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "EIXO", 256, doc::Linha{{0, 0}, {100, 0}, 0, 0}});
+  d.adicionar({0, "0", 256, doc::Circulo{{50, 50}, 5}});
+  s.texto("INV");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "1 objeto invertido"));
+  const auto* l = std::get_if<doc::Linha>(&d.entidades()[0].g);
+  VERIFICA(l && l->a.x == 100 && d.entidades()[0].camada == "EIXO");
+  s.texto("U");
+  l = std::get_if<doc::Linha>(&d.entidades()[0].g);
+  VERIFICA(l && l->a.x == 0);
+}

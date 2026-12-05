@@ -842,7 +842,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -912,6 +912,7 @@ void Sessao::selecionarEm(geo::Vec2 p) {
 void Sessao::comecarEdicao() {
   if (atual_ == "unir") { unirSelecao(); return; }
   if (atual_ == "explodir") { explodirSelecao(); return; }
+  if (atual_ == "inverter") { inverterSelecao(); return; }
   if (atual_ == "dividir" || atual_ == "medir") { marcarAoLongo(); return; }
   if (atual_ == "azdist") { rotularSegmentos(); return; }
   if (atual_ == "hachura") { hachurarSelecao(); return; }
@@ -1698,6 +1699,24 @@ void Sessao::explodirSelecao() {
   if (explodidas == 0) escrever("Nada a explodir: selecione polilinhas.");
   else escrever(std::to_string(explodidas) + (explodidas == 1 ? " polilinha explodida" : " polilinhas explodidas") + " em " +
                 std::to_string(partes) + " linhas e arcos.");
+  selecao_.clear();
+  encerrar();
+}
+
+void Sessao::inverterSelecao() {
+  size_t n = 0;
+  doc_.iniciar("Inverter");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e) continue;
+    if (auto g = doc::inverter(e->g)) {
+      doc_.substituir(id, std::move(*g));
+      ++n;
+    }
+  }
+  doc_.confirmar();
+  if (n == 0) escrever("Nada a inverter: selecione linhas ou polilinhas.");
+  else escrever(std::to_string(n) + (n == 1 ? " objeto invertido" : " objetos invertidos") + ": o fim agora é o início.");
   selecao_.clear();
   encerrar();
 }

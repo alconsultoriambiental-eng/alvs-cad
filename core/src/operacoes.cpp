@@ -442,4 +442,21 @@ std::optional<Geometria> deslocar(const Geometria& g, double dist, geo::Vec2 lad
       g);
 }
 
+std::optional<Geometria> inverter(const Geometria& g) {
+  if (const auto* l = std::get_if<Linha>(&g)) return Geometria{Linha{l->b, l->a, l->zb, l->za}};
+  const auto* pl = std::get_if<Polilinha>(&g);
+  if (!pl || pl->v.size() < 2) return std::nullopt;
+  const size_t n = pl->v.size();
+  auto bulge = [&](size_t i) { return pl->bulge.size() == n ? pl->bulge[i] : 0.0; };
+  Polilinha r = *pl;
+  r.bulge.assign(n, 0.0);
+  // O trecho k da invertida é o trecho n-2-k da original percorrido ao contrário: a curvatura troca de sinal.
+  for (size_t k = 0; k < n; ++k) {
+    r.v[k] = pl->v[n - 1 - k];
+    if (k + 1 < n) r.bulge[k] = -bulge(n - 2 - k);
+  }
+  r.bulge[n - 1] = pl->fechada ? -bulge(n - 1) : 0.0;  // fechamento: de v[n-1] para v[0], ao contrário
+  return Geometria{std::move(r)};
+}
+
 }  // namespace alvs::doc

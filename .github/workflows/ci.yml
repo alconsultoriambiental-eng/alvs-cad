@@ -176,6 +176,9 @@ jobs:
           grep -q 'LWPOLYLINE' exportado.dxf
           if "$APP" --executar "EL|0 0|30 0|10" --exportar errado.abc; then exit 1; fi
           test ! -e errado.abc
+          # Inverter o sentido de uma linha: o início passa a ser (100, 0).
+          "$APP" --executar "L|0 0|100 0||INV|T||" --salvar inv.alvs
+          grep -q $'^LINHA\t0\t256\t100\t0\t' inv.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

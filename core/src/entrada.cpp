@@ -90,6 +90,7 @@ const std::vector<Comando>& comandos() {
       {"medir", {"ME", "MEASURE", "MEDIR", "ESTAQUEAR"}, "Pontos a cada distância ao longo de linha, polilinha, arco ou círculo (MEDIR distância; 20 = estacas)"},
       {"azdist", {"AZDIST", "AZD", "AZIMUTEDISTANCIA", "ROTULARLINHAS", "RUMOS"}, "Azimute (ou rumo) e distância escritos em cada lado reto das linhas e polilinhas selecionadas (AZDIST altura R)"},
       {"explodir", {"X", "EXPLODE", "EXPLODIR", "DECOMPOR"}, "Explodir polilinhas em linhas e arcos"},
+      {"inverter", {"INV", "REVERSE", "INVERTER"}, "Inverter o sentido de linhas e polilinhas (o fim vira o início)"},
       {"unir", {"J", "JOIN", "UNIR", "JUNTAR"}, "Unir linhas, arcos e polilinhas que se tocam pelas pontas"},
       {"hachura", {"H", "HATCH", "BH", "BHATCH", "HACHURA", "HACHURAR"}, "Hachurar contornos fechados selecionados (H ângulo espaçamento X/S; ilhas ficam vazias)"},
       {"memorial", {"MEMORIAL", "MD", "QUADRO", "MEMORIALDESCRITIVO"}, "Memorial descritivo e quadro de vértices da polilinha fechada selecionada (MEMORIAL nome)"},
