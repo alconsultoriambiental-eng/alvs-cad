@@ -98,7 +98,21 @@ const Camada* Documento::camada(const std::string& nome) const {
 geo::Caixa Documento::extensao() const {
   geo::Caixa c;
   for (const auto& e : ents_) c.incluir(caixa(e.g));
+  for (const auto& i : imagens_)
+    if (i.visivel) c.incluir(i.extensao());
   return c;
+}
+
+void Documento::adicionarImagem(ImagemFundo i) {
+  imagens_.push_back(std::move(i));
+  ++revisao_;
+}
+
+bool Documento::removerImagem(size_t indice) {
+  if (indice >= imagens_.size()) return false;
+  imagens_.erase(imagens_.begin() + long(indice));
+  ++revisao_;
+  return true;
 }
 
 void Documento::prepararIndice() const {
@@ -231,6 +245,7 @@ void Documento::limpar() {
   ents_.clear();
   indice_.clear();
   camadas_.clear();
+  imagens_.clear();
   camadas_["0"] = Camada{"0", 7, true, false};
   aberta_.reset();
   feitas_.clear();

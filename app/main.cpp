@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QImageReader>
 #include <QTimer>
 #include <clocale>
 
@@ -7,6 +8,7 @@
 // Uso: "ALVS CAD" [desenho.dxf] [--executar "L|0 0|@100 0|"] [--captura tela.png]
 //   --executar  roda comandos separados por | como se fossem digitados (Enter vazio = item vazio)
 //   --captura   salva a imagem da janela e fecha (teste de fumaça na integração contínua)
+//   --imagem    insere uma imagem de fundo (TIFF, GeoTIFF, PNG, JPG) antes do roteiro
 //   --exportar  grava o desenho numa folha A3 em PDF, SVG ou PNG (pela extensão) e fecha
 int main(int argc, char** argv) {
   QApplication app(argc, argv);
@@ -15,13 +17,16 @@ int main(int argc, char** argv) {
   QApplication::setApplicationName("ALVS CAD");
   QApplication::setOrganizationName("ALVS");
   QApplication::setApplicationVersion("0.1.0");
+  // Ortofotos passam fácil dos 256 MB que o Qt aceita por padrão numa imagem.
+  QImageReader::setAllocationLimit(4096);
 
-  QString arquivo, roteiro, captura, exportacao;
+  QString arquivo, roteiro, captura, exportacao, imagem;
   const QStringList args = app.arguments();
   for (int i = 1; i < args.size(); ++i) {
     if (args[i] == "--executar" && i + 1 < args.size()) roteiro = args[++i];
     else if (args[i] == "--captura" && i + 1 < args.size()) captura = args[++i];
     else if (args[i] == "--exportar" && i + 1 < args.size()) exportacao = args[++i];
+    else if (args[i] == "--imagem" && i + 1 < args.size()) imagem = args[++i];
     else arquivo = args[i];
   }
 
@@ -29,6 +34,7 @@ int main(int argc, char** argv) {
   j.resize(1280, 800);
   j.show();
   if (!arquivo.isEmpty()) j.abrirArquivo(arquivo);
+  if (!imagem.isEmpty() && !j.inserirImagem(imagem)) return 4;
   if (!roteiro.isEmpty()) j.executarRoteiro(roteiro.split('|'));
   if (!exportacao.isEmpty()) {
     const bool ok = j.exportarDireto(exportacao);

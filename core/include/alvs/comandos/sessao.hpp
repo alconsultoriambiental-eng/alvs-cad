@@ -15,7 +15,7 @@
 namespace alvs::cmd {
 
 /// Pedidos que só a interface sabe atender (diálogos de arquivo, enquadramento da vista).
-enum class Pedido { ZoomExtensao, ZoomMais, ZoomMenos, Abrir, Salvar, Exportar };
+enum class Pedido { ZoomExtensao, ZoomMais, ZoomMenos, Abrir, Salvar, Exportar, InserirImagem };
 
 class Sessao {
  public:

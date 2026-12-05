@@ -10,6 +10,8 @@ qt_add_executable(alvs_cad
   exportar.hpp
   dialogo_exportar.cpp
   dialogo_exportar.hpp
+  imagens.cpp
+  imagens.hpp
 )
 
 target_link_libraries(alvs_cad PRIVATE alvs_core Qt6::Widgets)
