@@ -71,6 +71,7 @@ const std::vector<Comando>& comandos() {
       {"abrir", {"OPEN", "ABRIR"}, "Abrir um desenho DXF (Ctrl+O)"},
       {"salvar", {"SAVE", "QSAVE", "SALVAR"}, "Salvar o desenho em DXF (Ctrl+S)"},
       {"exportar", {"EXPORTAR", "EXPORT", "PLOT", "PLOTAR", "IMPRIMIR"}, "Exportar a folha em PDF, SVG ou PNG (Ctrl+P)"},
+      {"imagem", {"IMAGEM", "IMAGE", "IMAGEATTACH", "ANEXAR"}, "Inserir imagem de fundo: TIFF, GeoTIFF, PNG ou JPG (com .tfw/.jgw)"},
       {"aderir", {"OS", "OSNAP", "ADERIR"}, "Ligar ou desligar a aderência a extremos e centros (F3)"},
       {"orto", {"ORTHO", "ORTO"}, "Ligar ou desligar o modo ortogonal (F8)"},
       {"ajuda", {"?", "HELP", "AJUDA"}, "Mostrar a lista de comandos"},

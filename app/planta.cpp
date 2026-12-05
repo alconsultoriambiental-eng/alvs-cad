@@ -2,6 +2,7 @@
 
 #include "alvs/comandos/entrada.hpp"
 #include "alvs/documento/operacoes.hpp"
+#include "imagens.hpp"
 
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -100,6 +101,26 @@ void Planta::paintEvent(QPaintEvent*) {
   QPen caneta;
   caneta.setCosmetic(true);
   caneta.setWidthF(1.0);
+
+  // Imagens de fundo, por baixo de tudo, no nível da pirâmide que basta para o zoom atual.
+  for (const auto& im : doc_.imagens()) {
+    if (!im.visivel || !im.extensao().cruza(vis)) continue;
+    const auto& pir = CacheImagens::global().obter(im.caminho);
+    if (pir.niveis.empty()) continue;
+    const double pixelNaTela = im.geo.tamanhoPixel() * escala_;
+    const int k = CacheImagens::nivelPara(pir, pixelNaTela);
+    const QImage& nivel = pir.niveis[size_t(k)];
+    const auto& G = im.geo;
+    const double s = escala_;
+    g.save();
+    g.setTransform(QTransform(G.a * s, -G.d * s, G.b * s, -G.e * s, width() / 2.0 + (G.c - centro_.x) * s,
+                              height() / 2.0 - (G.f - centro_.y) * s));
+    g.scale(double(im.largura) / nivel.width(), double(im.altura) / nivel.height());
+    // De perto, pixels nítidos (dá para ver cada um); de longe, suavizados.
+    g.setRenderHint(QPainter::SmoothPixmapTransform, pixelNaTela < 4);
+    g.drawImage(QPointF(0, 0), nivel);
+    g.restore();
+  }
 
   auto desenhar = [&](const doc::Geometria& geom) {
     const geo::Caixa cx = doc::caixa(geom);

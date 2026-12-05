@@ -22,6 +22,8 @@ class Janela : public QMainWindow {
   void descartarAlteracoes() { revisaoSalva_ = doc_.revisao(); }
   /// Exporta o desenho inteiro numa A3 ajustada, sem diálogo (formato pela extensão). Para a linha de comando do sistema.
   bool exportarDireto(const QString& caminho);
+  /// Insere uma imagem de fundo, georreferenciada pelas tags GeoTIFF ou pelo arquivo de mundo ao lado.
+  bool inserirImagem(const QString& caminho);
 
  protected:
   void keyPressEvent(QKeyEvent*) override;
@@ -35,6 +37,7 @@ class Janela : public QMainWindow {
   void abrir();
   bool salvarComo();
   void exportar();
+  void escolherImagem();
   void novo();
   bool confirmarDescarte();
   void atualizarTitulo();

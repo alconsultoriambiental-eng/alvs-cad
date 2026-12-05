@@ -244,6 +244,7 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   if (id == "abrir") { pedir(Pedido::Abrir); return; }
   if (id == "salvar") { pedir(Pedido::Salvar); return; }
   if (id == "exportar") { pedir(Pedido::Exportar); return; }
+  if (id == "imagem") { pedir(Pedido::InserirImagem); return; }
   if (id == "aderir") { aderencia = !aderencia; escrever(std::string("Aderência ") + (aderencia ? "ligada." : "desligada.")); return; }
   if (id == "orto") { orto = !orto; escrever(std::string("Modo ortogonal ") + (orto ? "ligado." : "desligado.")); return; }
   if (id == "ajuda") {

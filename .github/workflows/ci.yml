@@ -37,6 +37,7 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
+          modules: 'qtimageformats'
           cache: true
 
       - name: Configurar
@@ -71,6 +72,9 @@ jobs:
           for f in folha.pdf folha.svg folha.png; do "$APP" tests/dados/exemplo_r2000.dxf --exportar "$f"; test -s "$f"; done
           head -c 5 folha.pdf | grep -q '%PDF-'
           grep -q '<svg ' folha.svg
+          # Imagem de fundo GeoTIFF (precisa do plugin TIFF do Qt) exportada junto com o desenho.
+          "$APP" --imagem tests/dados/geo_area.tif --exportar folha-imagem.pdf
+          test -s folha-imagem.pdf
 
       - name: Empacotar (Windows)
         if: runner.os == 'Windows'

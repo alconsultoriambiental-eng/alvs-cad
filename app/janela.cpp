@@ -20,6 +20,7 @@
 #include "alvs/arquivos/dxf.hpp"
 #include "dialogo_exportar.hpp"
 #include "exportar.hpp"
+#include "imagens.hpp"
 #include "planta.hpp"
 
 using namespace alvs;
@@ -99,6 +100,7 @@ void Janela::montarMenus() {
   arquivo->addAction("&Novo", QKeySequence::New, this, [this] { novo(); });
   arquivo->addAction("&Abrir DXF…", QKeySequence::Open, this, [this] { abrir(); });
   arquivo->addAction("&Salvar como DXF…", QKeySequence::Save, this, [this] { salvarComo(); });
+  arquivo->addAction("Inserir &imagem de fundo…", this, [this] { escolherImagem(); });
   arquivo->addAction("&Exportar PDF, SVG ou PNG…", QKeySequence::Print, this, [this] { exportar(); });
   arquivo->addSeparator();
   arquivo->addAction("Sai&r", QKeySequence::Quit, this, [this] { close(); });
@@ -144,6 +146,7 @@ void Janela::depoisDoComando() {
       case cmd::Pedido::Abrir: abrir(); break;
       case cmd::Pedido::Salvar: salvarComo(); break;
       case cmd::Pedido::Exportar: exportar(); break;
+      case cmd::Pedido::InserirImagem: escolherImagem(); break;
     }
   }
   aviso_->setText(QString::fromStdString(sessao_.aviso()));
@@ -275,4 +278,61 @@ bool Janela::exportarDireto(const QString& caminho) {
   const bool ok = saida::exportar(caminho, doc_, e, saida::formatoDe(caminho), &erro);
   if (!ok) escrever("Falha ao exportar: " + erro);
   return ok;
+}
+
+void Janela::escolherImagem() {
+  const QString c = QFileDialog::getOpenFileName(this, "Inserir imagem de fundo", QFileInfo(arquivo_).path(),
+                                                 "Imagens (*.tif *.tiff *.png *.jpg *.jpeg);;Todos os arquivos (*)");
+  if (c.isEmpty()) return;
+  if (inserirImagem(c)) planta_->enquadrar();
+  depoisDoComando();
+}
+
+bool Janela::inserirImagem(const QString& caminho) {
+  const std::string cam = caminho.toStdString();
+  QApplication::setOverrideCursor(Qt::WaitCursor);
+  const auto& pir = CacheImagens::global().obter(cam);
+  QApplication::restoreOverrideCursor();
+  if (pir.niveis.empty()) {
+    escrever("Não foi possível ler a imagem: " + pir.erro);
+    CacheImagens::global().esquecer(cam);
+    return false;
+  }
+  doc::ImagemFundo im;
+  im.caminho = cam;
+  im.largura = pir.niveis[0].width();
+  im.altura = pir.niveis[0].height();
+  QString origem;
+  const QString ext = QFileInfo(caminho).suffix().toLower();
+  if (ext == "tif" || ext == "tiff") {
+    const auto cab = raster::lerCabecalhoTiffArquivo(cam);
+    if (cab.ok && cab.geo && cab.largura == im.largura && cab.altura == im.altura) {
+      im.geo = *cab.geo;
+      origem = "tags GeoTIFF";
+    } else if (!cab.ok) {
+      escrever("Aviso: " + QString::fromStdString(cab.erro));
+    }
+  }
+  if (origem.isEmpty()) {
+    if (auto g = raster::procurarArquivoDeMundo(cam)) {
+      im.geo = *g;
+      origem = "arquivo de mundo";
+    }
+  }
+  if (origem.isEmpty()) im.geo = raster::semGeorreferencia(im.altura);
+  doc_.adicionarImagem(im);
+
+  QString msg = QString("Imagem %1: %2 × %3 pixels").arg(QFileInfo(caminho).fileName()).arg(im.largura).arg(im.altura);
+  if (origem.isEmpty()) {
+    msg += ", sem georreferência (1 pixel = 1 unidade, canto inferior esquerdo em 0,0).";
+  } else {
+    msg += QString(", georreferenciada por %1, pixel de %2").arg(origem, QString::fromStdString(cmd::nf(im.geo.tamanhoPixel(), 3)));
+    if (im.geo.epsg) msg += QString(", EPSG %1").arg(*im.geo.epsg);
+    msg += ".";
+  }
+  escrever(msg);
+  if (im.geo.epsg && raster::epsgGeografico(*im.geo.epsg))
+    escrever("Atenção: a imagem está em latitude e longitude (graus); o desenho em UTM não vai coincidir com ela.");
+  escrever("A imagem de fundo ainda não é gravada no DXF; reinsira ao abrir o desenho.");
+  return true;
 }

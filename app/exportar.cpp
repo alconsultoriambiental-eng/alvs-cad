@@ -10,6 +10,7 @@
 #include "alvs/arquivos/svg.hpp"
 #include "alvs/documento/cores.hpp"
 #include "alvs/documento/operacoes.hpp"
+#include "imagens.hpp"
 
 using namespace alvs;
 
@@ -27,6 +28,25 @@ void desenharFolha(QPainter& g, const doc::Documento& d, const folha::Enquadrame
   };
   g.fillRect(QRectF(0, 0, e.folha.largura, H), Qt::white);
   g.setRenderHint(QPainter::Antialiasing, true);
+
+  // Imagens de fundo: resolução de até 10 pixels por mm (254 dpi), que basta para impressão.
+  for (const auto& im : d.imagens()) {
+    if (!im.visivel) continue;
+    const auto& pir = CacheImagens::global().obter(im.caminho);
+    if (pir.niveis.empty()) continue;
+    const double k = e.mmPorUnidade;
+    const int nv = CacheImagens::nivelPara(pir, im.geo.tamanhoPixel() * k, 10.0);
+    const QImage& nivel = pir.niveis[size_t(nv)];
+    const auto& G = im.geo;
+    g.save();
+    g.setTransform(QTransform(G.a * k, -G.d * k, G.b * k, -G.e * k, e.origem.x + (G.c - e.base.x) * k,
+                              H - e.origem.y - (G.f - e.base.y) * k),
+                   true);
+    g.scale(double(im.largura) / nivel.width(), double(im.altura) / nivel.height());
+    g.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    g.drawImage(QPointF(0, 0), nivel);
+    g.restore();
+  }
   QPen caneta;
   caneta.setWidthF(ESPESSURA_MM);
   caneta.setCapStyle(Qt::RoundCap);

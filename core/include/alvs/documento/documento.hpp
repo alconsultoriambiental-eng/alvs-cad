@@ -15,6 +15,7 @@
 #include "alvs/documento/indice.hpp"
 #include "alvs/geometria/analitica.hpp"
 #include "alvs/geometria/poligono.hpp"
+#include "alvs/raster/georef.hpp"
 
 namespace alvs::doc {
 
@@ -69,6 +70,16 @@ struct Camada {
   bool travada = false;
 };
 
+/// Imagem de fundo (ortofoto, carta, planta escaneada): fica por baixo dos objetos e não se edita como eles.
+/// O documento guarda só o caminho, o tamanho e a georreferência; os pixels ficam com a interface.
+struct ImagemFundo {
+  std::string caminho;
+  int largura = 0, altura = 0;
+  raster::Georreferencia geo;
+  bool visivel = true;
+  geo::Caixa extensao() const { return geo.extensao(largura, altura); }
+};
+
 /// Caixa envolvente de uma geometria (arcos e círculos pela extensão real, não pelo quadrado do raio).
 geo::Caixa caixa(const Geometria& g);
 /// Pontos notáveis para aderência (OSNAP): extremos, vértices, centros, ponto médio de linhas.
@@ -85,7 +96,11 @@ class Documento {
   const Entidade* procurar(Id id) const;
   const std::map<std::string, Camada>& camadas() const { return camadas_; }
   const Camada* camada(const std::string& nome) const;
+  /// Caixa envolvente dos objetos e das imagens de fundo.
   geo::Caixa extensao() const;
+  const std::vector<ImagemFundo>& imagens() const { return imagens_; }
+  void adicionarImagem(ImagemFundo i);
+  bool removerImagem(size_t indice);
   size_t tamanho() const { return ents_.size(); }
   /// Muda a cada alteração aplicada (inclusive desfazer e refazer): serve para saber se há algo a salvar.
   std::uint64_t revisao() const { return revisao_; }
@@ -137,6 +152,7 @@ class Documento {
   std::vector<Entidade> ents_;
   std::unordered_map<Id, size_t> indice_;
   std::map<std::string, Camada> camadas_;
+  std::vector<ImagemFundo> imagens_;
   Id proximoId_ = 1;
   std::uint64_t revisao_ = 0;
   std::optional<Transacao> aberta_;
