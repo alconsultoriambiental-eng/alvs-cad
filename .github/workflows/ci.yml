@@ -161,6 +161,9 @@ jobs:
           # Pontos digitados com cota.
           "$APP" --executar "PONTO 50|10 10|20 20 51|" --salvar ponto.alvs
           grep -q 'P2' ponto.alvs
+          # Norte e escala gráfica.
+          "$APP" --executar "NORTE 1:1000|0 0|ESCALAGRAFICA|0 -50" --salvar norte.alvs
+          grep -q 'ESCALA 1:1.000' norte.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

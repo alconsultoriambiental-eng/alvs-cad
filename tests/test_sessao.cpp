@@ -484,3 +484,38 @@ TESTE("Sessão: PONTO cria pontos numerados com cota, por clique, x y z ou relat
   VERIFICA(contem(s.consumirMensagens(), "Use PONTO"));
   VERIFICA(!s.emComando());
 }
+
+TESTE("Sessão: NORTE e ESCALAGRAFICA no tamanho da escala da folha") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("NORTE 1:1000");
+  s.texto("100 100");
+  double ymin = 1e300, ymax = -1e300;
+  bool letraN = false;
+  for (const auto& e : d.entidades()) {
+    if (const auto* pl = std::get_if<doc::Polilinha>(&e.g))
+      for (auto v : pl->v) { ymin = std::min(ymin, v.y); ymax = std::max(ymax, v.y); }
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) letraN |= t->conteudo == "N";
+  }
+  VERIFICA(letraN);
+  PERTO(ymax, 110.0, 1e-9);  // 20 mm em 1:1000 = 20 m, centrada no ponto
+  s.texto("U");
+  VERIFICA(d.entidades().empty());
+  // 1:1500: 20 mm = 30 m; o redondo mais perto é 25 m, barra de 0 a 125 m.
+  s.texto("ESCALAGRAFICA 1500");
+  s.texto("0 0");
+  std::vector<std::string> ts;
+  double xmax = -1e300;
+  for (const auto& e : d.entidades()) {
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) ts.push_back(t->conteudo);
+    if (const auto* pl = std::get_if<doc::Polilinha>(&e.g)) for (auto v : pl->v) xmax = std::max(xmax, v.x);
+  }
+  PERTO(xmax, 125.0, 1e-9);
+  VERIFICA(std::find(ts.begin(), ts.end(), "125 m") != ts.end());
+  VERIFICA(std::find(ts.begin(), ts.end(), "ESCALA 1:1.500") != ts.end());
+  VERIFICA(contem(s.consumirMensagens(), "5 partes de 25 m"));
+  // A escala fica para o próximo CARIMBO/NORTE.
+  VERIFICA(s.folhaEscala == 1500);
+  s.texto("NORTE x");
+  VERIFICA(contem(s.consumirMensagens(), "Use NORTE"));
+}

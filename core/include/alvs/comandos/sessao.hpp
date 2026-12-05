@@ -140,6 +140,8 @@ class Sessao {
   void rotularSegmentos();
   void desenharFolha(geo::Vec2 cantoInferiorEsquerdo);
   void criarPonto(geo::Vec2 p, double z);
+  void desenharNorte(geo::Vec2 p);
+  void desenharEscalaGrafica(geo::Vec2 p);
   void hachurarSelecao();
   void gerarMemorial();
   bool ajustarSuperficie(const std::string& id, const std::vector<std::string>& args);
