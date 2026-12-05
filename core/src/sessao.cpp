@@ -141,6 +141,8 @@ std::string Sessao::aviso() const {
     if (alongarDelta == 0) return "Quanto alongar (número; negativo encurta):";
     return "Clique perto da ponta a " + std::string(alongarDelta > 0 ? "alongar " : "encurtar ") + nf(std::abs(alongarDelta), 3) + " (Enter conclui):";
   }
+  if (atual_ == "substituir")
+    return substProcurar_ ? "Trocar \"" + *substProcurar_ + "\" por (Enter cancela):" : "Trecho a procurar nos textos (Enter conclui):";
   if (atual_ == "editartexto") {
     const auto* e = textoEditado_ ? doc_.procurar(*textoEditado_) : nullptr;
     const auto* t = e ? std::get_if<doc::Texto>(&e->g) : nullptr;
@@ -202,6 +204,7 @@ void Sessao::encerrar() {
   objCanto_.reset();
   alca_.reset();
   textoEditado_.reset();
+  substProcurar_.reset();
   cotaCirculo_.reset();
   lotesSobrepor_.clear();
   referencias_.clear();
@@ -340,6 +343,46 @@ void Sessao::texto(const std::string& entrada) {
     const auto p = interpretarPonto(s, std::nullopt);
     if (p.ok) aceitarPonto(p.p);
     else escrever(p.erro);
+    return;
+  }
+  if (atual_ == "substituir") {
+    if (!substProcurar_) {
+      if (s.empty()) { encerrar(); return; }
+      substProcurar_ = s;
+      return;
+    }
+    if (s.empty()) { escrever("Nada trocado."); encerrar(); return; }
+    const std::string de = *substProcurar_;
+    size_t textos = 0, vezes = 0;
+    // Junta as trocas antes de mexer no documento (substituir enquanto percorre a lista não é seguro).
+    std::vector<std::pair<doc::Id, doc::Texto>> trocas;
+    for (const auto& e : doc_.entidades()) {
+      const auto* t = std::get_if<doc::Texto>(&e.g);
+      if (!t) continue;
+      if (const auto* c = doc_.camada(e.camada); c && c->travada) continue;  // camada travada não muda
+      std::string novo;
+      size_t n = 0, i = 0;
+      for (size_t j; (j = t->conteudo.find(de, i)) != std::string::npos; i = j + de.size()) {
+        novo += t->conteudo.substr(i, j - i) + s;
+        ++n;
+      }
+      if (n == 0) continue;
+      novo += t->conteudo.substr(i);
+      doc::Texto x = *t;
+      x.conteudo = novo;
+      trocas.push_back({e.id, x});
+      ++textos;
+      vezes += n;
+    }
+    if (!trocas.empty()) {
+      doc_.iniciar("Substituir texto");
+      for (const auto& [id, x] : trocas) doc_.substituir(id, x);
+      doc_.confirmar();
+    }
+    escrever(vezes == 0 ? "\"" + de + "\" n\xC3\xA3o aparece em nenhum texto."
+                        : std::to_string(vezes) + (vezes == 1 ? " troca" : " trocas") + " em " + std::to_string(textos) +
+                              (textos == 1 ? " texto." : " textos."));
+    encerrar();
     return;
   }
   if (atual_ == "editartexto") {

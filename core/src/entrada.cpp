@@ -62,6 +62,7 @@ const std::vector<Comando>& comandos() {
       {"ponto", {"PO", "POINT", "PONTO"}, "Ponto de levantamento clicado ou digitado (x y ou x y z), numerado P1, P2... (PONTO cota)"},
       {"norte", {"NORTE", "NM", "NQ", "NORTH", "ROSA"}, "Seta do norte da quadrícula no ponto clicado, no tamanho da escala da folha (NORTE escala)"},
       {"escalagrafica", {"ESCALAGRAFICA", "EG", "BARRAESCALA", "SCALEBAR"}, "Escala gráfica (barra de 10 cm no papel) no ponto clicado (ESCALAGRAFICA escala)"},
+      {"substituir", {"SUBSTITUIR", "FIND", "PROCURAR", "TROCARTEXTO"}, "Procura um trecho em todos os textos do desenho e troca por outro"},
       {"editartexto", {"ED", "DDEDIT", "TEXTEDIT", "EDITARTEXTO"}, "Trocar o conteúdo de um texto: clique nele e digite o novo"},
       {"estirar", {"S", "STRETCH", "ESTIRAR"}, "Esticar pela janela: o que ela pega estica, o que fica inteiro dentro anda (como o STRETCH)"},
       {"chamada", {"CHAMADA", "LEADER", "LE", "MLEADER", "MLD"}, "Chamada com seta: ponta, lugar do texto e o texto (usa a altura do TEXTO)"},
