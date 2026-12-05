@@ -388,6 +388,14 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   }
   canto_.reset();
   if (id == "hachura" && !ajustarHachura(args)) return;
+  if (id == "rotulos") {
+    rotulosAltura = 0;
+    if (args.size() > 1 || (args.size() == 1 && !(numeroDigitado(args[0]) > 0))) {
+      escrever("Use ROTULOS [altura do texto]. Ex.: ROTULOS 0,5 (sem altura, escolhe pelo tamanho do levantamento).");
+      return;
+    }
+    if (args.size() == 1) rotulosAltura = numeroDigitado(args[0]);
+  }
   if ((id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes") && !ajustarSuperficie(id, args)) return;
   if (ehEdicao(id)) {
     atual_ = id;
@@ -540,7 +548,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes";
+         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "rotulos";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -611,6 +619,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "unir") { unirSelecao(); return; }
   if (atual_ == "hachura") { hachurarSelecao(); return; }
   if (atual_ == "memorial") { gerarMemorial(); return; }
+  if (atual_ == "rotulos") { rotularPontos(); return; }
   if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume" || atual_ == "perfil" || atual_ == "secoes") { gerarSuperficie(); return; }
   if (atual_ == "matriz") {
     etapa_ = Etapa::Matriz;
@@ -1259,6 +1268,48 @@ void Sessao::gerarMemorial() {
   if (c.autoIntersecoes) escrever("Aviso: o perímetro se cruza (" + std::to_string(c.autoIntersecoes) + " cruzamentos); confira os vértices.");
   if (fechadas > 1) escrever("Havia mais de uma polilinha fechada selecionada; o memorial é só da primeira.");
   pedir(Pedido::SalvarMemorial);
+  encerrar();
+}
+
+void Sessao::rotularPontos() {
+  struct Alvo { geo::Vec2 p; double z; std::string nome, descricao; };
+  std::vector<Alvo> alvos;
+  geo::Caixa cx;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id))
+      if (const auto* q = std::get_if<doc::Ponto>(&e->g)) {
+        Alvo a{q->p, q->z, "", ""};
+        for (const auto& [k, v] : e->atributos) {
+          if (k == "PONTO") a.nome = v;
+          else if (k == "DESCRICAO") a.descricao = v;
+        }
+        alvos.push_back(std::move(a));
+        cx.incluir(q->p);
+      }
+  if (alvos.empty()) { escrever("Nenhum ponto na seleção: ROTULOS rotula pontos (importe com IMPORTAR um .csv de pontos)."); encerrar(); return; }
+  double h = rotulosAltura;
+  if (!(h > 0)) h = std::max(std::max(cx.max.x - cx.min.x, cx.max.y - cx.min.y) / 250, 0.1);
+  doc_.iniciar("Rótulos de pontos");
+  if (!doc_.camada("PONTOS NUMERO")) doc_.definirCamada(doc::Camada{"PONTOS NUMERO", 7});
+  if (!doc_.camada("PONTOS COTA")) doc_.definirCamada(doc::Camada{"PONTOS COTA", 3});
+  if (!doc_.camada("PONTOS DESCRICAO")) doc_.definirCamada(doc::Camada{"PONTOS DESCRICAO", 4});
+  auto add = [&](const std::string& camada, geo::Vec2 p, double altura, std::string txt) {
+    doc::Entidade e;
+    e.camada = camada;
+    e.g = doc::Texto{p, altura, 0, std::move(txt)};
+    ultimaCriada_ = doc_.adicionar(std::move(e));
+  };
+  size_t textos = 0;
+  for (const auto& a : alvos) {
+    // Número acima e à direita, cota logo abaixo dele, descrição embaixo (como os rótulos de ponto do Civil 3D).
+    if (!a.nome.empty()) { add("PONTOS NUMERO", a.p + geo::Vec2{h * 0.5, h * 0.3}, h, a.nome); ++textos; }
+    add("PONTOS COTA", a.p + geo::Vec2{h * 0.5, -h * 1.1}, h * 0.8, nf(a.z, 3));
+    ++textos;
+    if (!a.descricao.empty()) { add("PONTOS DESCRICAO", a.p + geo::Vec2{h * 0.5, -h * 2.3}, h * 0.8, a.descricao); ++textos; }
+  }
+  doc_.confirmar();
+  escrever(std::to_string(alvos.size()) + " pontos rotulados (" + std::to_string(textos) + " textos, altura " + nf(h, 2) +
+           ") nas camadas PONTOS NUMERO, PONTOS COTA e PONTOS DESCRICAO; desligue uma camada com LA para esconder o rótulo.");
   encerrar();
 }
 
