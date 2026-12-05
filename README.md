@@ -149,7 +149,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Hachura (H/HATCH): linhas paralelas recortadas pelos contornos fechados selecionados, com ilhas vazias; H ângulo espaçamento X (cruzada) ou S (simples).
   - Camadas (LA): criar, tornar atual, cor, desligar, travar e mover os selecionados; COR para a cor dos
     objetos novos ou dos selecionados. Nomes com acento, sem diferenciar maiúsculas. ISOLAR (LAYISO) deixa
-    visíveis só as camadas dos objetos selecionados; DESISOLAR religa as que ele desligou.
+    visíveis só as camadas dos objetos selecionados; DESISOLAR religa as que ele desligou. COPIARCAMADA nome copia os
+    selecionados, no mesmo lugar, para outra camada (criada se ainda não existe).
   - Selecionar semelhantes (SS/SELECTSIMILAR): clique num objeto e ficam selecionados todos do mesmo tipo e da
     mesma camada (por exemplo todas as árvores), prontos para o próximo comando (apagar, mover, mudar a cor...).
   - Contar (CONTAR/COUNT): quantos objetos selecionados há em cada camada, por tipo (quantas árvores, quantos
