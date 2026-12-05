@@ -1105,3 +1105,49 @@ TESTE("Sessão: MA copia camada, cor e altura de texto do modelo; U desfaz") {
   VERIFICA(d.entidades()[0].camada == "0");
   VERIFICA(std::get<doc::Texto>(d.entidades()[1].g).altura == 1);
 }
+
+TESTE("Sessão: ALINHAR move, gira e escala por dois pares de pontos; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Linha{{0, 0}, {10, 0}, 0, 0}});
+  // Origem (0,0)-(10,0) para destino (100,100)-(100,120): gira 90° e escala 2 se pedir.
+  s.texto("AL");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 0");
+  s.texto("100 100");
+  s.texto("10 0");
+  s.texto("100 120");
+  VERIFICA(s.emComando());
+  s.texto("S");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Giro de 90,0000\xC2\xB0, escala 2,000000."));
+  const auto& l = std::get<doc::Linha>(d.entidades()[0].g);
+  PERTO(l.a.x, 100.0, 1e-9);
+  PERTO(l.a.y, 100.0, 1e-9);
+  PERTO(l.b.x, 100.0, 1e-9);
+  PERTO(l.b.y, 120.0, 1e-9);
+  s.texto("U");
+  // Sem escala (Enter = N): o comprimento continua 10.
+  s.texto("AL");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 0");
+  s.texto("100 100");
+  s.texto("10 0");
+  s.texto("100 120");
+  s.texto("");
+  const auto& m = std::get<doc::Linha>(d.entidades()[0].g);
+  PERTO(m.b.x, 100.0, 1e-9);
+  PERTO(m.b.y, 110.0, 1e-9);
+  s.texto("U");
+  // Só um par: move.
+  s.texto("AL");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 0");
+  s.texto("5 5");
+  s.texto("");
+  VERIFICA(!s.emComando());
+  PERTO(std::get<doc::Linha>(d.entidades()[0].g).b.x, 15.0, 1e-9);
+}
