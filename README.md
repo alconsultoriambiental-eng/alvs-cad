@@ -28,6 +28,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     editar texto (ED/DDEDIT): clique no texto e digite o novo conteúdo;
     retângulo (REC/RET) por dois cantos, também com @largura altura.
   - Círculo (C/CIRCLE) por centro e raio, ou pelas opções 2P (as duas pontas de um diâmetro) e 3P (três pontos).
+  - U dentro da linha (L), da polilinha (PL) e da área (AREA) desfaz só o último ponto e continua no comando.
   - Polilinha com arcos (PL, depois A): cada ponto faz um arco tangente ao trecho anterior (como o PLINE do
     AutoCAD); L volta aos trechos retos. O trecho de fechamento é reto. Enquanto se desenha, a prévia já mostra o
     arco até o cursor.

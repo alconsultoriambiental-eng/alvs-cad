@@ -270,6 +270,10 @@ jobs:
           # Polilinha com arco (PL, A): meia-volta tangente, bulge 1 no segundo trecho.
           "$APP" --executar "PL|0 0|10 0|A|10 20|L|0 20|" --salvar pla.alvs
           test "$(awk '$1=="POLI" && $12>0.999 && $12<1.001' pla.alvs | wc -l | tr -d ' ')" = 1
+          # U dentro da linha desfaz só o último ponto: ficam (0,0)-(10,0) e (10,0)-(10,5).
+          "$APP" --executar "L|0 0|10 0|10 10|U|10 5|" --salvar lu.alvs
+          test "$(grep -c '^LINHA' lu.alvs)" = 2
+          grep -q "$(printf 'LINHA\t0\t256\t10\t0\t10\t5')" lu.alvs
           # Círculo por dois pontos do diâmetro.
           "$APP" --executar "C|2P|0 0|10 0" --salvar c2p.alvs
           grep -q "$(printf 'CIRC\t0\t256\t5\t0\t5')" c2p.alvs

@@ -1712,3 +1712,37 @@ TESTE("Sessão: prévia da polilinha leva o trecho até o cursor, curvo no modo 
   VERIFICA(!s.previaPolilinha({10, 0}));  // cursor em cima do último ponto
   s.cancelar();
 }
+
+TESTE("Sessão: U dentro de L, PL e AREA desfaz só o último ponto e continua no comando") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("L");
+  s.texto("0 0");
+  s.texto("10 0");
+  s.texto("10 10");
+  s.texto("U");
+  VERIFICA(s.emComando() && d.tamanho() == 1 && s.pontos().size() == 2);
+  s.texto("10 5");
+  s.texto("");
+  VERIFICA(d.tamanho() == 2);
+  VERIFICA(std::get<doc::Linha>(d.entidades()[1].g).b.y == 5);
+  // PL: o arco desfeito não deixa bulge para trás.
+  s.texto("PL");
+  s.texto("0 0");
+  s.texto("10 0");
+  s.texto("A");
+  s.texto("10 20");
+  s.texto("U");
+  VERIFICA(s.emComando() && s.pontos().size() == 2);
+  s.texto("L");
+  s.texto("20 0");
+  s.texto("");
+  const auto& p = std::get<doc::Polilinha>(d.entidades()[2].g);
+  VERIFICA(p.v.size() == 3 && p.bulge[1] == 0 && p.v[2].x == 20);
+  s.texto("AREA");
+  s.texto("0 0");
+  s.texto("U");
+  VERIFICA(s.emComando() && s.pontos().empty());
+  VERIFICA(contem(s.consumirMensagens(), "Primeiro ponto desfeito."));
+  s.cancelar();
+}
