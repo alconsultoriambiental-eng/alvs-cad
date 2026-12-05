@@ -82,6 +82,7 @@ const std::vector<Comando>& comandos() {
       {"tin", {"TIN", "SUPERFICIE", "TRIANGULAR"}, "Superfície TIN (Delaunay) dos pontos selecionados, como linhas na camada TIN (TIN aresta máxima)"},
       {"curvas", {"CURVAS", "CN", "CURVASDENIVEL", "CONTOUR"}, "Curvas de nível dos pontos selecionados (CURVAS intervalo mestra-a-cada aresta-máxima)"},
       {"volume", {"VOLUME", "VOL", "CORTEATERRO", "TERRAPLENAGEM"}, "Corte e aterro dos pontos selecionados até uma cota (VOLUME cota aresta-máxima; sem cota, a de equilíbrio)"},
+      {"perfil", {"PERFIL", "PERFILLONGITUDINAL", "PROFILE", "PF"}, "Perfil do terreno ao longo de uma linha ou polilinha, com os pontos selecionados (PERFIL exagero-vertical aresta-máxima)"},
       {"zoom", {"Z", "ZOOM"}, "Z E enquadra tudo; Z + aproxima; Z - afasta"},
       {"desfazer", {"U", "UNDO", "DESFAZER"}, "Desfazer a última alteração (Ctrl+Z)"},
       {"refazer", {"REDO", "REFAZER"}, "Refazer o que foi desfeito (Ctrl+Y)"},

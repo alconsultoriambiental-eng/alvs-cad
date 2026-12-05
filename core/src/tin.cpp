@@ -456,4 +456,45 @@ std::optional<double> cotaDeEquilibrio(const Tin& tin) {
   return integral / area;
 }
 
+std::vector<std::vector<PontoPerfil>> perfil(const Tin& tin, const std::vector<Vec2>& eixo) {
+  std::vector<std::vector<PontoPerfil>> partes;
+  if (tin.t.empty() || eixo.size() < 2) return partes;
+  const auto as = arestas(tin);
+  std::vector<PontoPerfil> atual;
+  auto fechar = [&] {
+    if (atual.size() >= 2) partes.push_back(std::move(atual));
+    atual.clear();
+  };
+  double base = 0;
+  for (size_t k = 0; k + 1 < eixo.size(); ++k) {
+    const Vec2 a = eixo[k], b = eixo[k + 1], d = b - a;
+    const double comp = geo::norma(d);
+    if (comp < 1e-12) continue;
+    // Parâmetros t em [0, 1] onde o segmento cruza arestas da TIN.
+    std::vector<double> ts{0.0, 1.0};
+    for (const auto& ar : as) {
+      const Vec2 p = tin.p[size_t(ar[0])], q = tin.p[size_t(ar[1])], e = q - p;
+      const double den = geo::vetorial(d, e);
+      if (std::abs(den) < 1e-15) continue;
+      const Vec2 w = p - a;
+      const double t = geo::vetorial(w, e) / den, u = geo::vetorial(w, d) / den;
+      if (t > 1e-12 && t < 1 - 1e-12 && u >= -1e-12 && u <= 1 + 1e-12) ts.push_back(t);
+    }
+    std::sort(ts.begin(), ts.end());
+    // Meio de cada intervalo fora da superfície interrompe o perfil (bordas côncavas, buracos).
+    for (size_t i = 0; i < ts.size(); ++i) {
+      if (i > 0 && ts[i] - ts[i - 1] < 1e-12) continue;
+      if (i > 0 && !cotaEm(tin, a + d * ((ts[i - 1] + ts[i]) / 2))) fechar();
+      const auto z = cotaEm(tin, a + d * ts[i]);
+      if (!z) { fechar(); continue; }
+      const double dist = base + comp * ts[i];
+      if (!atual.empty() && std::abs(atual.back().distancia - dist) < 1e-9) continue;
+      atual.push_back({dist, *z});
+    }
+    base += comp;
+  }
+  fechar();
+  return partes;
+}
+
 }  // namespace alvs::superficie

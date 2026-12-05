@@ -388,7 +388,7 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   }
   canto_.reset();
   if (id == "hachura" && !ajustarHachura(args)) return;
-  if ((id == "tin" || id == "curvas" || id == "volume") && !ajustarSuperficie(id, args)) return;
+  if ((id == "tin" || id == "curvas" || id == "volume" || id == "perfil") && !ajustarSuperficie(id, args)) return;
   if (ehEdicao(id)) {
     atual_ = id;
     filtrarSelecao();
@@ -540,7 +540,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume";
+         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -611,7 +611,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "unir") { unirSelecao(); return; }
   if (atual_ == "hachura") { hachurarSelecao(); return; }
   if (atual_ == "memorial") { gerarMemorial(); return; }
-  if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume") { gerarSuperficie(); return; }
+  if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume" || atual_ == "perfil") { gerarSuperficie(); return; }
   if (atual_ == "matriz") {
     etapa_ = Etapa::Matriz;
     matriz_.passo = 0;
@@ -1265,6 +1265,18 @@ void Sessao::gerarMemorial() {
 bool Sessao::ajustarSuperficie(const std::string& id, const std::vector<std::string>& args) {
   // TIN [aresta máxima] · CURVAS [intervalo] [mestra a cada] [aresta máxima] · VOLUME [cota] [aresta máxima]
   std::vector<double> v;
+  if (id == "perfil") {
+    for (size_t i = 0; i < args.size(); ++i) {
+      const double d = numeroDigitado(args[i]);
+      if (!std::isfinite(d) || d <= 0 || i > 1) {
+        escrever("Use PERFIL [exagero vertical] [aresta máxima]. Ex.: PERFIL 10 (selecione os pontos e o eixo).");
+        return false;
+      }
+      if (i == 0) perfilExagero = d;
+      else tinArestaMaxima = d;
+    }
+    return true;
+  }
   if (id == "volume") {
     volumeCota = std::numeric_limits<double>::quiet_NaN();
     for (size_t i = 0; i < args.size(); ++i) {
@@ -1305,6 +1317,26 @@ void Sessao::gerarSuperficie() {
   for (doc::Id id : selecao_)
     if (const auto* e = doc_.procurar(id))
       if (const auto* q = std::get_if<doc::Ponto>(&e->g)) { p.push_back(q->p); z.push_back(q->z); }
+  // PERFIL: o eixo é a primeira linha ou polilinha da seleção.
+  std::vector<geo::Vec2> eixo;
+  geo::Vec2 mn{std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}, mx = mn * -1.0;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id)) {
+      auto conta = [&](geo::Vec2 q) { mn = {std::min(mn.x, q.x), std::min(mn.y, q.y)}; mx = {std::max(mx.x, q.x), std::max(mx.y, q.y)}; };
+      if (const auto* q = std::get_if<doc::Ponto>(&e->g)) conta(q->p);
+      if (const auto* l = std::get_if<doc::Linha>(&e->g)) {
+        conta(l->a);
+        conta(l->b);
+        if (eixo.empty()) eixo = {l->a, l->b};
+      } else if (const auto* pl = std::get_if<doc::Polilinha>(&e->g)) {
+        for (auto q : pl->v) conta(q);
+        if (eixo.empty() && pl->v.size() >= 2) {
+          eixo = pl->v;
+          if (pl->fechada) eixo.push_back(pl->v.front());
+        }
+      }
+    }
+  if (atual_ == "perfil" && eixo.empty()) { escrever("Selecione também o eixo do perfil: uma linha ou polilinha."); encerrar(); return; }
   if (p.size() < 3) { escrever("Selecione pelo menos três pontos com cota (importe com IMPORTAR um .csv de pontos)."); encerrar(); return; }
   const auto tin = superficie::triangular(p, z, tinArestaMaxima);
   if (tin.t.empty()) { escrever("Não deu para formar triângulos: os pontos estão alinhados ou a aresta máxima é pequena demais."); encerrar(); return; }
@@ -1322,6 +1354,68 @@ void Sessao::gerarSuperficie() {
     doc_.confirmar();
     escrever("TIN com " + std::to_string(tin.t.size()) + " triângulos e " + std::to_string(as.size()) + " arestas na camada TIN, de " +
              std::to_string(tin.p.size()) + " pontos" + limite + ".");
+    encerrar();
+    return;
+  }
+  if (atual_ == "perfil") {
+    const auto partes = superficie::perfil(tin, eixo);
+    if (partes.empty()) { escrever("O eixo não passa sobre a superfície dos pontos selecionados."); encerrar(); return; }
+    double zmin = std::numeric_limits<double>::infinity(), zmax = -zmin, comp = 0;
+    for (size_t k = 0; k + 1 < eixo.size(); ++k) comp += geo::distancia(eixo[k], eixo[k + 1]);
+    for (const auto& pt : partes)
+      for (const auto& q : pt) { zmin = std::min(zmin, q.cota); zmax = std::max(zmax, q.cota); }
+    // Grade de cotas com passo "redondo" (1, 2 ou 5 × 10^k), umas 5 a 10 linhas.
+    double passo = std::pow(10.0, std::floor(std::log10(std::max(zmax - zmin, 1e-6) / 5)));
+    for (double m : {1.0, 2.0, 5.0, 10.0}) if ((zmax - zmin) / (passo * m) <= 10) { passo *= m; break; }
+    const double zbase = std::floor(zmin / passo) * passo;
+    double ztopo = std::ceil(zmax / passo) * passo;
+    if (ztopo <= zbase) ztopo = zbase + passo;
+    const double ex = perfilExagero, altura = (ztopo - zbase) * ex;
+    const double folga = 0.1 * std::max(mx.x - mn.x, mx.y - mn.y) + 10;
+    const geo::Vec2 o{mn.x, mn.y - folga - altura};
+    const double h = std::max(comp / 120, 0.2);  // altura do texto
+    auto P = [&](double dist, double z) { return geo::Vec2{o.x + dist, o.y + (z - zbase) * ex}; };
+    doc_.iniciar("Perfil longitudinal");
+    if (!doc_.camada("PERFIL")) doc_.definirCamada(doc::Camada{"PERFIL", 7});
+    if (!doc_.camada("PERFIL GRADE")) doc_.definirCamada(doc::Camada{"PERFIL GRADE", 8});
+    if (!doc_.camada("PERFIL TERRENO")) doc_.definirCamada(doc::Camada{"PERFIL TERRENO", 3});
+    auto add = [&](const std::string& camada, doc::Geometria g) {
+      doc::Entidade e;
+      e.camada = camada;
+      e.g = std::move(g);
+      ultimaCriada_ = doc_.adicionar(std::move(e));
+    };
+    // Moldura, grade de cotas e estacas de 20 m.
+    doc::Polilinha moldura;
+    moldura.v = {P(0, zbase), P(comp, zbase), P(comp, ztopo), P(0, ztopo)};
+    moldura.bulge.assign(4, 0.0);
+    moldura.fechada = true;
+    add("PERFIL", moldura);
+    for (double z = zbase; z <= ztopo + passo * 1e-6; z += passo) {
+      add("PERFIL GRADE", doc::Linha{P(0, z), P(comp, z), 0, 0});
+      add("PERFIL", doc::Texto{P(0, z) + geo::Vec2{-h * 7, -h / 2}, h, 0, nf(z, passo < 1 ? 2 : 0)});
+    }
+    size_t estacas = 0;
+    for (double d = 0; d <= comp + 1e-6; d += 20, ++estacas) {
+      add("PERFIL GRADE", doc::Linha{P(d, zbase), P(d, ztopo), 0, 0});
+      add("PERFIL", doc::Texto{P(d, zbase) + geo::Vec2{-h, -h * 2}, h, 0, std::to_string(estacas) + "+0,00"});
+    }
+    if (std::fmod(comp, 20) > 1e-6) {
+      const int n = int(std::floor(comp / 20));
+      add("PERFIL", doc::Texto{P(comp, zbase) + geo::Vec2{-h, -h * 3.5}, h, 0, std::to_string(n) + "+" + nf(comp - 20.0 * n, 2)});
+    }
+    for (const auto& pt : partes) {
+      doc::Polilinha pl;
+      for (const auto& q : pt) pl.v.push_back(P(q.distancia, q.cota));
+      pl.bulge.assign(pl.v.size(), 0.0);
+      add("PERFIL TERRENO", pl);
+    }
+    add("PERFIL", doc::Texto{P(0, ztopo) + geo::Vec2{0, h}, h * 1.5, 0,
+                             "PERFIL LONGITUDINAL  H 1:1  V " + nf(ex, ex == std::floor(ex) ? 0 : 2) + "× exagerado"});
+    doc_.confirmar();
+    escrever("Perfil de " + nf(comp, 2) + " m (" + std::to_string(estacas) + " estacas de 20 m), cotas de " + nf(zmin, 3) + " a " +
+             nf(zmax, 3) + ", exagero vertical " + nf(ex, 1) + "×, abaixo do desenho (camadas PERFIL, PERFIL GRADE e PERFIL TERRENO).");
+    if (partes.size() > 1) escrever("O eixo sai da superfície em " + std::to_string(partes.size() - 1) + " trecho(s): o perfil fica interrompido ali.");
     encerrar();
     return;
   }

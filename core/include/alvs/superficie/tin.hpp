@@ -50,4 +50,14 @@ VolumePlano volumeAoPlano(const Tin& tin, double cota);
 /// Cota do plano em que o corte iguala o aterro (compensação de volumes): a cota média ponderada pela área.
 std::optional<double> cotaDeEquilibrio(const Tin& tin);
 
+struct PontoPerfil {
+  double distancia = 0;  ///< ao longo do eixo, desde o primeiro vértice (estaca)
+  double cota = 0;
+};
+
+/// Perfil do terreno ao longo do eixo (vértices de uma linha ou polilinha): a cota em cada vértice do eixo e em cada
+/// cruzamento com uma aresta da TIN, onde o terreno muda de inclinação, então o perfil é exato.
+/// Trechos fora da superfície interrompem o perfil: cada parte contínua é um vetor.
+std::vector<std::vector<PontoPerfil>> perfil(const Tin& tin, const std::vector<geo::Vec2>& eixo);
+
 }  // namespace alvs::superficie

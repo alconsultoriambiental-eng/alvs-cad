@@ -122,6 +122,9 @@ jobs:
           # DXF com hachuras (feito pelo ezdxf) vira PDF.
           "$APP" tests/dados/hachuras.dxf --exportar hachuras.pdf
           test -s hachuras.pdf
+          # Perfil longitudinal sobre a TIN dos pontos.
+          "$APP" --importar tests/dados/terreno.csv --executar "PL|541520 9438720|541650 9438850|541780 9438800||PERFIL 5|T|" --salvar perfil.alvs
+          grep -q 'PERFIL TERRENO' perfil.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
