@@ -1,0 +1,50 @@
+#pragma once
+// Janela principal: planta, histórico e linha de comando, menus e barra de estado.
+
+#include <QMainWindow>
+
+#include "alvs/comandos/sessao.hpp"
+#include "alvs/documento/documento.hpp"
+
+class QLabel;
+class QLineEdit;
+class QPlainTextEdit;
+class Planta;
+
+class Janela : public QMainWindow {
+  Q_OBJECT
+ public:
+  explicit Janela(QWidget* pai = nullptr);
+  void abrirArquivo(const QString& caminho);
+  /// Executa comandos como se fossem digitados, um por item (item vazio = Enter).
+  void executarRoteiro(const QStringList& itens);
+  /// Fecha sem perguntar sobre alterações (usado pelo teste de fumaça).
+  void descartarAlteracoes() { revisaoSalva_ = doc_.revisao(); }
+
+ protected:
+  void keyPressEvent(QKeyEvent*) override;
+  void closeEvent(QCloseEvent*) override;
+
+ private:
+  void montarMenus();
+  void executar(const QString& texto);
+  void depoisDoComando();
+  void escrever(const QString& linha);
+  void abrir();
+  bool salvarComo();
+  void novo();
+  bool confirmarDescarte();
+  void atualizarTitulo();
+  void atualizarEstado();
+
+  alvs::doc::Documento doc_;
+  alvs::cmd::Sessao sessao_{doc_};
+  Planta* planta_ = nullptr;
+  QPlainTextEdit* historico_ = nullptr;
+  QLabel* aviso_ = nullptr;
+  QLineEdit* linha_ = nullptr;
+  QLabel* coords_ = nullptr;
+  QLabel* modos_ = nullptr;
+  QString arquivo_;
+  std::uint64_t revisaoSalva_ = 0;  ///< revisão do documento quando foi aberto ou salvo
+};

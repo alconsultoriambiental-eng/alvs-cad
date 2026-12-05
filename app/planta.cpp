@@ -1,0 +1,296 @@
+#include "planta.hpp"
+
+#include "alvs/comandos/entrada.hpp"
+
+#include <QKeyEvent>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
+#include <QWheelEvent>
+#include <cmath>
+
+using namespace alvs;
+
+namespace {
+
+constexpr double RAIO_ADERENCIA_PX = 10;
+
+/// Cores ACI 1–9 (as mais usadas); as demais ficam em cinza claro.
+QColor corAci(int i) {
+  switch (i) {
+    case 1: return QColor(255, 0, 0);
+    case 2: return QColor(255, 255, 0);
+    case 3: return QColor(0, 255, 0);
+    case 4: return QColor(0, 255, 255);
+    case 5: return QColor(0, 0, 255);
+    case 6: return QColor(255, 0, 255);
+    case 7: return QColor(235, 235, 235);  // branco/preto: claro sobre fundo escuro
+    case 8: return QColor(128, 128, 128);
+    case 9: return QColor(192, 192, 192);
+    case 30: return QColor(255, 127, 0);
+    default: return QColor(200, 200, 200);
+  }
+}
+
+template <class... Ts>
+struct Visita : Ts... {
+  using Ts::operator()...;
+};
+template <class... Ts>
+Visita(Ts...) -> Visita<Ts...>;
+
+}  // namespace
+
+Planta::Planta(doc::Documento& d, cmd::Sessao& s, QWidget* pai) : QWidget(pai), doc_(d), sessao_(s) {
+  setMouseTracking(true);
+  setFocusPolicy(Qt::StrongFocus);
+  setCursor(Qt::CrossCursor);
+  setAttribute(Qt::WA_OpaquePaintEvent);
+  setMinimumSize(320, 240);
+}
+
+QPointF Planta::paraTela(geo::Vec2 p) const {
+  return {width() / 2.0 + (p.x - centro_.x) * escala_, height() / 2.0 - (p.y - centro_.y) * escala_};
+}
+
+geo::Vec2 Planta::paraDesenho(QPointF t) const {
+  return {centro_.x + (t.x() - width() / 2.0) / escala_, centro_.y - (t.y() - height() / 2.0) / escala_};
+}
+
+geo::Caixa Planta::janelaVisivel() const {
+  geo::Caixa c;
+  c.incluir(paraDesenho({0, 0}));
+  c.incluir(paraDesenho({double(width()), double(height())}));
+  return c;
+}
+
+void Planta::enquadrar() {
+  auto ext = doc_.extensao();
+  if (ext.vazia()) {
+    centro_ = {0, 0};
+    escala_ = 1;
+  } else {
+    centro_ = ext.centro();
+    const double w = std::max(ext.largura(), 1e-6), h = std::max(ext.altura(), 1e-6);
+    escala_ = 0.9 * std::min(width() / w, height() / h);
+    if (!(escala_ > 0) || !std::isfinite(escala_)) escala_ = 1;
+  }
+  update();
+}
+
+void Planta::aproximar(double fator) {
+  escala_ *= fator;
+  update();
+}
+
+void Planta::resizeEvent(QResizeEvent*) {
+  if (primeiraVez_) { primeiraVez_ = false; enquadrar(); }
+}
+
+void Planta::paintEvent(QPaintEvent*) {
+  QPainter g(this);
+  g.fillRect(rect(), QColor(30, 31, 34));
+  g.setRenderHint(QPainter::Antialiasing, doc_.tamanho() < 50000);
+
+  const geo::Caixa vis = janelaVisivel();
+  const double umPixel = 1.0 / escala_;
+  QPen caneta;
+  caneta.setCosmetic(true);
+  caneta.setWidthF(1.0);
+
+  for (const auto& e : doc_.entidades()) {
+    const doc::Camada* cam = doc_.camada(e.camada);
+    if (cam && !cam->visivel) continue;
+    const geo::Caixa cx = doc::caixa(e.g);
+    if (!cx.cruza(vis)) continue;
+    caneta.setColor(corAci(e.cor == doc::COR_DA_CAMADA ? (cam ? cam->cor : 7) : e.cor));
+    g.setPen(caneta);
+    // Objeto menor que um pixel: um ponto basta (mantém a navegação fluida em desenhos densos).
+    if (cx.largura() < umPixel && cx.altura() < umPixel && !std::holds_alternative<doc::Ponto>(e.g)) {
+      g.drawPoint(paraTela(cx.centro()));
+      continue;
+    }
+    std::visit(Visita{
+                   [&](const doc::Ponto& p) {
+                     const QPointF t = paraTela(p.p);
+                     g.drawLine(t + QPointF(-3, 0), t + QPointF(3, 0));
+                     g.drawLine(t + QPointF(0, -3), t + QPointF(0, 3));
+                   },
+                   [&](const doc::Linha& l) { g.drawLine(paraTela(l.a), paraTela(l.b)); },
+                   [&](const doc::Polilinha& pl) {
+                     if (pl.v.size() < 2) return;
+                     QPainterPath path(paraTela(pl.v[0]));
+                     const size_t n = pl.v.size(), trechos = pl.fechada ? n : n - 1;
+                     for (size_t i = 0; i < trechos; ++i) {
+                       const geo::Vec2 a = pl.v[i], b = pl.v[(i + 1) % n];
+                       const double bulge = i < pl.bulge.size() ? pl.bulge[i] : 0;
+                       if (bulge == 0) { path.lineTo(paraTela(b)); continue; }
+                       // Trecho curvo: ângulo central = 4·atan(bulge); amostrado conforme o tamanho na tela.
+                       const double ang = 4 * std::atan(bulge);
+                       const double corda = geo::distancia(a, b);
+                       const double r = corda / (2 * std::sin(std::abs(ang) / 2));
+                       const geo::Vec2 meio = (a + b) * 0.5, dir = geo::unitario(b - a);
+                       const double h = r * std::cos(std::abs(ang) / 2);
+                       const geo::Vec2 c = meio + geo::perpendicular(dir) * (bulge > 0 ? h : -h);
+                       const double a0 = std::atan2(a.y - c.y, a.x - c.x);
+                       const int passos = std::clamp(int(std::abs(ang) * r * escala_ / 4), 4, 256);
+                       for (int k = 1; k <= passos; ++k) {
+                         const double t = a0 + ang * k / passos;
+                         path.lineTo(paraTela(c + geo::Vec2{std::cos(t), std::sin(t)} * r));
+                       }
+                     }
+                     g.drawPath(path);
+                   },
+                   [&](const doc::Circulo& c) {
+                     const double r = c.r * escala_;
+                     g.drawEllipse(paraTela(c.c), r, r);
+                   },
+                   [&](const doc::Arco& a) {
+                     const double r = a.r * escala_;
+                     const QPointF t = paraTela(a.c);
+                     double var = a.anguloFinal - a.anguloInicial;
+                     while (var <= 0) var += 360;
+                     g.drawArc(QRectF(t.x() - r, t.y() - r, 2 * r, 2 * r), int(a.anguloInicial * 16), int(var * 16));
+                   },
+                   [&](const doc::Texto& t) {
+                     const double hpx = t.altura * escala_;
+                     if (hpx < 3) return;
+                     g.save();
+                     g.translate(paraTela(t.p));
+                     g.rotate(-t.rotacao);
+                     QFont f = g.font();
+                     f.setPixelSize(std::max(1, int(hpx)));
+                     g.setFont(f);
+                     g.drawText(QPointF(0, 0), QString::fromStdString(t.conteudo));
+                     g.restore();
+                   },
+               },
+               e.g);
+  }
+
+  // Elástico do comando em andamento.
+  if (cursor_ && sessao_.mostraElastico()) {
+    QPen el(QColor(120, 190, 255));
+    el.setCosmetic(true);
+    el.setStyle(Qt::DashLine);
+    g.setPen(el);
+    const auto& pts = sessao_.pontos();
+    if (sessao_.elasticoCircular()) {
+      const double r = geo::distancia(pts[0], *cursor_) * escala_;
+      g.drawEllipse(paraTela(pts[0]), r, r);
+      g.drawLine(paraTela(pts[0]), paraTela(*cursor_));
+    } else {
+      for (size_t i = 1; i < pts.size(); ++i)
+        if (sessao_.comandoAtual() != "linha") g.drawLine(paraTela(pts[i - 1]), paraTela(pts[i]));
+      g.drawLine(paraTela(pts.back()), paraTela(*cursor_));
+      if (sessao_.comandoAtual() == "area" && pts.size() >= 2) g.drawLine(paraTela(*cursor_), paraTela(pts.front()));
+    }
+  }
+
+  // Marcador de aderência: quadrado amarelo sobre o ponto notável.
+  if (cursor_ && aderido_) {
+    QPen m(QColor(255, 210, 0));
+    m.setWidth(2);
+    g.setPen(m);
+    g.setBrush(Qt::NoBrush);
+    const QPointF t = paraTela(*cursor_);
+    g.drawRect(QRectF(t.x() - 5, t.y() - 5, 10, 10));
+  }
+}
+
+std::optional<geo::Vec2> Planta::aderir(QPointF tela) const {
+  if (!sessao_.aderencia) return std::nullopt;
+  const geo::Vec2 p = paraDesenho(tela);
+  const double raio = RAIO_ADERENCIA_PX / escala_;
+  geo::Caixa busca;
+  busca.incluir(p - geo::Vec2{raio, raio});
+  busca.incluir(p + geo::Vec2{raio, raio});
+  std::optional<geo::Vec2> melhor;
+  double dMelhor = raio;
+  // Busca linear nos objetos perto do cursor; o índice espacial do núcleo substitui esta varredura na próxima etapa.
+  for (const auto& e : doc_.entidades()) {
+    if (!doc::caixa(e.g).cruza(busca)) continue;
+    for (const auto& q : doc::pontosNotaveis(e.g)) {
+      const double d = geo::distancia(p, q);
+      if (d <= dMelhor) { dMelhor = d; melhor = q; }
+    }
+  }
+  for (const auto& q : sessao_.pontos()) {
+    const double d = geo::distancia(p, q);
+    if (d <= dMelhor) { dMelhor = d; melhor = q; }
+  }
+  return melhor;
+}
+
+void Planta::atualizarCursor(QPointF tela) {
+  geo::Vec2 p = paraDesenho(tela);
+  aderido_ = false;
+  if (auto a = aderir(tela)) {
+    p = *a;
+    aderido_ = true;
+  } else if (sessao_.orto && !sessao_.pontos().empty() && !sessao_.elasticoCircular()) {
+    p = cmd::ortogonal(sessao_.pontos().back(), p);
+  }
+  cursor_ = p;
+  emit cursorMudou(p.x, p.y, aderido_);
+}
+
+void Planta::mousePressEvent(QMouseEvent* ev) {
+  setFocus();
+  if (ev->button() == Qt::MiddleButton || ev->button() == Qt::RightButton ||
+      (ev->button() == Qt::LeftButton && (ev->modifiers() & Qt::ShiftModifier))) {
+    arrastando_ = true;
+    ultimoMouse_ = ev->position();
+    setCursor(Qt::ClosedHandCursor);
+    return;
+  }
+  if (ev->button() == Qt::LeftButton) {
+    atualizarCursor(ev->position());
+    if (cursor_) emit pontoMarcado(cursor_->x, cursor_->y);
+  }
+}
+
+void Planta::mouseMoveEvent(QMouseEvent* ev) {
+  if (arrastando_) {
+    const QPointF d = ev->position() - ultimoMouse_;
+    centro_ = centro_ - geo::Vec2{d.x() / escala_, -d.y() / escala_};
+    ultimoMouse_ = ev->position();
+  }
+  atualizarCursor(ev->position());
+  update();
+}
+
+void Planta::mouseReleaseEvent(QMouseEvent*) {
+  if (arrastando_) {
+    arrastando_ = false;
+    setCursor(Qt::CrossCursor);
+  }
+}
+
+void Planta::wheelEvent(QWheelEvent* ev) {
+  // Zoom em torno do cursor: o ponto sob o mouse fica parado.
+  const QPointF t = ev->position();
+  const geo::Vec2 antes = paraDesenho(t);
+  const double fator = std::pow(1.0015, ev->angleDelta().y());
+  escala_ *= fator;
+  const geo::Vec2 depois = paraDesenho(t);
+  centro_ = centro_ + (antes - depois);
+  atualizarCursor(t);
+  update();
+}
+
+void Planta::keyPressEvent(QKeyEvent* ev) {
+  const double passo = 60 / escala_;
+  switch (ev->key()) {
+    case Qt::Key_Left: centro_.x -= passo; update(); return;
+    case Qt::Key_Right: centro_.x += passo; update(); return;
+    case Qt::Key_Up: centro_.y += passo; update(); return;
+    case Qt::Key_Down: centro_.y -= passo; update(); return;
+    default: break;
+  }
+  if (!ev->text().isEmpty() && ev->text().at(0).isPrint()) {
+    emit teclaDigitada(ev->text());
+    return;
+  }
+  QWidget::keyPressEvent(ev);
+}

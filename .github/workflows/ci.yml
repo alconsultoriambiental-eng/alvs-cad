@@ -1,0 +1,97 @@
+name: Compilação e testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    name: ${{ matrix.nome }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: Windows
+            os: windows-latest
+          - nome: macOS
+            os: macos-latest
+          - nome: Linux
+            os: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bibliotecas do sistema (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libegl1 libfontconfig1
+
+      - name: Instalar o Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          cache: true
+
+      - name: Configurar
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilar
+        run: cmake --build build --config Release --parallel
+
+      - name: Testes do núcleo
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Desempenho (1 milhão de entidades em DXF)
+        shell: bash
+        run: |
+          if [ -f build/ferramentas/Release/alvs_bench.exe ]; then B=build/ferramentas/Release/alvs_bench.exe; else B=build/ferramentas/alvs_bench; fi
+          "$B" 1000000
+
+      - name: Teste de fumaça do aplicativo
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          case "${{ runner.os }}" in
+            Windows) APP="build/app/Release/ALVS CAD.exe" ;;
+            macOS)   APP="build/app/ALVS CAD.app/Contents/MacOS/ALVS CAD" ;;
+            *)       APP="build/app/ALVS CAD" ;;
+          esac
+          if [ "${{ runner.os }}" = "Windows" ]; then windeployqt --no-translations "$APP"; fi
+          "$APP" tests/dados/exemplo_r2000.dxf --executar "L|0 0|@100<45||ID|0 0" --captura tela.png
+          test -s tela.png
+
+      - name: Empacotar (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p pacote
+          cp -r build/app/Release/* pacote/
+          7z a ALVS-CAD-windows.zip ./pacote/*
+
+      - name: Empacotar (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          macdeployqt "build/app/ALVS CAD.app" -dmg
+          mv "build/app/ALVS CAD.dmg" ALVS-CAD-macos.dmg
+
+      - name: Publicar o pacote
+        if: runner.os != 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALVS-CAD-${{ matrix.nome }}
+          path: |
+            ALVS-CAD-windows.zip
+            ALVS-CAD-macos.dmg
+          if-no-files-found: ignore
+
+      - name: Imagem do teste de fumaça
+        uses: actions/upload-artifact@v4
+        with:
+          name: tela-${{ matrix.nome }}
+          path: tela.png

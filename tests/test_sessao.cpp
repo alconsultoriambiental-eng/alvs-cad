@@ -1,0 +1,134 @@
+// Linha de comando de ponta a ponta, sem interface: o que a pessoa digita e clica, e o que fica no desenho.
+
+#include "alvs/comandos/sessao.hpp"
+#include "teste.hpp"
+
+using namespace alvs;
+using namespace alvs::cmd;
+
+namespace {
+bool contem(const std::vector<std::string>& msgs, const std::string& trecho) {
+  for (const auto& m : msgs)
+    if (m.find(trecho) != std::string::npos) return true;
+  return false;
+}
+}  // namespace
+
+TESTE("Sessão: L desenha segmentos, Enter conclui e Enter vazio repete o comando") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("L");
+  VERIFICA(s.aviso() == "Primeiro ponto:");
+  s.texto("0 0");
+  s.texto("@10 0");
+  s.ponto({10, 10});
+  s.texto("");
+  VERIFICA(d.tamanho() == 2);
+  VERIFICA(!s.emComando());
+  s.texto("");  // repete o último comando
+  VERIFICA(s.comandoAtual() == "linha");
+  s.cancelar();
+  VERIFICA(contem(s.consumirMensagens(), "Cancelado"));
+}
+
+TESTE("Sessão: L com Fechar volta ao primeiro ponto; U desfaz um segmento por vez") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("linha");
+  for (const char* p : {"0,0", "@100<90", "@100<0"}) s.texto(p);
+  s.texto("F");
+  VERIFICA(d.tamanho() == 3);
+  s.texto("U");
+  VERIFICA(d.tamanho() == 2);
+  VERIFICA(contem(s.consumirMensagens(), "Desfeito: Linha"));
+  s.texto("REDO");
+  VERIFICA(d.tamanho() == 3);
+}
+
+TESTE("Sessão: PL por memorial (distância e rumo) cria polilinha fechada com a área certa") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("PL");
+  s.texto("500000 9400000");
+  s.texto("@100<N 0° E");
+  s.texto("@50<90");
+  s.texto("@100<S 0° E");
+  s.texto("C");
+  VERIFICA(d.tamanho() == 1);
+  const auto& pl = std::get<doc::Polilinha>(d.entidades()[0].g);
+  VERIFICA(pl.fechada && pl.v.size() == 4);
+  VERIFICA(contem(s.consumirMensagens(), "área 5.000,000"));
+}
+
+TESTE("Sessão: C por centro e raio digitado; DI e AA relatam medidas") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("C");
+  s.texto("0 0");
+  s.texto("2,5");
+  VERIFICA(d.tamanho() == 1);
+  PERTO(std::get<doc::Circulo>(d.entidades()[0].g).r, 2.5, 1e-12);
+  s.consumirMensagens();
+  s.texto("DI");
+  s.texto("0 0");
+  s.texto("30 40");
+  auto m = s.consumirMensagens();
+  VERIFICA(contem(m, "Distância 50,000"));
+  VERIFICA(contem(m, "ΔX 30,000"));
+  s.texto("AA");
+  for (const char* p : {"0 0", "10 0", "10 10", "0 10"}) s.texto(p);
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "Área 100,000   Perímetro 40,000"));
+  VERIFICA(d.tamanho() == 1);  // medir não desenha nada
+}
+
+TESTE("Sessão: ID mostra latitude e longitude quando o fuso é conhecido") {
+  doc::Documento d;
+  Sessao s(d);
+  s.fuso = 23;
+  s.texto("ID");
+  s.texto("500000 9400000");
+  auto m = s.consumirMensagens();
+  VERIFICA(contem(m, "X (Este) 500.000,000"));
+  VERIFICA(contem(m, "Latitude -5°25'"));
+}
+
+TESTE("Sessão: ORTHO alinha o ponto; comandos de vista e arquivo viram pedidos para a interface") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("ORTHO");
+  VERIFICA(s.orto);
+  s.texto("L");
+  s.texto("0 0");
+  s.ponto({10, 2});
+  s.texto("");
+  PERTO(std::get<doc::Linha>(d.entidades()[0].g).b.y, 0, 0);
+  s.texto("Z E");
+  s.texto("OPEN");
+  s.texto("SAVE");
+  auto p = s.consumirPedidos();
+  VERIFICA(p.size() == 3 && p[0] == Pedido::ZoomExtensao && p[1] == Pedido::Abrir && p[2] == Pedido::Salvar);
+}
+
+TESTE("Sessão: erros de digitação não alteram o desenho") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("XYZ");
+  VERIFICA(contem(s.consumirMensagens(), "Comando desconhecido"));
+  s.texto("L");
+  s.texto("abc 5");
+  VERIFICA(contem(s.consumirMensagens(), "Número inválido"));
+  s.texto("abc");
+  VERIFICA(contem(s.consumirMensagens(), "Digite dois valores"));
+  s.texto("@5<90");
+  VERIFICA(contem(s.consumirMensagens(), "ponto anterior"));
+  VERIFICA(d.tamanho() == 0);
+  VERIFICA(s.emComando());
+}
+
+TESTE("Formato brasileiro de números") {
+  VERIFICA(nf(1234567.891, 3) == "1.234.567,891");
+  VERIFICA(nf(-12.5, 1) == "-12,5");
+  VERIFICA(nf(0.0004, 3) == "0,000");
+  VERIFICA(nf(100, 0) == "100");
+}
