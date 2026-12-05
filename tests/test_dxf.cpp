@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <sstream>
 
 #include "alvs/arquivos/dxf.hpp"
@@ -87,7 +88,7 @@ TESTE("DXF: gravar em R12 e ler de volta mantém geometria, camadas e acentos") 
 TESTE("DXF: tipos não suportados são contados, \\U+ e %%d são decodificados") {
   const char* s =
       "0\nSECTION\n2\nENTITIES\n"
-      "0\nSPLINE\n8\n0\n70\n8\n"
+      "0\nHATCH\n8\n0\n70\n1\n"
       "0\nTEXT\n8\nCOTAS\n10\n0\n20\n0\n40\n1\n1\n45%%d \\U+00E1rea\n"
       "0\nMTEXT\n8\n0\n10\n1\n20\n1\n40\n2\n3\nPrimeira\n1\n\\PSegunda {\\fArial|b0;linha}\n"
       "0\nENDSEC\n0\nEOF\n";
@@ -95,7 +96,7 @@ TESTE("DXF: tipos não suportados são contados, \\U+ e %%d são decodificados")
   auto r = dxf::ler(s, d);
   VERIFICA(r.ok);
   VERIFICA(r.lidas == 2);
-  VERIFICA(r.ignorados["SPLINE"] == 1);
+  VERIFICA(r.ignorados["HATCH"] == 1);
   bool achouTexto = false, achouMtext = false;
   for (const auto& e : d.entidades()) {
     auto t = std::get_if<doc::Texto>(&e.g);
@@ -227,4 +228,32 @@ TESTE("DXF com blocos (feito pelo ezdxf): INSERT, aninhado, MINSERT, escala dife
   VERIFICA(aninhado);
   VERIFICA(placa);
   VERIFICA(atributo);
+}
+
+TESTE("DXF com ELLIPSE e SPLINE (feito pelo ezdxf) vira polilinhas com a mesma extensão") {
+  doc::Documento d;
+  const auto r = dxf::lerArquivo(std::string(ALVS_DADOS_TESTE) + "/curvas.dxf", d);
+  VERIFICA(r.ok && r.ignorados.empty());
+  VERIFICA(r.lidas == 5 && contar<doc::Polilinha>(d) == 5);
+  // Extensões calculadas pelo ezdxf (bbox exato das curvas), na ordem do arquivo.
+  const double gabarito[5][4] = {{3.9163, 1.3941, 16.0837, 8.6059},
+                                 {39.0, -4.0, 40.0, 4.0},
+                                 {0.0, 14.9978, 25.0, 31.1517},
+                                 {50.0, 20.0, 70.0, 24.1421},
+                                 {80.0, 0.0, 90.0, 5.0}};
+  size_t k = 0;
+  for (const auto& e : d.entidades()) {
+    if (k >= 5) break;
+    const geo::Caixa cx = doc::caixa(e.g);
+    PERTO(cx.min.x, gabarito[k][0], 5e-3);
+    PERTO(cx.min.y, gabarito[k][1], 5e-3);
+    PERTO(cx.max.x, gabarito[k][2], 5e-3);
+    PERTO(cx.max.y, gabarito[k][3], 5e-3);
+    ++k;
+  }
+  // A elipse inteira fecha; a meia elipse não.
+  VERIFICA(std::get<doc::Polilinha>(d.entidades()[0].g).fechada);
+  VERIFICA(!std::get<doc::Polilinha>(d.entidades()[1].g).fechada);
+  // O arco racional (pesos 1, √½, 1) é um arco de círculo exato: todos os pontos a 10√2 de (60, 10).
+  for (const auto& q : std::get<doc::Polilinha>(d.entidades()[3].g).v) PERTO(geo::distancia(q, {60, 10}), 10 * std::sqrt(2.0), 1e-9);
 }

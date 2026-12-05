@@ -4,7 +4,7 @@
 //
 // Lidos: LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE/VERTEX/SEQEND (2D e 3D), TEXT, MTEXT, IMAGE (com o
 // arquivo do IMAGEDEF, como imagem de fundo), INSERT e MINSERT (o bloco é explodido em objetos soltos, com escala,
-// giro e blocos aninhados; ATTRIB vira texto) e a tabela de camadas.
+// giro e blocos aninhados; ATTRIB vira texto), ELLIPSE e SPLINE (como polilinhas finas) e a tabela de camadas.
 // Os demais tipos são contados em `ignorados`, para o usuário saber o que ficou de fora.
 
 #include <map>
