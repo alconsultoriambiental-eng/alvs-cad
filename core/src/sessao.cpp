@@ -246,6 +246,26 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   if (id == "exportar") { pedir(Pedido::Exportar); return; }
   if (id == "imagem") { pedir(Pedido::InserirImagem); return; }
   if (id == "importar") { pedir(Pedido::Importar); return; }
+  if (id == "exportargis") { pedir(Pedido::ExportarGis); return; }
+  if (id == "fuso") {
+    std::string a;
+    for (const auto& x : args) a += x;
+    if (a.empty()) {
+      if (fuso) escrever("Fuso UTM do desenho: " + std::to_string(*fuso) + (hemisferio == geodesia::Hemisferio::Sul ? "S" : "N") + " (SIRGAS 2000).");
+      else escrever("O desenho ainda não tem fuso UTM. Defina com FUSO e o número, por exemplo FUSO 23S.");
+      return;
+    }
+    char h = 'S';
+    if (!a.empty() && (a.back() == 'S' || a.back() == 'N')) { h = a.back(); a.pop_back(); }
+    long long n = 0;
+    if (!texto::lerInt(a, n) || n < 1 || n > 60) { escrever("Fuso inválido: use de 1 a 60, com S ou N (ex.: FUSO 23S)."); return; }
+    fuso = int(n);
+    hemisferio = h == 'N' ? geodesia::Hemisferio::Norte : geodesia::Hemisferio::Sul;
+    const auto epsg = geodesia::epsgSirgas(*fuso, hemisferio);
+    escrever("Fuso UTM " + std::to_string(*fuso) + h + " (meridiano central " + nf(geodesia::meridianoCentral(*fuso), 0) + "°" +
+             (epsg ? ", EPSG " + std::to_string(*epsg) : "") + ").");
+    return;
+  }
   if (id == "aderir") { aderencia = !aderencia; escrever(std::string("Aderência ") + (aderencia ? "ligada." : "desligada.")); return; }
   if (id == "orto") { orto = !orto; escrever(std::string("Modo ortogonal ") + (orto ? "ligado." : "desligado.")); return; }
   if (id == "ajuda") {

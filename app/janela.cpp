@@ -18,6 +18,7 @@
 #include <QVBoxLayout>
 
 #include "alvs/arquivos/dxf.hpp"
+#include "alvs/gis/exportar.hpp"
 #include "alvs/gis/importar.hpp"
 #include "dialogo_exportar.hpp"
 #include "exportar.hpp"
@@ -103,6 +104,7 @@ void Janela::montarMenus() {
   arquivo->addAction("&Salvar como DXF…", QKeySequence::Save, this, [this] { salvarComo(); });
   arquivo->addAction("Inserir &imagem de fundo…", this, [this] { escolherImagem(); });
   arquivo->addAction("Importar &GIS (Shapefile, GeoJSON, KML)…", this, [this] { escolherGis(); });
+  arquivo->addAction("Exportar GIS (Shapefile, GeoJSON, KML)…", this, [this] { escolherExportarGis(); });
   arquivo->addAction("&Exportar PDF, SVG ou PNG…", QKeySequence::Print, this, [this] { exportar(); });
   arquivo->addSeparator();
   arquivo->addAction("Sai&r", QKeySequence::Quit, this, [this] { close(); });
@@ -150,6 +152,7 @@ void Janela::depoisDoComando() {
       case cmd::Pedido::Exportar: exportar(); break;
       case cmd::Pedido::InserirImagem: escolherImagem(); break;
       case cmd::Pedido::Importar: escolherGis(); break;
+      case cmd::Pedido::ExportarGis: escolherExportarGis(); break;
     }
   }
   aviso_->setText(QString::fromStdString(sessao_.aviso()));
@@ -378,5 +381,33 @@ bool Janela::importarGis(const QString& caminho) {
   }
   for (const auto& a : r.avisos) escrever("Aviso: " + QString::fromStdString(a));
   escrever("Use LI (listar) para ver os atributos dos objetos selecionados.");
+  return true;
+}
+
+void Janela::escolherExportarGis() {
+  QString filtro;
+  const QString sugestao = arquivo_.isEmpty() ? "desenho.shp" : QFileInfo(arquivo_).path() + "/" + QFileInfo(arquivo_).completeBaseName() + ".shp";
+  QString c = QFileDialog::getSaveFileName(this, "Exportar GIS", sugestao, "Shapefile (*.shp);;GeoJSON (*.geojson);;KML (*.kml)", &filtro);
+  if (c.isEmpty()) return;
+  const QString ext = filtro.startsWith("GeoJSON") ? "geojson" : (filtro.startsWith("KML") ? "kml" : "shp");
+  if (QFileInfo(c).suffix().isEmpty()) c += "." + ext;
+  exportarGis(c);
+  depoisDoComando();
+}
+
+bool Janela::exportarGis(const QString& caminho) {
+  gis::OpcoesExportacao o;
+  o.fuso = sessao_.fuso;
+  o.hemisferio = sessao_.hemisferio;
+  o.ids = sessao_.selecao();
+  const auto r = gis::exportarArquivo(caminho.toStdString(), doc_, o);
+  if (!r.ok) {
+    escrever("Não foi possível exportar: " + QString::fromStdString(r.erro));
+    return false;
+  }
+  escrever(QString("Exportados %1 objetos%2 em %3 arquivo(s):").arg(r.gravados).arg(o.ids.empty() ? "" : " selecionados").arg(r.arquivos.size()));
+  for (const auto& a : r.arquivos) escrever("  " + QString::fromStdString(a));
+  if (r.ignorados) escrever(QString("  %1 objetos sem geometria exportável ficaram de fora.").arg(r.ignorados));
+  for (const auto& a : r.avisos) escrever("Aviso: " + QString::fromStdString(a));
   return true;
 }

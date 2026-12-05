@@ -41,6 +41,9 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   com buracos, com Z), GeoJSON (RFC 7946, todos os tipos de geometria) e KML (Placemark, MultiGeometry,
   ExtendedData). Latitude e longitude viram UTM SIRGAS 2000 no fuso dos dados (ou no fuso do desenho);
   cada arquivo vira uma camada e cada objeto guarda os atributos da feição, que o comando LI mostra.
+- **Exportar GIS** (comando EXPGIS): Shapefile (um conjunto por tipo de geometria, com .prj do SIRGAS 2000
+  UTM e atributos em UTF-8), GeoJSON e KML (em longitude e latitude), dos selecionados ou de tudo.
+  O comando FUSO define o fuso UTM do desenho (ex.: FUSO 23S).
 
 ## Desempenho medido (Portão 1)
 
@@ -94,7 +97,7 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 
 1. Renderizador em GPU sobre QRhi.
 2. Mais edição: aparar, estender, concordar (FILLET), chanfro, alças nos objetos selecionados.
-3. Formatos: KMZ, GeoPackage, BigTIFF, ECW e mapas online; exportar Shapefile, GeoJSON e KML;
+3. Formatos: KMZ, GeoPackage, BigTIFF, ECW e mapas online;
    gravar a imagem de fundo no DXF (IMAGE); DWG pelo ODA (ver o plano).
 4. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
 5. Empacotar o ALVS Infra 0.3 como instalável para uso imediato enquanto o núcleo cresce.

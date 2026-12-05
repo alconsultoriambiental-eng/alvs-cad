@@ -74,6 +74,8 @@ const std::vector<Comando>& comandos() {
       {"imagem", {"IMAGEM", "IMAGE", "IMAGEATTACH", "ANEXAR"}, "Inserir imagem de fundo: TIFF, GeoTIFF, PNG ou JPG (com .tfw/.jgw)"},
       {"importar", {"IMPORTAR", "IMPORT", "GIS"}, "Importar Shapefile, GeoJSON ou KML (lat/long vira UTM SIRGAS 2000)"},
       {"listar", {"LI", "LIST", "LISTAR", "PROPRIEDADES"}, "Mostrar tipo, camada, medidas e atributos dos objetos selecionados"},
+      {"exportargis", {"EXPORTARGIS", "EXPGIS", "SHP", "GEOJSON", "KML"}, "Exportar para Shapefile, GeoJSON ou KML (selecionados ou tudo)"},
+      {"fuso", {"FUSO", "ZONA", "UTM"}, "Ver ou definir o fuso UTM do desenho (ex.: FUSO 23S)"},
       {"aderir", {"OS", "OSNAP", "ADERIR"}, "Ligar ou desligar a aderência a extremos e centros (F3)"},
       {"orto", {"ORTHO", "ORTO"}, "Ligar ou desligar o modo ortogonal (F8)"},
       {"ajuda", {"?", "HELP", "AJUDA"}, "Mostrar a lista de comandos"},
