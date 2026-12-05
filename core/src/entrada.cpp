@@ -1,5 +1,6 @@
 #include "alvs/comandos/entrada.hpp"
 
+#include <cctype>
 #include <cmath>
 #include <limits>
 #include <regex>
@@ -59,6 +60,7 @@ const std::vector<Comando>& comandos() {
       {"elipse", {"EL", "ELLIPSE", "ELIPSE"}, "Elipse: centro, fim do primeiro eixo e o outro semieixo (número ou ponto)"},
       {"poligono", {"POL", "POLYGON", "POLIGONO"}, "Polígono regular inscrito: centro e um vértice (POLIGONO lados)"},
       {"carimbo", {"CARIMBO", "FOLHA", "MOLDURA", "LEGENDA", "TITLEBLOCK"}, "Folha ABNT (A0 a A4) com margens da NBR 10068 e carimbo, na escala 1:N, a partir do canto inferior esquerdo (CARIMBO A3 1000)"},
+      {"pontogeo", {"PONTOGEO", "LATLON", "GEOPONTO"}, "Ponto pela latitude e longitude (graus decimais ou graus, minutos e segundos), convertido para UTM no fuso do desenho"},
       {"ponto", {"PO", "POINT", "PONTO"}, "Ponto de levantamento clicado ou digitado (x y ou x y z), numerado P1, P2... (PONTO cota)"},
       {"norte", {"NORTE", "NM", "NQ", "NORTH", "ROSA"}, "Seta do norte da quadrícula no ponto clicado, no tamanho da escala da folha (NORTE escala)"},
       {"escalagrafica", {"ESCALAGRAFICA", "EG", "BARRAESCALA", "SCALEBAR"}, "Escala gráfica (barra de 10 cm no papel) no ponto clicado (ESCALAGRAFICA escala)"},
@@ -177,6 +179,53 @@ std::optional<ComandoDigitado> resolverComando(std::string_view texto) {
     }
   }
   return std::nullopt;
+}
+
+std::optional<std::pair<double, double>> lerLatLon(std::string_view entrada) {
+  // Símbolos de grau, minuto e segundo viram espaço; as letras de hemisfério fecham cada coordenada.
+  std::string t(entrada);
+  for (const char* sim : {"\xC2\xBA", "\xC2\xB0", "\xE2\x80\xB2", "\xE2\x80\xB3"}) trocarTodos(t, sim, " ");
+  for (char& c : t) if (c == '\'' || c == '"' || c == ';' || c == '\t') c = ' ';
+  std::vector<std::string> pedacos;
+  std::string atual;
+  auto fechar = [&] { if (!atual.empty()) pedacos.push_back(atual), atual.clear(); };
+  for (char c : t) {
+    const char u = char(std::toupper(static_cast<unsigned char>(c)));
+    if (c == ' ') fechar();
+    else if (u == 'N' || u == 'S' || u == 'E' || u == 'W' || u == 'L' || u == 'O') { fechar(); pedacos.push_back(std::string(1, u)); }
+    else atual += c;
+  }
+  fechar();
+  std::optional<double> latL, lonL;  // valores fechados por letra
+  std::vector<double> numeros;
+  for (const auto& p : pedacos) {
+    if (p.size() == 1 && std::string("NSEWLO").find(p[0]) != std::string::npos) {
+      if (numeros.empty() || numeros.size() > 3) return std::nullopt;
+      double v = 0, f = 1;
+      for (double n : numeros) { if (!(n >= 0)) return std::nullopt; v += n / f; f *= 60; }
+      if (p[0] == 'S' || p[0] == 'W' || p[0] == 'O') v = -v;
+      auto& alvo = (p[0] == 'N' || p[0] == 'S') ? latL : lonL;  // N e S marcam a latitude; as outras, a longitude
+      if (alvo) return std::nullopt;
+      alvo = v;
+      numeros.clear();
+      continue;
+    }
+    const double n = numeroDigitado(p);
+    if (!std::isfinite(n)) return std::nullopt;
+    numeros.push_back(n);
+  }
+  double lat, lon;
+  if (latL || lonL) {
+    if (!latL || !lonL || !numeros.empty()) return std::nullopt;
+    lat = *latL;
+    lon = *lonL;
+  } else {
+    if (numeros.size() != 2) return std::nullopt;
+    lat = numeros[0];
+    lon = numeros[1];
+  }
+  if (std::abs(lat) > 90 || std::abs(lon) > 180) return std::nullopt;
+  return std::pair{lat, lon};
 }
 
 double numeroDigitado(std::string_view entrada) {

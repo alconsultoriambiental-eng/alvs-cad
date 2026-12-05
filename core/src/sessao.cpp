@@ -130,6 +130,8 @@ std::string Sessao::aviso() const {
   if (atual_ == "poligono" && poligonoModo_ == 1) return n == 0 ? "Centro do pol\xC3\xADgono circunscrito de " + std::to_string(poligonoLados) + " lados:" : "Meio de um lado (ou raio do c\xC3\xADrculo inscrito):";
   if (atual_ == "poligono") return n == 0 ? "Centro do polígono de " + std::to_string(poligonoLados) + " lados ou [C = circunscrito, L = pelo lado]:" : "Vértice (ou raio):";
   if (atual_ == "carimbo") return "Canto inferior esquerdo da folha " + folhaFormato + " em 1:" + nf(folhaEscala, 0) + ":";
+  if (atual_ == "pontogeo")
+    return "Latitude e longitude (ex.: -15,7801 -47,9292 ou 15\xC2\xB0" "46'48\"S 47\xC2\xB0" "55'45\"W; Enter conclui):";
   if (atual_ == "ponto") return "Ponto (clique, x y ou x y z; cota " + nf(pontoCota, 3) + "; Enter conclui):";
   if (atual_ == "norte") return "Ponto da seta do norte (escala 1:" + nf(folhaEscala, 0) + "):";
   if (atual_ == "escalagrafica") return "Canto inferior esquerdo da escala gráfica (1:" + nf(folhaEscala, 0) + "):";
@@ -413,6 +415,19 @@ void Sessao::texto(const std::string& entrada) {
       escrever("Texto trocado.");
     }
     textoEditado_.reset();  // pode clicar no próximo
+    return;
+  }
+  if (atual_ == "pontogeo") {
+    if (s.empty()) { encerrar(); return; }
+    const auto ll = lerLatLon(s);
+    if (!ll) { escrever("N\xC3\xA3o entendi a latitude e longitude. Ex.: -15,7801 -47,9292 ou 15 46 48 S 47 55 45 W."); return; }
+    // Sem fuso definido no desenho, usa o fuso da longitude e o hemisfério da latitude.
+    const int f = fuso ? *fuso : geodesia::fusoDe(ll->second);
+    const auto h = fuso ? hemisferio : (ll->first < 0 ? geodesia::Hemisferio::Sul : geodesia::Hemisferio::Norte);
+    const auto u = geodesia::geoParaUtm(ll->first, ll->second, f, h);
+    escrever("Latitude " + geo::gms(ll->first, 2) + "   Longitude " + geo::gms(ll->second, 2) + "  \xE2\x86\x92  E " + nf(u.e, 3) + "   N " + nf(u.n, 3) +
+             " (fuso " + std::to_string(f) + (h == geodesia::Hemisferio::Sul ? " S" : " N") + (fuso ? ")" : "; use FUSO para fixar o do desenho)"));
+    criarPonto({u.e, u.n}, pontoCota);
     return;
   }
   if (atual_ == "ponto") {

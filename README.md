@@ -76,6 +76,9 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     linhas importadas de GIS ou GPS com milhares de pontos; a linha nova não se afasta da original mais que a tolerância.
   - Dividir área (DIVIDIRAREA m²): selecione o lote, Enter, dê a direção do corte (dois pontos) e clique do lado que
     fica com a área pedida; o lote vira dois, cortado por uma reta paralela à direção (desmembramento).
+  - Ponto por latitude e longitude (PONTOGEO/LATLON): digite em graus decimais (-15,7801 -47,9292) ou em graus,
+    minutos e segundos com o hemisfério (15°46'48"S 47°55'45"W); o ponto entra em UTM (SIRGAS 2000) no fuso do
+    desenho, ou no fuso da longitude se o desenho ainda não tem um.
   - Centroide (CENTROIDE/CENTROID): um ponto no centro de gravidade de cada contorno fechado selecionado (lote,
     gleba, círculo), com as coordenadas na linha de comando.
   - Elevação (ELEVACAO cota): dá a cota (Z) aos pontos, linhas e polilinhas selecionados, por exemplo às curvas de

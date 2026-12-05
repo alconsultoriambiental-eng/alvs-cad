@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "alvs/comandos/entrada.hpp"
 #include "alvs/comandos/sessao.hpp"
 #include "alvs/documento/hachura.hpp"
 #include "alvs/documento/operacoes.hpp"
@@ -543,6 +544,41 @@ TESTE("Sess\xC3\xA3o: COPIARCAMADA copia os selecionados para outra camada, cria
   VERIFICA(contem(s.consumirMensagens(), "1 objeto copiado para a camada \xC3\x81rea de APP."));
   d.desfazer();
   VERIFICA(d.entidades().size() == 4);
+}
+
+TESTE("lerLatLon: graus decimais e graus, minutos e segundos com hemisf\xC3\xA9rio") {
+  auto a = lerLatLon("-15,7801 -47,9292");
+  VERIFICA(a.has_value());
+  if (a) { PERTO(a->first, -15.7801, 1e-12); PERTO(a->second, -47.9292, 1e-12); }
+  auto b = lerLatLon("15\xC2\xB0" "46'48\"S 47\xC2\xB0" "55'45\"W");
+  VERIFICA(b.has_value());
+  if (b) { PERTO(b->first, -(15 + 46 / 60.0 + 48 / 3600.0), 1e-12); PERTO(b->second, -(47 + 55 / 60.0 + 45 / 3600.0), 1e-12); }
+  auto c = lerLatLon("47 55 45 O 15 46 48 S");  // longitude primeiro, O = oeste
+  VERIFICA(c && std::abs(c->first + 15.78) < 0.01 && std::abs(c->second + 47.929) < 0.01);
+  VERIFICA(!lerLatLon("abc"));
+  VERIFICA(!lerLatLon("-15,78"));
+  VERIFICA(!lerLatLon("95 10"));          // latitude fora de -90 a 90
+  VERIFICA(!lerLatLon("15 46 S 16 10 S"));  // duas latitudes
+}
+
+TESTE("Sess\xC3\xA3o: PONTOGEO cria o ponto em UTM no fuso do desenho") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("FUSO 23");
+  s.texto("PONTOGEO");
+  s.texto("-15,7801 -47,9292");
+  s.texto("");
+  VERIFICA(d.entidades().size() == 1);
+  if (d.entidades().empty()) return;
+  const auto* p = std::get_if<doc::Ponto>(&d.entidades()[0].g);
+  VERIFICA(p);
+  const auto u = geodesia::geoParaUtm(-15.7801, -47.9292, 23, geodesia::Hemisferio::Sul);
+  if (p) { PERTO(p->p.x, u.e, 1e-6); PERTO(p->p.y, u.n, 1e-6); }
+  // Brasília fica perto de E 186 000, N 8 253 000 no fuso 23 S.
+  if (p) VERIFICA(std::abs(p->p.x - 186000) < 2000 && std::abs(p->p.y - 8253000) < 3000);
+  s.texto("PONTOGEO");
+  s.texto("isso n\xC3\xA3o");
+  VERIFICA(contem(s.consumirMensagens(), "N\xC3\xA3o entendi a latitude"));
 }
 
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {

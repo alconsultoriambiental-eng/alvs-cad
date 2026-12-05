@@ -38,6 +38,10 @@ double numeroDigitado(std::string_view s);
 /// segundos ("94°16'17\"", "94d16'17\"") ou de rumo ("N 85°43' E", "85°43' SE", "S 10° O"). NaN se inválido.
 double interpretarAngulo(std::string_view s);
 
+/// Latitude e longitude digitadas, em graus decimais ("-15,7801 -47,9292") ou em graus, minutos e segundos com
+/// a letra do hemisfério ("15°46'48\"S 47°55'45\"W"; L ou E = leste, O ou W = oeste). Devolve {lat, lon} ou nullopt.
+std::optional<std::pair<double, double>> lerLatLon(std::string_view s);
+
 struct PontoDigitado {
   bool ok = false;
   geo::Vec2 p;
