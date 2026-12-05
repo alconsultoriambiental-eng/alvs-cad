@@ -542,10 +542,11 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!(d > 0)) { escrever("Use MEDIR distância. Ex.: MEDIR 20 (um ponto a cada 20 m, como estacas)."); return; }
     medirDistancia = d;
   }
-  if (id == "tabelapontos") {
+  if (id == "tabelapontos" || id == "quadroareas") {
     tabelaAltura = 0;
     if (args.size() > 1 || (args.size() == 1 && !(numeroDigitado(args[0]) > 0))) {
-      escrever("Use TABELAPONTOS [altura do texto]. Ex.: TABELAPONTOS 1,5");
+      escrever(id == "tabelapontos" ? "Use TABELAPONTOS [altura do texto]. Ex.: TABELAPONTOS 1,5"
+                                    : "Use QUADROAREAS [altura do texto]. Ex.: QUADROAREAS 2");
       return;
     }
     if (args.size() == 1) tabelaAltura = numeroDigitado(args[0]);
@@ -941,7 +942,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1019,6 +1020,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "memorial") { gerarMemorial(); return; }
   if (atual_ == "rotulos") { rotularPontos(); return; }
   if (atual_ == "tabelapontos") { tabelaPontos(); return; }
+  if (atual_ == "quadroareas") { quadroAreas(); return; }
   if (atual_ == "grade") { gradeCoordenadas(); return; }
   if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume" || atual_ == "perfil" || atual_ == "secoes" || atual_ == "declividade") { gerarSuperficie(); return; }
   if (atual_ == "matriz") {
@@ -2055,19 +2057,9 @@ void Sessao::gradeCoordenadas() {
   encerrar();
 }
 
-void Sessao::tabelaPontos() {
-  std::vector<doc::Id> ids(selecao_.begin(), selecao_.end());
-  const auto pts = levantamento::pontosDoDesenho(doc_, ids);
-  if (pts.empty()) { escrever("Nenhum ponto na seleção: TABELAPONTOS lista pontos (importe com IMPORTAR um .csv de pontos)."); encerrar(); return; }
-  geo::Caixa cx;
-  for (doc::Id id : selecao_)
-    if (const auto* e = doc_.procurar(id)) cx.incluir(doc::caixa(e->g));
-  double h = tabelaAltura;
-  if (!(h > 0)) h = std::max(std::max(cx.max.x - cx.min.x, cx.max.y - cx.min.y) / 150, 0.1);
+void Sessao::desenharTabela(const std::string& titulo, const std::string& camada, const std::vector<std::string>& cab,
+                            const std::vector<std::vector<std::string>>& linhas, double h, geo::Vec2 o) {
   // Larguras das colunas em alturas de texto (≈ 0,8 h por caractere), pelo texto mais longo de cada uma.
-  const std::vector<std::string> cab{"PONTO", "E (m)", "N (m)", "COTA (m)", "DESCRIÇÃO"};
-  std::vector<std::vector<std::string>> linhas;
-  for (const auto& p : pts) linhas.push_back({p.id, nf(p.e, 3), nf(p.n, 3), nf(p.z, 3), p.descricao});
   auto tam = [](const std::string& t) {
     size_t n = 0;
     for (unsigned char c : t) n += (c & 0xC0) != 0x80;  // conta caracteres UTF-8, não bytes
@@ -2082,17 +2074,14 @@ void Sessao::tabelaPontos() {
   double total = 0;
   for (double w : larg) total += w;
   const double alt = 2 * h;  // altura de cada linha
-  const double folga = 0.1 * std::max(cx.max.x - cx.min.x, cx.max.y - cx.min.y) + 10;
-  const geo::Vec2 o{cx.max.x + folga, cx.max.y};  // canto superior esquerdo
-  doc_.iniciar("Tabela de pontos");
-  if (!doc_.camada("TABELA PONTOS")) doc_.definirCamada(doc::Camada{"TABELA PONTOS", 7});
+  if (!doc_.camada(camada)) doc_.definirCamada(doc::Camada{camada, 7});
   auto add = [&](doc::Geometria g) {
     doc::Entidade e;
-    e.camada = "TABELA PONTOS";
+    e.camada = camada;
     e.g = std::move(g);
     ultimaCriada_ = doc_.adicionar(std::move(e));
   };
-  const size_t nLinhas = linhas.size() + 2;  // título, cabeçalho e os pontos
+  const size_t nLinhas = linhas.size() + 2;  // título, cabeçalho e as linhas
   const double base = o.y - alt * double(nLinhas);
   doc::Polilinha moldura;
   moldura.v = {o, {o.x + total, o.y}, {o.x + total, base}, {o.x, base}};
@@ -2105,7 +2094,7 @@ void Sessao::tabelaPontos() {
     x += larg[c];
     add(doc::Linha{{x, o.y - alt}, {x, base}, 0, 0});
   }
-  add(doc::Texto{{o.x + h, o.y - alt + h * 0.5}, h, 0, "TABELA DE PONTOS (" + std::to_string(pts.size()) + ")"});
+  add(doc::Texto{{o.x + h, o.y - alt + h * 0.5}, h, 0, titulo});
   auto linha = [&](size_t i, const std::vector<std::string>& cel) {
     double xc = o.x;
     for (size_t c = 0; c < cel.size(); ++c) {
@@ -2115,9 +2104,76 @@ void Sessao::tabelaPontos() {
   };
   linha(1, cab);
   for (size_t k = 0; k < linhas.size(); ++k) linha(k + 2, linhas[k]);
+}
+
+void Sessao::tabelaPontos() {
+  std::vector<doc::Id> ids(selecao_.begin(), selecao_.end());
+  const auto pts = levantamento::pontosDoDesenho(doc_, ids);
+  if (pts.empty()) { escrever("Nenhum ponto na seleção: TABELAPONTOS lista pontos (importe com IMPORTAR um .csv de pontos)."); encerrar(); return; }
+  geo::Caixa cx;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id)) cx.incluir(doc::caixa(e->g));
+  double h = tabelaAltura;
+  if (!(h > 0)) h = std::max(std::max(cx.max.x - cx.min.x, cx.max.y - cx.min.y) / 150, 0.1);
+  std::vector<std::vector<std::string>> linhas;
+  for (const auto& p : pts) linhas.push_back({p.id, nf(p.e, 3), nf(p.n, 3), nf(p.z, 3), p.descricao});
+  const double folga = 0.1 * std::max(cx.max.x - cx.min.x, cx.max.y - cx.min.y) + 10;
+  doc_.iniciar("Tabela de pontos");
+  desenharTabela("TABELA DE PONTOS (" + std::to_string(pts.size()) + ")", "TABELA PONTOS",
+                 {"PONTO", "E (m)", "N (m)", "COTA (m)", "DESCRIÇÃO"}, linhas, h, {cx.max.x + folga, cx.max.y});
   doc_.confirmar();
   escrever("Tabela com " + std::to_string(pts.size()) + " pontos ao lado do desenho (camada TABELA PONTOS, texto de " + nf(h, 2) +
            ").");
+  encerrar();
+}
+
+void Sessao::quadroAreas() {
+  // Contornos fechados da seleção, de cima para baixo e da esquerda para a direita (pelo centroide).
+  struct Lote { std::string nome; double area, perimetro; geo::Vec2 c; std::vector<geo::Vec2> poli; };
+  std::vector<Lote> lotes;
+  geo::Caixa cx;
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e) continue;
+    cx.incluir(doc::caixa(e->g));
+    if (!doc::contornoFechado(e->g)) continue;
+    auto poli = doc::poligonoDe(e->g);
+    lotes.push_back({"", doc::areaDe(e->g), doc::comprimento(e->g), geo::centroide(poli), std::move(poli)});
+  }
+  if (lotes.empty()) { escrever("Selecione contornos fechados (polilinhas fechadas ou círculos) para o quadro de áreas."); encerrar(); return; }
+  std::sort(lotes.begin(), lotes.end(), [](const Lote& a, const Lote& b) {
+    return std::abs(a.c.y - b.c.y) > 1e-9 ? a.c.y > b.c.y : a.c.x < b.c.x;
+  });
+  // Nome: um texto do desenho dentro do contorno (fora das camadas geradas), senão "Área n".
+  for (size_t i = 0; i < lotes.size(); ++i) {
+    auto& l = lotes[i];
+    double menor = 1e300;
+    for (const auto& e : doc_.entidades()) {
+      const auto* t = std::get_if<doc::Texto>(&e.g);
+      if (!t || e.camada == "AREAS" || e.camada == "QUADRO AREAS" || t->conteudo.empty() || !geo::dentro(l.poli, t->p)) continue;
+      const double d = geo::distancia(t->p, l.c);
+      if (d < menor) { menor = d; l.nome = t->conteudo; }
+    }
+    if (l.nome.empty()) l.nome = "\xC3\x81rea " + std::to_string(i + 1);
+  }
+  double soma = 0;
+  std::vector<std::vector<std::string>> linhas;
+  for (const auto& l : lotes) {
+    linhas.push_back({l.nome, nf(l.area, 2), nf(l.area / 10000, 4), nf(l.perimetro, 2)});
+    soma += l.area;
+  }
+  linhas.push_back({"TOTAL", nf(soma, 2), nf(soma / 10000, 4), ""});
+  double h = tabelaAltura;
+  if (!(h > 0)) h = std::max(std::max(cx.max.x - cx.min.x, cx.max.y - cx.min.y) / 150, 0.1);
+  const double folga = 0.1 * std::max(cx.max.x - cx.min.x, cx.max.y - cx.min.y) + 10;
+  doc_.iniciar("Quadro de áreas");
+  desenharTabela("QUADRO DE \xC3\x81REAS (" + std::to_string(lotes.size()) + ")", "QUADRO AREAS",
+                 {"NOME", "\xC3\x81REA (m\xC2\xB2)", "\xC3\x81REA (ha)", "PER\xC3\x8DMETRO (m)"}, linhas, h,
+                 {cx.max.x + folga, cx.max.y});
+  doc_.confirmar();
+  escrever("Quadro com " + std::to_string(lotes.size()) + (lotes.size() == 1 ? " área" : " áreas") + "; total " + nf(soma, 2) + " m² (" +
+           nf(soma / 10000, 4) + " ha), ao lado do desenho (camada QUADRO AREAS).");
+  selecao_.clear();
   encerrar();
 }
 

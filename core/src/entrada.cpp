@@ -69,6 +69,7 @@ const std::vector<Comando>& comandos() {
       {"coordenada", {"ID", "COORDENADA"}, "Ler as coordenadas de um ponto"},
       {"rotcoord", {"RCO", "ROTCOORD", "ROTULOCOORDENADA"}, "Rótulo com as coordenadas E e N de um ponto, com linha de chamada"},
       {"area", {"AA", "AREA"}, "Medir área e perímetro por pontos"},
+      {"quadroareas", {"QAREAS", "QUADROAREAS", "QUADRODEAREAS"}, "Quadro de áreas: nome, área (m² e ha) e perímetro de cada contorno fechado, com o total"},
       {"rotuloarea", {"RAREA", "AREAROTULO", "ROTULOAREA"}, "Escrever área e perímetro no meio de contornos fechados (lotes, glebas)"},
       {"apagar", {"E", "ERASE", "APAGAR"}, "Apagar os objetos selecionados (tecla Delete)"},
       {"mover", {"M", "MOVE", "MOVER"}, "Mover objetos de um ponto base a um segundo ponto"},
