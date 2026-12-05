@@ -367,4 +367,28 @@ std::optional<Canto> chanfrarLinhas(const Linha& a, Vec2 ca, const Linha& b, Vec
   return Canto{refazer(a, vx->aInvertida, vx->fa, p1), refazer(b, vx->bInvertida, vx->fb, p2), Linha{p1, p2}};
 }
 
+std::vector<Vec2> intersecoes(const Geometria& a, const Geometria& b) {
+  bool c1 = false, c2 = false;
+  const auto pa = primitivas(a, c1), pb = primitivas(b, c2);
+  std::vector<Vec2> out;
+  for (const Prim& p : pa)
+    for (const Prim& q : pb)
+      for (const Vec2& x : cruzamentos(p, q))
+        if (arestaContem(p, x) && arestaContem(q, x)) {
+          bool repetido = false;
+          for (const Vec2& y : out) repetido |= geo::quase(x, y, 1e-9);
+          if (!repetido) out.push_back(x);
+        }
+  return out;
+}
+
+std::optional<Vec2> maisProximo(const Geometria& g, Vec2 p) {
+  if (const auto* pt = std::get_if<Ponto>(&g)) return pt->p;
+  if (const auto* t = std::get_if<Texto>(&g)) return t->p;
+  bool ciclico = false;
+  const auto ps = primitivas(g, ciclico);
+  if (ps.empty()) return std::nullopt;
+  return pontoEm(ps, parametroDoClique(ps, p));
+}
+
 }  // namespace alvs::doc

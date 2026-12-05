@@ -252,37 +252,57 @@ void Planta::paintEvent(QPaintEvent*) {
     }
   }
 
-  // Marcador de aderência: quadrado amarelo sobre o ponto notável.
+  // Marcador de aderência em amarelo, com a forma de cada tipo (como no AutoCAD) e o nome ao lado.
   if (cursor_ && aderido_) {
     QPen m(QColor(255, 210, 0));
     m.setWidth(2);
     g.setPen(m);
     g.setBrush(Qt::NoBrush);
     const QPointF t = paraTela(*cursor_);
-    g.drawRect(QRectF(t.x() - 5, t.y() - 5, 10, 10));
+    const double r = 6;
+    using T = doc::TipoAderencia;
+    switch (tipoAderido_) {
+      case T::Extremo: g.drawRect(QRectF(t.x() - r, t.y() - r, 2 * r, 2 * r)); break;
+      case T::Meio: g.drawPolygon(QPolygonF({t + QPointF(0, -r), t + QPointF(r, r * 0.8), t + QPointF(-r, r * 0.8)})); break;
+      case T::Centro: g.drawEllipse(t, r, r); break;
+      case T::Quadrante: g.drawPolygon(QPolygonF({t + QPointF(0, -r), t + QPointF(r, 0), t + QPointF(0, r), t + QPointF(-r, 0)})); break;
+      case T::Intersecao:
+        g.drawLine(t + QPointF(-r, -r), t + QPointF(r, r));
+        g.drawLine(t + QPointF(-r, r), t + QPointF(r, -r));
+        break;
+      case T::Perpendicular:
+        g.drawLine(t + QPointF(-r, r), t + QPointF(r, r));
+        g.drawLine(t + QPointF(-r, r), t + QPointF(-r, -r));
+        g.drawLine(t + QPointF(-r, 0), t + QPointF(0, 0));
+        g.drawLine(t + QPointF(0, 0), t + QPointF(0, r));
+        break;
+      case T::Tangente:
+        g.drawEllipse(t, r * 0.7, r * 0.7);
+        g.drawLine(t + QPointF(-r, -r * 0.7), t + QPointF(r, -r * 0.7));
+        break;
+      case T::Proximo:
+        g.drawPolygon(QPolygonF({t + QPointF(-r, -r), t + QPointF(r, -r), t + QPointF(-r, r), t + QPointF(r, r)}));
+        break;
+      case T::No:
+        g.drawEllipse(t, r, r);
+        g.drawLine(t + QPointF(-r * 0.7, -r * 0.7), t + QPointF(r * 0.7, r * 0.7));
+        g.drawLine(t + QPointF(-r * 0.7, r * 0.7), t + QPointF(r * 0.7, -r * 0.7));
+        break;
+      case T::Insercao:
+        g.drawRect(QRectF(t.x() - r, t.y() - r, r, r));
+        g.drawRect(QRectF(t.x(), t.y(), r, r));
+        break;
+    }
+    g.setPen(QColor(255, 210, 0));
+    g.drawText(t + QPointF(r + 6, r + 14), QString::fromUtf8(doc::nomeAderencia(tipoAderido_)));
   }
 }
 
-std::optional<geo::Vec2> Planta::aderir(QPointF tela) const {
+std::optional<doc::Aderencia> Planta::aderir(QPointF tela) const {
   if (!sessao_.aderencia) return std::nullopt;
-  const geo::Vec2 p = paraDesenho(tela);
-  const double raio = RAIO_ADERENCIA_PX / escala_;
-  geo::Caixa busca;
-  busca.incluir(p - geo::Vec2{raio, raio});
-  busca.incluir(p + geo::Vec2{raio, raio});
-  std::optional<geo::Vec2> melhor;
-  double dMelhor = raio;
-  doc_.naRegiao(busca, [&](const doc::Entidade& e) {
-    for (const auto& q : doc::pontosNotaveis(e.g)) {
-      const double d = geo::distancia(p, q);
-      if (d <= dMelhor) { dMelhor = d; melhor = q; }
-    }
-  });
-  for (const auto& q : sessao_.pontos()) {
-    const double d = geo::distancia(p, q);
-    if (d <= dMelhor) { dMelhor = d; melhor = q; }
-  }
-  return melhor;
+  const auto& pts = sessao_.pontos();
+  const std::optional<geo::Vec2> anterior = pts.empty() ? std::nullopt : std::optional<geo::Vec2>(pts.back());
+  return doc::aderir(doc_, paraDesenho(tela), RAIO_ADERENCIA_PX / escala_, anterior, sessao_.modos, pts);
 }
 
 void Planta::atualizarCursor(QPointF tela) {
@@ -292,8 +312,9 @@ void Planta::atualizarCursor(QPointF tela) {
   if (sessao_.selecionando()) {
     // Escolhendo objetos: o clique vale onde está o mouse, sem aderência nem ortogonal.
   } else if (auto a = aderir(tela)) {
-    p = *a;
+    p = a->p;
     aderido_ = true;
+    tipoAderido_ = a->tipo;
   } else if (sessao_.orto && !sessao_.pontos().empty() && !sessao_.elasticoCircular()) {
     p = cmd::ortogonal(sessao_.pontos().back(), p);
   }

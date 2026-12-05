@@ -39,7 +39,7 @@ class Planta : public QWidget {
  private:
   QPointF paraTela(alvs::geo::Vec2 p) const;
   alvs::geo::Vec2 paraDesenho(QPointF t) const;
-  std::optional<alvs::geo::Vec2> aderir(QPointF tela) const;
+  std::optional<alvs::doc::Aderencia> aderir(QPointF tela) const;
   void atualizarCursor(QPointF tela);
 
   alvs::doc::Documento& doc_;
@@ -50,5 +50,6 @@ class Planta : public QWidget {
   QPointF ultimoMouse_;
   std::optional<alvs::geo::Vec2> cursor_;
   bool aderido_ = false;
+  alvs::doc::TipoAderencia tipoAderido_ = alvs::doc::TipoAderencia::Extremo;
   bool primeiraVez_ = true;
 };

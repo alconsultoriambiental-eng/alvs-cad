@@ -81,7 +81,7 @@ const std::vector<Comando>& comandos() {
       {"listar", {"LI", "LIST", "LISTAR", "PROPRIEDADES"}, "Mostrar tipo, camada, medidas e atributos dos objetos selecionados"},
       {"exportargis", {"EXPORTARGIS", "EXPGIS", "SHP", "GPKG", "GEOJSON", "KML"}, "Exportar para Shapefile, GeoPackage, GeoJSON ou KML (selecionados ou tudo)"},
       {"fuso", {"FUSO", "ZONA", "UTM"}, "Ver ou definir o fuso UTM do desenho (ex.: FUSO 23S)"},
-      {"aderir", {"OS", "OSNAP", "ADERIR"}, "Ligar ou desligar a aderência a extremos e centros (F3)"},
+      {"aderir", {"OS", "OSNAP", "ADERIR"}, "Ligar ou desligar a aderência (F3); OS PER, OS TAN, OS PRO... liga ou desliga cada modo"},
       {"orto", {"ORTHO", "ORTO"}, "Ligar ou desligar o modo ortogonal (F8)"},
       {"ajuda", {"?", "HELP", "AJUDA"}, "Mostrar a lista de comandos"},
   };

@@ -283,7 +283,45 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
              (epsg ? ", EPSG " + std::to_string(*epsg) : "") + ").");
     return;
   }
-  if (id == "aderir") { aderencia = !aderencia; escrever(std::string("Aderência ") + (aderencia ? "ligada." : "desligada.")); return; }
+  if (id == "aderir") {
+    struct Modo { const char* nomes[3]; bool doc::ModosAderencia::*campo; const char* rotulo; };
+    static const Modo lista[] = {
+        {{"EXT", "EXTREMO", "END"}, &doc::ModosAderencia::extremo, "extremo"},
+        {{"MEI", "MEIO", "MID"}, &doc::ModosAderencia::meio, "meio"},
+        {{"CEN", "CENTRO", "CENTER"}, &doc::ModosAderencia::centro, "centro"},
+        {{"QUA", "QUADRANTE", "QUAD"}, &doc::ModosAderencia::quadrante, "quadrante"},
+        {{"INT", "INTERSECAO", "INTERSECTION"}, &doc::ModosAderencia::intersecao, "interseção"},
+        {{"PER", "PERPENDICULAR", "PERP"}, &doc::ModosAderencia::perpendicular, "perpendicular"},
+        {{"TAN", "TANGENTE", "TANGENT"}, &doc::ModosAderencia::tangente, "tangente"},
+        {{"PRO", "PROXIMO", "NEA"}, &doc::ModosAderencia::proximo, "mais próximo"},
+    };
+    auto resumo = [&] {
+      std::string s;
+      for (const auto& m : lista)
+        if (modos.*(m.campo)) s += std::string(s.empty() ? "" : ", ") + m.rotulo;
+      return s.empty() ? std::string("nenhum") : s;
+    };
+    if (args.empty()) {
+      aderencia = !aderencia;
+      escrever(std::string("Aderência ") + (aderencia ? "ligada (" + resumo() + ")." : "desligada."));
+      return;
+    }
+    for (const auto& a : args) {
+      const std::string A = texto::maiusculaSemAcento(a);
+      if (A == "?") continue;
+      bool achou = false;
+      for (const auto& m : lista)
+        for (const char* n : m.nomes)
+          if (!achou && A == n) {
+            modos.*(m.campo) = !(modos.*(m.campo));
+            achou = true;
+          }
+      if (!achou) { escrever("Modo de aderência desconhecido: " + a + ". Use EXT, MEI, CEN, QUA, INT, PER, TAN ou PRO."); return; }
+    }
+    aderencia = true;
+    escrever("Aderência ligada: " + resumo() + ".");
+    return;
+  }
   if (id == "orto") { orto = !orto; escrever(std::string("Modo ortogonal ") + (orto ? "ligado." : "desligado.")); return; }
   if (id == "ajuda") {
     escrever("Comandos:");
