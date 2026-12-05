@@ -2270,3 +2270,30 @@ TESTE("Sess\xC3\xA3o: CAMADAOBJ torna atual a camada do objeto clicado") {
   VERIFICA(s.camadaAtual == "LOTES");
   VERIFICA(d.entidades().size() == 1);
 }
+
+TESTE("Sess\xC3\xA3o: DESLIGARCAMADA e TRAVARCAMADA agem na camada do objeto clicado") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("LA S LOTES");
+  s.texto("L");
+  s.ponto({0, 0});
+  s.ponto({10, 0});
+  s.texto("");
+  s.texto("LA S RUAS");
+  s.texto("L");
+  s.ponto({0, 10});
+  s.ponto({10, 10});
+  s.texto("");
+  s.texto("LA S 0");
+  s.texto("TRAVARCAMADA");
+  s.ponto({5, 10});
+  s.texto("");
+  VERIFICA(d.camada("RUAS") && d.camada("RUAS")->travada);
+  VERIFICA(d.camada("LOTES") && !d.camada("LOTES")->travada);
+  s.texto("DESLIGARCAMADA");
+  s.ponto({5, 0});
+  s.ponto({5, 0});  // já desligada: o clique não acha nada
+  s.texto("");
+  VERIFICA(d.camada("LOTES") && !d.camada("LOTES")->visivel);
+  VERIFICA(d.camada("RUAS") && d.camada("RUAS")->visivel);
+}
