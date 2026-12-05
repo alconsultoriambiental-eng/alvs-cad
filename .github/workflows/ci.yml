@@ -358,6 +358,9 @@ jobs:
           "$APP" --executar "LA S LOTES|L|0 0|10 0||LA S RUAS|L|0 10|10 10||LA S 0|DESLIGARCAMADA|5 0||TRAVARCAMADA|5 10|" --salvar dcam.alvs
           grep -q "$(printf 'CAMADA\tLOTES\t7\t0\t0')" dcam.alvs
           grep -q "$(printf 'CAMADA\tRUAS\t7\t1\t1')" dcam.alvs
+          # Ligar e destravar todas: a camada A, desligada e travada, volta ligada e destravada.
+          "$APP" --executar "LA N A|LA DESL A|LA TRAVA A|LIGARCAMADAS|DESTRAVARCAMADAS" --salvar lon.alvs
+          grep -q "$(printf 'CAMADA\tA\t7\t1\t0')" lon.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

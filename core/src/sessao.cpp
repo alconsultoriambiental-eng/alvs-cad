@@ -713,6 +713,23 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     ultimo_ = id;
     return;
   }
+  if (id == "ligarcamadas" || id == "destravarcamadas") {
+    // LAYON / destravar tudo: liga (ou destrava) todas as camadas de uma vez.
+    const bool ligar = id == "ligarcamadas";
+    std::vector<doc::Camada> mudar;
+    for (const auto& [nome, c] : doc_.camadas())
+      if (ligar ? !c.visivel : c.travada) mudar.push_back(c);
+    for (auto c : mudar) {
+      if (ligar) c.visivel = true;
+      else c.travada = false;
+      doc_.definirCamada(c);
+    }
+    if (ligar) camadasIsoladas_.clear();
+    const size_t n = mudar.size();
+    escrever(n == 0 ? std::string(ligar ? "Todas as camadas j\xC3\xA1 estavam ligadas." : "Nenhuma camada estava travada.")
+                    : std::to_string(n) + (n == 1 ? " camada " : " camadas ") + (ligar ? (n == 1 ? "ligada." : "ligadas.") : (n == 1 ? "destravada." : "destravadas.")));
+    return;
+  }
   if (id == "desisolar") {
     size_t n = 0;
     for (const auto& nome : camadasIsoladas_)
