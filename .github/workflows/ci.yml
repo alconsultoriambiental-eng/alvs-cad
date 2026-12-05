@@ -391,6 +391,9 @@ jobs:
           "$APP" --executar "L|0 0|10 0||COR 1|L|0 5|10 5||SELCOR 1|E" --salvar scor.alvs
           test "$(grep -c '^LINHA' scor.alvs)" = 1
           grep -q "$(printf 'LINHA\t0\t256\t0\t0\t')" scor.alvs
+          # Seleção anterior: depois de mover a linha, E com P apaga a mesma linha.
+          "$APP" --executar "L|0 0|10 0||M|T||0 0|100 0|E|P|" --salvar sp.alvs
+          if grep -q '^LINHA' sp.alvs; then exit 1; fi
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

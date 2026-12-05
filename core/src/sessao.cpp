@@ -263,7 +263,16 @@ void Sessao::texto(const std::string& entrada) {
       else escrever("Não há último objeto desenhado.");
       return;
     }
-    escrever("Clique nos objetos ou abra uma janela; T seleciona todos; Enter conclui.");
+    if (opc == "P" || opc == "ANTERIOR" || opc == "PREVIOUS") {
+      // A seleção usada pelo último comando de edição (só os objetos que ainda existem e podem ser editados).
+      std::vector<doc::Id> ids;
+      for (doc::Id i : selecaoAnterior_)
+        if (const auto* e = doc_.procurar(i); e && editavel(*e)) ids.push_back(i);
+      if (ids.empty()) escrever("N\xC3\xA3o h\xC3\xA1 sele\xC3\xA7\xC3\xA3o anterior.");
+      else acrescentar(ids, "sele\xC3\xA7\xC3\xA3o anterior");
+      return;
+    }
+    escrever("Clique nos objetos ou abra uma janela; T seleciona todos, U o \xC3\xBAltimo, P a sele\xC3\xA7\xC3\xA3o anterior; Enter conclui.");
     return;
   }
   if (etapa_ == Etapa::Matriz) {
@@ -1839,6 +1848,7 @@ void Sessao::selecionarEm(geo::Vec2 p) {
 }
 
 void Sessao::comecarEdicao() {
+  selecaoAnterior_ = selecao_;  // para o P (anterior) da próxima seleção
   if (atual_ == "uniao" || atual_ == "intersecao") { operacaoAreas(atual_); return; }
   if (atual_ == "copiarprop") {
     lotesSobrepor_.assign(selecao_.begin(), selecao_.end());  // destinos
