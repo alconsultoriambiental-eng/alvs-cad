@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <vector>
@@ -187,7 +188,13 @@ struct Leitor {
     ++i;
     size_t n = 0;
     while (!fim() && !(p[i].codigo == 0 && aparar(p[i].valor) == "ENDSEC")) {
-      if (p[i].codigo == 0 && aparar(p[i].valor) == "BLOCK") ++n;
+      if (p[i].codigo == 0 && aparar(p[i].valor) == "BLOCK") {
+        // *Model_Space e *Paper_Space são os espaços do desenho (vazios num DXF 2000+), não blocos de verdade.
+        std::string nome;
+        for (size_t k = i + 1; k < p.size() && p[k].codigo != 0; ++k)
+          if (p[k].codigo == 2) { nome = texto::maiusculaSemAcento(aparar(p[k].valor)); break; }
+        if (nome.rfind("*MODEL_SPACE", 0) != 0 && nome.rfind("*PAPER_SPACE", 0) != 0) ++n;
+      }
       ++i;
     }
     if (n) rel.ignorados["BLOCK (definições)"] += n;
@@ -212,6 +219,7 @@ struct Leitor {
       else if (tipo == "POLYLINE") polyline();
       else if (tipo == "TEXT") textoSimples();
       else if (tipo == "MTEXT") mtext();
+      else if (tipo == "IMAGE") imagem();
       else { rel.ignorados[std::string(tipo)]++; pularAteZero(); }
     }
   }
@@ -333,6 +341,76 @@ struct Leitor {
     guardar(std::move(e));
   }
 
+  // IMAGE: posição pelo canto de baixo à esquerda e pelos vetores de um pixel; o arquivo vem do IMAGEDEF (em OBJECTS).
+  struct ImagemPendente {
+    std::string def;
+    doc::ImagemFundo im;
+  };
+  std::vector<ImagemPendente> imagens;
+  std::map<std::string, std::string> arquivosDef;
+
+  void imagem() {
+    geo::Vec2 p0, u, v;
+    double w = 0, h = 0;
+    int flags = 1;
+    std::string def;
+    lerCampos([&](int c, std::string_view x) {
+      switch (c) {
+        case 10: p0.x = num(x); break;
+        case 20: p0.y = num(x); break;
+        case 11: u.x = num(x); break;
+        case 21: u.y = num(x); break;
+        case 12: v.x = num(x); break;
+        case 22: v.y = num(x); break;
+        case 13: w = num(x); break;
+        case 23: h = num(x); break;
+        case 70: flags = inteiro(x); break;
+        case 340: def = std::string(aparar(x)); break;
+      }
+    });
+    if (w < 1 || h < 1 || def.empty() || std::abs(geo::vetorial(u, v)) < 1e-30) { rel.ignorados["IMAGE (incompleta)"]++; return; }
+    doc::ImagemFundo im;
+    im.largura = int(std::lround(w));
+    im.altura = int(std::lround(h));
+    // terreno(col, lin) = p0 + u·col + v·(altura − lin)
+    im.geo.a = u.x;
+    im.geo.d = u.y;
+    im.geo.b = -v.x;
+    im.geo.e = -v.y;
+    im.geo.c = p0.x + v.x * im.altura;
+    im.geo.f = p0.y + v.y * im.altura;
+    im.visivel = (flags & 1) != 0;
+    imagens.push_back({def, im});
+  }
+
+  void objetos() {
+    ++i;
+    while (!fim() && !(p[i].codigo == 0 && aparar(p[i].valor) == "ENDSEC")) {
+      if (p[i].codigo == 0 && aparar(p[i].valor) == "IMAGEDEF") {
+        std::string h, arq;
+        ++i;
+        while (!fim() && p[i].codigo != 0) {
+          if (p[i].codigo == 5) h = std::string(aparar(p[i].valor));
+          else if (p[i].codigo == 1) arq = texto(aparar(p[i].valor));
+          ++i;
+        }
+        if (!h.empty()) arquivosDef[h] = arq;
+        continue;
+      }
+      ++i;
+    }
+  }
+
+  void concluirImagens() {
+    for (auto& [def, im] : imagens) {
+      const auto it = arquivosDef.find(def);
+      if (it == arquivosDef.end() || it->second.empty()) { rel.ignorados["IMAGE (sem arquivo)"]++; continue; }
+      im.caminho = it->second;
+      d.adicionarImagem(std::move(im));
+      ++rel.imagens;
+    }
+  }
+
   void textoSimples() {
     doc::Texto t;
     auto e = lerCampos([&](int c, std::string_view v) {
@@ -407,7 +485,7 @@ Relatorio ler(std::string_view conteudo, doc::Documento& d) {
   }
   std::vector<Par> pares;
   if (!tokenizar(conteudo, pares, rel.erro)) return rel;
-  Leitor l{pares, d, rel};
+  Leitor l{pares, d, rel, 0, {}, {}};
   while (!l.fim()) {
     if (pares[l.i].codigo == 0 && aparar(pares[l.i].valor) == "SECTION" && l.i + 1 < pares.size() && pares[l.i + 1].codigo == 2) {
       const auto nome = aparar(pares[l.i + 1].valor);
@@ -416,11 +494,13 @@ Relatorio ler(std::string_view conteudo, doc::Documento& d) {
       else if (nome == "TABLES") l.tables();
       else if (nome == "BLOCKS") l.blocos();
       else if (nome == "ENTITIES") l.entidades();
+      else if (nome == "OBJECTS") l.objetos();
       continue;
     }
     if (pares[l.i].codigo == 0 && aparar(pares[l.i].valor) == "EOF") break;
     ++l.i;
   }
+  l.concluirImagens();
   rel.ok = true;
   return rel;
 }
@@ -435,7 +515,19 @@ Relatorio lerArquivo(const std::string& caminho, doc::Documento& d) {
   std::ostringstream ss;
   ss << f.rdbuf();
   const std::string conteudo = ss.str();
-  return ler(conteudo, d);
+  auto r = ler(conteudo, d);
+  // Caminhos de imagem relativos são relativos à pasta do DXF (como no AutoCAD).
+  if (r.ok && !d.imagens().empty()) {
+    namespace fs = std::filesystem;
+    std::vector<doc::ImagemFundo> ims = d.imagens();
+    while (!d.imagens().empty()) d.removerImagem(0);
+    for (auto& im : ims) {
+      fs::path pth = fs::path(im.caminho);
+      if (pth.is_relative()) im.caminho = (fs::path(caminho).parent_path() / pth).lexically_normal().string();
+      d.adicionarImagem(std::move(im));
+    }
+  }
+  return r;
 }
 
 std::string gravarR12(const doc::Documento& d) {
@@ -513,13 +605,305 @@ std::string gravarR12(const doc::Documento& d) {
   return std::move(w.str());
 }
 
-bool gravarArquivo(const std::string& caminho, const doc::Documento& d, std::string* erro) {
+namespace {
+
+/// Handles em hexadecimal, como o DXF pede.
+std::string hx(unsigned h) {
+  char b[16];
+  std::snprintf(b, sizeof b, "%X", h);
+  return b;
+}
+
+// Handles fixos da estrutura do arquivo; os objetos do desenho começam em H_LIVRE.
+enum : unsigned {
+  H_T_VPORT = 1, H_T_LTYPE, H_T_LAYER, H_T_STYLE, H_T_VIEW, H_T_UCS, H_T_APPID, H_T_DIMSTYLE, H_T_BLOCKREC,
+  H_DIC_RAIZ, H_DIC_GRUPOS, H_DIC_LAYOUTS, H_BR_MODELO, H_BR_PAPEL, H_BL_MODELO, H_FB_MODELO, H_BL_PAPEL, H_FB_PAPEL,
+  H_LAYOUT_MODELO, H_LAYOUT_PAPEL, H_VPORT_ATIVO, H_LT_BYBLOCK, H_LT_BYLAYER, H_LT_CONTINUOUS, H_STYLE_PADRAO, H_APPID_ACAD,
+  H_DIMSTYLE_PADRAO, H_VARS_IMAGEM, H_DIC_IMAGENS, H_DIC_PLOTSTYLE, H_PLOTSTYLE_NORMAL, H_DIC_MLINE, H_MLINE_PADRAO,
+  H_LIVRE = 0x100
+};
+
+void layout(Escritor& w, unsigned h, const char* nome, int ordem, unsigned blocoRec, bool modelo) {
+  w.par(0, "LAYOUT"); w.par(5, hx(h)); w.par(330, hx(H_DIC_LAYOUTS));
+  w.par(100, "AcDbPlotSettings");
+  w.par(1, ""); w.par(4, "A3"); w.par(6, "");
+  w.par(40, 7.5); w.par(41, 20.0); w.par(42, 7.5); w.par(43, 20.0); w.par(44, 420.0); w.par(45, 297.0);
+  w.par(46, 0.0); w.par(47, 0.0); w.par(48, 0.0); w.par(49, 0.0); w.par(140, 0.0); w.par(141, 0.0); w.par(142, 1.0); w.par(143, 1.0);
+  w.par(70, modelo ? 1024 : 0); w.par(72, 1); w.par(73, 0); w.par(74, 5); w.par(7, ""); w.par(75, 16); w.par(76, 0); w.par(77, 2); w.par(78, 300);
+  w.par(147, 1.0); w.par(148, 0.0); w.par(149, 0.0);
+  w.par(100, "AcDbLayout");
+  w.par(1, nome); w.par(70, 1); w.par(71, ordem);
+  w.par(10, 0.0); w.par(20, 0.0); w.par(11, 420.0); w.par(21, 297.0);
+  w.par(12, 0.0); w.par(22, 0.0); w.par(32, 0.0);
+  w.par(14, 1e20); w.par(24, 1e20); w.par(34, 1e20); w.par(15, -1e20); w.par(25, -1e20); w.par(35, -1e20);
+  w.par(146, 0.0); w.par(13, 0.0); w.par(23, 0.0); w.par(33, 0.0);
+  w.par(16, 1.0); w.par(26, 0.0); w.par(36, 0.0); w.par(17, 0.0); w.par(27, 1.0); w.par(37, 0.0);
+  w.par(76, 1); w.par(330, hx(blocoRec));
+}
+
+void tabela(Escritor& w, const char* nome, unsigned h, int n) {
+  w.par(0, "TABLE"); w.par(2, nome); w.par(5, hx(h)); w.par(330, "0"); w.par(100, "AcDbSymbolTable"); w.par(70, n);
+}
+void registro(Escritor& w, const char* tipo, unsigned h, unsigned dono, const char* subclasse) {
+  w.par(0, tipo); w.par(5, hx(h)); w.par(330, hx(dono)); w.par(100, "AcDbSymbolTableRecord"); w.par(100, subclasse);
+}
+
+std::string caminhoImagem(const std::string& caminho, const std::string& pasta) {
+  namespace fs = std::filesystem;
+  if (pasta.empty()) return caminho;
+  std::error_code ec;
+  const fs::path rel = fs::relative(fs::path(caminho), fs::path(pasta), ec);
+  if (ec || rel.empty()) return caminho;
+  const std::string r = rel.generic_string();
+  if (r.rfind("..", 0) == 0) return caminho;  // fora da pasta do DXF: fica o caminho completo
+  return r;
+}
+
+}  // namespace
+
+std::string gravar2000(const doc::Documento& d, const std::string& pasta) {
+  unsigned prox = H_LIVRE;
+  auto novo = [&] { return prox++; };
+
+  // Corpo primeiro (TABLES em diante): o $HANDSEED do cabeçalho precisa do maior handle usado.
+  Escritor w;
+  w.par(0, "SECTION"); w.par(2, "CLASSES");
+  auto classe = [&](const char* dxf, const char* cpp, int proxy, int ent) {
+    w.par(0, "CLASS"); w.par(1, dxf); w.par(2, cpp); w.par(3, "ISM"); w.par(90, proxy); w.par(280, 0); w.par(281, ent);
+  };
+  if (!d.imagens().empty()) {
+    classe("RASTERVARIABLES", "AcDbRasterVariables", 0, 0);
+    classe("IMAGE", "AcDbRasterImage", 2175, 1);
+    classe("IMAGEDEF", "AcDbRasterImageDef", 0, 0);
+    classe("IMAGEDEF_REACTOR", "AcDbRasterImageDefReactor", 1, 0);
+  }
+  w.par(0, "ENDSEC");
+
+  w.par(0, "SECTION"); w.par(2, "TABLES");
+  tabela(w, "VPORT", H_T_VPORT, 1);
+  {
+    geo::Caixa ext = d.extensao();
+    if (ext.vazia()) { ext.incluir({0, 0}); ext.incluir({1, 1}); }
+    const geo::Vec2 c = (ext.min + ext.max) * 0.5;
+    const double alt = std::max(ext.max.y - ext.min.y, (ext.max.x - ext.min.x) / 1.5) * 1.1;
+    registro(w, "VPORT", H_VPORT_ATIVO, H_T_VPORT, "AcDbViewportTableRecord");
+    w.par(2, "*Active"); w.par(70, 0);
+    w.par(10, 0.0); w.par(20, 0.0); w.par(11, 1.0); w.par(21, 1.0); w.par(12, c.x); w.par(22, c.y);
+    w.par(13, 0.0); w.par(23, 0.0); w.par(14, 0.5); w.par(24, 0.5); w.par(15, 0.5); w.par(25, 0.5);
+    w.par(16, 0.0); w.par(26, 0.0); w.par(36, 1.0); w.par(17, 0.0); w.par(27, 0.0); w.par(37, 0.0);
+    w.par(40, alt > 0 ? alt : 1.0); w.par(41, 1.5); w.par(42, 50.0); w.par(43, 0.0); w.par(44, 0.0); w.par(50, 0.0); w.par(51, 0.0);
+    w.par(71, 0); w.par(72, 1000); w.par(73, 1); w.par(74, 3); w.par(75, 0); w.par(76, 0); w.par(77, 0); w.par(78, 0);
+    w.par(281, 0); w.par(65, 1); w.par(146, 0.0);
+  }
+  w.par(0, "ENDTAB");
+
+  tabela(w, "LTYPE", H_T_LTYPE, 3);
+  for (auto [h, nome, desc] : {std::tuple{H_LT_BYBLOCK, "ByBlock", ""}, std::tuple{H_LT_BYLAYER, "ByLayer", ""},
+                               std::tuple{H_LT_CONTINUOUS, "Continuous", "Solid line"}}) {
+    registro(w, "LTYPE", h, H_T_LTYPE, "AcDbLinetypeTableRecord");
+    w.par(2, nome); w.par(70, 0); w.par(3, desc); w.par(72, 65); w.par(73, 0); w.par(40, 0.0);
+  }
+  w.par(0, "ENDTAB");
+
+  // Camadas: a "0" sempre existe no DXF.
+  std::vector<std::pair<std::string, doc::Camada>> camadas(d.camadas().begin(), d.camadas().end());
+  if (!d.camada("0")) camadas.insert(camadas.begin(), {"0", doc::Camada{}});
+  tabela(w, "LAYER", H_T_LAYER, int(camadas.size()));
+  for (const auto& [nome, c] : camadas) {
+    registro(w, "LAYER", novo(), H_T_LAYER, "AcDbLayerTableRecord");
+    w.par(2, paraDxf(nome)); w.par(70, c.travada ? 4 : 0);
+    w.par(62, c.visivel ? c.cor : -c.cor); w.par(6, "Continuous"); w.par(370, -3); w.par(390, hx(H_PLOTSTYLE_NORMAL));
+  }
+  w.par(0, "ENDTAB");
+
+  tabela(w, "STYLE", H_T_STYLE, 1);
+  registro(w, "STYLE", H_STYLE_PADRAO, H_T_STYLE, "AcDbTextStyleTableRecord");
+  w.par(2, "Standard"); w.par(70, 0); w.par(40, 0.0); w.par(41, 1.0); w.par(50, 0.0); w.par(71, 0); w.par(42, 2.5);
+  w.par(3, "txt"); w.par(4, "");
+  w.par(0, "ENDTAB");
+  tabela(w, "VIEW", H_T_VIEW, 0); w.par(0, "ENDTAB");
+  tabela(w, "UCS", H_T_UCS, 0); w.par(0, "ENDTAB");
+  tabela(w, "APPID", H_T_APPID, 1);
+  registro(w, "APPID", H_APPID_ACAD, H_T_APPID, "AcDbRegAppTableRecord");
+  w.par(2, "ACAD"); w.par(70, 0);
+  w.par(0, "ENDTAB");
+
+  tabela(w, "DIMSTYLE", H_T_DIMSTYLE, 1);
+  w.par(100, "AcDbDimStyleTable");
+  w.par(0, "DIMSTYLE"); w.par(105, hx(H_DIMSTYLE_PADRAO)); w.par(330, hx(H_T_DIMSTYLE));
+  w.par(100, "AcDbSymbolTableRecord"); w.par(100, "AcDbDimStyleTableRecord");
+  w.par(2, "Standard"); w.par(70, 0);
+  w.par(40, 1.0); w.par(41, 2.5); w.par(42, 0.625); w.par(43, 3.75); w.par(44, 1.25); w.par(140, 2.5); w.par(141, 2.5); w.par(147, 0.625);
+  w.par(77, 1); w.par(78, 8); w.par(271, 2); w.par(272, 2); w.par(340, hx(H_STYLE_PADRAO));
+  w.par(0, "ENDTAB");
+
+  tabela(w, "BLOCK_RECORD", H_T_BLOCKREC, 2);
+  registro(w, "BLOCK_RECORD", H_BR_MODELO, H_T_BLOCKREC, "AcDbBlockTableRecord");
+  w.par(2, "*Model_Space"); w.par(340, hx(H_LAYOUT_MODELO));
+  registro(w, "BLOCK_RECORD", H_BR_PAPEL, H_T_BLOCKREC, "AcDbBlockTableRecord");
+  w.par(2, "*Paper_Space"); w.par(340, hx(H_LAYOUT_PAPEL));
+  w.par(0, "ENDTAB");
+  w.par(0, "ENDSEC");
+
+  w.par(0, "SECTION"); w.par(2, "BLOCKS");
+  for (auto [hb, hf, dono, nome] : {std::tuple{H_BL_MODELO, H_FB_MODELO, H_BR_MODELO, "*Model_Space"},
+                                    std::tuple{H_BL_PAPEL, H_FB_PAPEL, H_BR_PAPEL, "*Paper_Space"}}) {
+    w.par(0, "BLOCK"); w.par(5, hx(hb)); w.par(330, hx(dono)); w.par(100, "AcDbEntity"); w.par(8, "0");
+    w.par(100, "AcDbBlockBegin"); w.par(2, nome); w.par(70, 0); w.par(10, 0.0); w.par(20, 0.0); w.par(30, 0.0); w.par(3, nome); w.par(1, "");
+    w.par(0, "ENDBLK"); w.par(5, hx(hf)); w.par(330, hx(dono)); w.par(100, "AcDbEntity"); w.par(8, "0"); w.par(100, "AcDbBlockEnd");
+  }
+  w.par(0, "ENDSEC");
+
+  // Imagens: cada uma tem IMAGE (entidade), IMAGEDEF (no dicionário de imagens) e o reator que liga as duas.
+  struct Img { unsigned ent, def, reator; std::string nome; };
+  std::vector<Img> imgs;
+  for (size_t i = 0; i < d.imagens().size(); ++i) {
+    Img m{novo(), novo(), novo(), {}};
+    namespace fs = std::filesystem;
+    std::string base = fs::path(d.imagens()[i].caminho).stem().string();
+    if (base.empty()) base = "imagem";
+    m.nome = base + (i ? "_" + std::to_string(i + 1) : "");
+    imgs.push_back(m);
+  }
+
+  w.par(0, "SECTION"); w.par(2, "ENTITIES");
+  for (size_t i = 0; i < d.imagens().size(); ++i) {
+    const auto& im = d.imagens()[i];
+    const auto& g = im.geo;
+    // Ponto de inserção: canto de baixo à esquerda (coluna 0, linha = altura); U = um pixel ao longo das colunas,
+    // V = um pixel para cima (contra o sentido das linhas).
+    const geo::Vec2 p0 = g.terreno(0, im.altura);
+    w.par(0, "IMAGE"); w.par(5, hx(imgs[i].ent)); w.par(330, hx(H_BR_MODELO)); w.par(100, "AcDbEntity"); w.par(8, "0");
+    w.par(100, "AcDbRasterImage"); w.par(90, 0);
+    w.par(10, p0.x); w.par(20, p0.y); w.par(30, 0.0);
+    w.par(11, g.a); w.par(21, g.d); w.par(31, 0.0);
+    w.par(12, -g.b); w.par(22, -g.e); w.par(32, 0.0);
+    w.par(13, double(im.largura)); w.par(23, double(im.altura));
+    w.par(340, hx(imgs[i].def)); w.par(70, im.visivel ? 3 : 2); w.par(280, 0); w.par(281, 50); w.par(282, 50); w.par(283, 0);
+    w.par(360, hx(imgs[i].reator)); w.par(71, 1); w.par(91, 2);
+    w.par(14, -0.5); w.par(24, -0.5); w.par(14, im.largura - 0.5); w.par(24, im.altura - 0.5);
+  }
+  for (const auto& e : d.entidades()) {
+    auto cabecalho = [&](const char* tipo, const char* subclasse) {
+      w.par(0, tipo); w.par(5, hx(novo())); w.par(330, hx(H_BR_MODELO));
+      w.par(100, "AcDbEntity"); w.par(8, paraDxf(e.camada));
+      if (e.cor != doc::COR_DA_CAMADA) w.par(62, e.cor);
+      w.par(100, subclasse);
+    };
+    std::visit(Visita{
+                   [&](const doc::Ponto& p) { cabecalho("POINT", "AcDbPoint"); w.par(10, p.p.x); w.par(20, p.p.y); w.par(30, p.z); },
+                   [&](const doc::Linha& l) {
+                     cabecalho("LINE", "AcDbLine");
+                     w.par(10, l.a.x); w.par(20, l.a.y); w.par(30, l.za);
+                     w.par(11, l.b.x); w.par(21, l.b.y); w.par(31, l.zb);
+                   },
+                   [&](const doc::Polilinha& pl) {
+                     cabecalho("LWPOLYLINE", "AcDbPolyline");
+                     w.par(90, int(pl.v.size())); w.par(70, pl.fechada ? 1 : 0);
+                     if (pl.elevacao != 0) w.par(38, pl.elevacao);
+                     for (size_t k = 0; k < pl.v.size(); ++k) {
+                       w.par(10, pl.v[k].x); w.par(20, pl.v[k].y);
+                       if (k < pl.bulge.size() && pl.bulge[k] != 0) w.par(42, pl.bulge[k]);
+                     }
+                   },
+                   [&](const doc::Circulo& c) { cabecalho("CIRCLE", "AcDbCircle"); w.par(10, c.c.x); w.par(20, c.c.y); w.par(30, 0.0); w.par(40, c.r); },
+                   [&](const doc::Arco& a) {
+                     cabecalho("ARC", "AcDbCircle");
+                     w.par(10, a.c.x); w.par(20, a.c.y); w.par(30, 0.0); w.par(40, a.r);
+                     w.par(100, "AcDbArc"); w.par(50, a.anguloInicial); w.par(51, a.anguloFinal);
+                   },
+                   [&](const doc::Texto& t) {
+                     cabecalho("TEXT", "AcDbText");
+                     w.par(10, t.p.x); w.par(20, t.p.y); w.par(30, 0.0); w.par(40, t.altura);
+                     w.par(1, paraDxf(t.conteudo));
+                     if (t.rotacao != 0) w.par(50, t.rotacao);
+                     w.par(100, "AcDbText");
+                   },
+               },
+               e.g);
+  }
+  w.par(0, "ENDSEC");
+
+  w.par(0, "SECTION"); w.par(2, "OBJECTS");
+  auto dicionario = [&](unsigned h, unsigned dono, const std::vector<std::pair<std::string, unsigned>>& itens) {
+    w.par(0, "DICTIONARY"); w.par(5, hx(h)); w.par(330, dono ? hx(dono) : "0"); w.par(100, "AcDbDictionary"); w.par(281, 1);
+    for (const auto& [nome, alvo] : itens) { w.par(3, nome); w.par(350, hx(alvo)); }
+  };
+  std::vector<std::pair<std::string, unsigned>> raiz = {{"ACAD_GROUP", H_DIC_GRUPOS},
+                                                        {"ACAD_LAYOUT", H_DIC_LAYOUTS},
+                                                        {"ACAD_MLINESTYLE", H_DIC_MLINE},
+                                                        {"ACAD_PLOTSTYLENAME", H_DIC_PLOTSTYLE}};
+  if (!imgs.empty()) {
+    raiz.push_back({"ACAD_IMAGE_DICT", H_DIC_IMAGENS});
+    raiz.push_back({"ACAD_IMAGE_VARS", H_VARS_IMAGEM});
+  }
+  dicionario(H_DIC_RAIZ, 0, raiz);
+  dicionario(H_DIC_GRUPOS, H_DIC_RAIZ, {});
+  dicionario(H_DIC_LAYOUTS, H_DIC_RAIZ, {{"Model", H_LAYOUT_MODELO}, {"Layout1", H_LAYOUT_PAPEL}});
+  dicionario(H_DIC_MLINE, H_DIC_RAIZ, {{"Standard", H_MLINE_PADRAO}});
+  w.par(0, "ACDBDICTIONARYWDFLT"); w.par(5, hx(H_DIC_PLOTSTYLE)); w.par(330, hx(H_DIC_RAIZ)); w.par(100, "AcDbDictionary"); w.par(281, 1);
+  w.par(3, "Normal"); w.par(350, hx(H_PLOTSTYLE_NORMAL)); w.par(100, "AcDbDictionaryWithDefault"); w.par(340, hx(H_PLOTSTYLE_NORMAL));
+  w.par(0, "ACDBPLACEHOLDER"); w.par(5, hx(H_PLOTSTYLE_NORMAL)); w.par(330, hx(H_DIC_PLOTSTYLE));
+  w.par(0, "MLINESTYLE"); w.par(5, hx(H_MLINE_PADRAO)); w.par(330, hx(H_DIC_MLINE)); w.par(100, "AcDbMlineStyle");
+  w.par(2, "Standard"); w.par(70, 0); w.par(3, ""); w.par(62, 256); w.par(51, 90.0); w.par(52, 90.0); w.par(71, 2);
+  w.par(49, 0.5); w.par(62, 256); w.par(6, "BYLAYER"); w.par(49, -0.5); w.par(62, 256); w.par(6, "BYLAYER");
+  layout(w, H_LAYOUT_MODELO, "Model", 0, H_BR_MODELO, true);
+  layout(w, H_LAYOUT_PAPEL, "Layout1", 1, H_BR_PAPEL, false);
+  if (!imgs.empty()) {
+    w.par(0, "RASTERVARIABLES"); w.par(5, hx(H_VARS_IMAGEM));
+    w.par(102, "{ACAD_REACTORS"); w.par(330, hx(H_DIC_RAIZ)); w.par(102, "}");
+    w.par(330, hx(H_DIC_RAIZ)); w.par(100, "AcDbRasterVariables"); w.par(90, 0); w.par(70, 0); w.par(71, 1); w.par(72, 0);
+    std::vector<std::pair<std::string, unsigned>> defs;
+    for (const auto& m : imgs) defs.push_back({paraDxf(m.nome), m.def});
+    dicionario(H_DIC_IMAGENS, H_DIC_RAIZ, defs);
+    for (size_t i = 0; i < imgs.size(); ++i) {
+      const auto& im = d.imagens()[i];
+      w.par(0, "IMAGEDEF"); w.par(5, hx(imgs[i].def));
+      w.par(102, "{ACAD_REACTORS"); w.par(330, hx(H_DIC_IMAGENS)); w.par(330, hx(imgs[i].reator)); w.par(102, "}");
+      w.par(330, hx(H_DIC_IMAGENS)); w.par(100, "AcDbRasterImageDef"); w.par(90, 0);
+      w.par(1, paraDxf(caminhoImagem(im.caminho, pasta)));
+      w.par(10, double(im.largura)); w.par(20, double(im.altura)); w.par(11, 1.0); w.par(21, 1.0); w.par(280, 1); w.par(281, 0);
+      w.par(0, "IMAGEDEF_REACTOR"); w.par(5, hx(imgs[i].reator)); w.par(330, hx(imgs[i].ent));
+      w.par(100, "AcDbRasterImageDefReactor"); w.par(90, 2); w.par(330, hx(imgs[i].ent));
+    }
+  }
+  w.par(0, "ENDSEC");
+  w.par(0, "EOF");
+
+  // Cabeçalho, agora que o maior handle é conhecido.
+  Escritor h;
+  geo::Caixa ext = d.extensao();
+  for (const auto& im : d.imagens()) ext.incluir(im.extensao());
+  if (ext.vazia()) { ext.incluir({0, 0}); ext.incluir({1, 1}); }
+  h.par(0, "SECTION"); h.par(2, "HEADER");
+  h.par(9, "$ACADVER"); h.par(1, "AC1015");
+  h.par(9, "$DWGCODEPAGE"); h.par(3, "ANSI_1252");
+  h.par(9, "$INSBASE"); h.par(10, 0.0); h.par(20, 0.0); h.par(30, 0.0);
+  h.par(9, "$EXTMIN"); h.par(10, ext.min.x); h.par(20, ext.min.y); h.par(30, 0.0);
+  h.par(9, "$EXTMAX"); h.par(10, ext.max.x); h.par(20, ext.max.y); h.par(30, 0.0);
+  h.par(9, "$LIMMIN"); h.par(10, 0.0); h.par(20, 0.0);
+  h.par(9, "$LIMMAX"); h.par(10, 420.0); h.par(20, 297.0);
+  h.par(9, "$CLAYER"); h.par(8, "0");
+  h.par(9, "$TEXTSTYLE"); h.par(7, "Standard");
+  h.par(9, "$CELTYPE"); h.par(6, "ByLayer");
+  h.par(9, "$DIMSTYLE"); h.par(2, "Standard");
+  h.par(9, "$CMLSTYLE"); h.par(2, "Standard");
+  h.par(9, "$HANDSEED"); h.par(5, hx(prox));
+  h.par(9, "$MEASUREMENT"); h.par(70, 1);
+  h.par(9, "$INSUNITS"); h.par(70, 6);  // metros
+  h.par(0, "ENDSEC");
+  std::string out = std::move(h.str());
+  out += w.str();
+  return out;
+}
+
+bool gravarArquivo(const std::string& caminho, const doc::Documento& d, std::string* erro, Versao v) {
   std::ofstream f(caminho, std::ios::binary);
   if (!f) {
     if (erro) *erro = "Não foi possível gravar em: " + caminho;
     return false;
   }
-  const std::string s = gravarR12(d);
+  const std::string s = v == Versao::R12 ? gravarR12(d) : gravar2000(d, std::filesystem::path(caminho).parent_path().string());
   f.write(s.data(), std::streamsize(s.size()));
   if (!f) {
     if (erro) *erro = "Falha ao gravar o arquivo.";

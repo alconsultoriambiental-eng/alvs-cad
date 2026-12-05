@@ -260,6 +260,11 @@ void Janela::abrirArquivo(const QString& caminho) {
     erro = QString::fromStdString(r.erro);
     if (ok) {
       resumo = QString("%1, %2 objetos").arg(QString::fromStdString(r.versao)).arg(r.lidas);
+      if (r.imagens) resumo += QString(", %1 imagens de fundo").arg(r.imagens);
+      dxfR12_ = r.versao == "AC1009";
+      for (const auto& im : doc_.imagens())
+        if (CacheImagens::global().obter(im.caminho).niveis.empty())
+          avisos << "Imagem de fundo não encontrada: " + QString::fromStdString(im.caminho);
       for (const auto& [tipo, n] : r.ignorados) avisos << QString("Ainda não lido nesta versão: %1 × %2").arg(QString::fromStdString(tipo)).arg(n);
     }
   }
@@ -290,7 +295,7 @@ bool Janela::gravarEm(const QString& c) {
   if (projeto) {
     ok = projeto::gravarArquivo(c.toStdString(), doc_, {sessao_.fuso, sessao_.hemisferio}, &erro);
   } else {
-    ok = dxf::gravarArquivo(c.toStdString(), doc_, &erro);
+    ok = dxf::gravarArquivo(c.toStdString(), doc_, &erro, dxfR12_ ? dxf::Versao::R12 : dxf::Versao::R2000);
   }
   if (!ok) {
     QMessageBox::warning(this, "ALVS CAD", QString::fromStdString(erro));
@@ -303,17 +308,20 @@ bool Janela::gravarEm(const QString& c) {
     bool atributos = false;
     for (const auto& e : doc_.entidades())
       if (!e.atributos.empty()) { atributos = true; break; }
-    if (atributos || !doc_.imagens().empty())
-      escrever("Aviso: o DXF não guarda imagens de fundo, atributos nem o fuso. Para guardar tudo, salve também como projeto (.alvs).");
+    if (atributos || (dxfR12_ && !doc_.imagens().empty()))
+      escrever(dxfR12_ ? "Aviso: o DXF R12 não guarda imagens de fundo, atributos nem o fuso. Para guardar tudo, salve também como projeto (.alvs)."
+                       : "Aviso: o DXF não guarda atributos nem o fuso. Para guardar tudo, salve também como projeto (.alvs).");
   }
   atualizarTitulo();
   return true;
 }
 
 bool Janela::salvarComo() {
-  QString filtro = QFileInfo(arquivo_).suffix().toLower() == "dxf" ? "DXF R12 (*.dxf)" : "Projeto ALVS (*.alvs)";
-  QString c = QFileDialog::getSaveFileName(this, "Salvar desenho", arquivo_, "Projeto ALVS (*.alvs);;DXF R12 (*.dxf)", &filtro);
+  const QString f2000 = "DXF 2000, com imagens de fundo (*.dxf)", f12 = "DXF R12, para programas antigos (*.dxf)";
+  QString filtro = QFileInfo(arquivo_).suffix().toLower() == "dxf" ? (dxfR12_ ? f12 : f2000) : "Projeto ALVS (*.alvs)";
+  QString c = QFileDialog::getSaveFileName(this, "Salvar desenho", arquivo_, "Projeto ALVS (*.alvs);;" + f2000 + ";;" + f12, &filtro);
   if (c.isEmpty()) return false;
+  dxfR12_ = filtro == f12;
   const QString ext = filtro.startsWith("DXF") ? "dxf" : "alvs";
   const QString atual = QFileInfo(c).suffix().toLower();
   if (atual != "dxf" && atual != "alvs") c += "." + ext;

@@ -64,5 +64,6 @@ class Janela : public QMainWindow {
   QLabel* coords_ = nullptr;
   QLabel* modos_ = nullptr;
   QString arquivo_;
+  bool dxfR12_ = false;  ///< salvar DXF em R12 (escolhido no Salvar como, ou o arquivo aberto era R12)
   std::uint64_t revisaoSalva_ = 0;  ///< revisão do documento quando foi aberto ou salvo
 };

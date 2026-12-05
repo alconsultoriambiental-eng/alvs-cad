@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <sstream>
+
 #include "alvs/arquivos/dxf.hpp"
 #include "teste.hpp"
 
@@ -109,4 +112,80 @@ TESTE("DXF: arquivo inválido é recusado com mensagem") {
   VERIFICA(!dxf::ler("isto não é dxf\n", d).ok);
   VERIFICA(!dxf::lerArquivo("/caminho/que/nao/existe.dxf", d).ok);
   VERIFICA(!dxf::ler("AutoCAD Binary DXF\r\n\x1a", d).ok);
+}
+
+TESTE("DXF 2000: grava handles únicos abaixo do $HANDSEED e volta igual pela leitura, com a imagem de fundo") {
+  doc::Documento d;
+  d.definirCamada(doc::Camada{"MURO", 3});
+  d.adicionar({0, "MURO", 1, doc::Linha{{0, 0}, {10, 5}, 0, 0}});
+  d.adicionar({0, "0", doc::COR_DA_CAMADA, doc::Polilinha{{{0, 0}, {10, 0}, {10, 10}}, {0, 0.5, 0}, true, 2.5}});
+  d.adicionar({0, "0", doc::COR_DA_CAMADA, doc::Arco{{5, 5}, 3, 10, 200}});
+  d.adicionar({0, "MURO", doc::COR_DA_CAMADA, doc::Texto{{1, 1}, 2.5, 30, "Ação"}});
+  doc::ImagemFundo im;
+  im.caminho = "/projetos/obra/fotos/orto.tif";
+  im.largura = 200;
+  im.altura = 100;
+  im.geo.a = 0.5;
+  im.geo.e = -0.5;
+  im.geo.c = 500000;
+  im.geo.f = 9400050;
+  d.adicionarImagem(im);
+
+  const std::string s = dxf::gravar2000(d, "/projetos/obra");
+  VERIFICA(s.find("AC1015") != std::string::npos);
+  VERIFICA(s.find("\n  1\nfotos/orto.tif\n") != std::string::npos);  // relativo à pasta do DXF
+
+  // Handles (código 5 e 105) únicos e menores que o $HANDSEED.
+  std::vector<unsigned long> hs;
+  unsigned long seed = 0;
+  std::istringstream in(s);
+  std::string cod, val, anterior;
+  while (std::getline(in, cod) && std::getline(in, val)) {
+    const int c = std::stoi(cod);
+    if (anterior == "$HANDSEED" && c == 5) seed = std::stoul(val, nullptr, 16);
+    else if (c == 5 || c == 105) hs.push_back(std::stoul(val, nullptr, 16));
+    if (c == 9) anterior = val;
+  }
+  std::sort(hs.begin(), hs.end());
+  VERIFICA(std::adjacent_find(hs.begin(), hs.end()) == hs.end());
+  VERIFICA(!hs.empty() && seed > hs.back());
+
+  doc::Documento lido;
+  const auto r = dxf::ler(s, lido);
+  VERIFICA(r.ok && r.versao == "AC1015");
+  VERIFICA(r.lidas == 4 && r.ignorados.empty());
+  VERIFICA(r.imagens == 1 && lido.imagens().size() == 1);
+  VERIFICA(lido.camada("MURO") && lido.camada("MURO")->cor == 3);
+  if (!lido.imagens().empty()) {
+    const auto& li = lido.imagens()[0];
+    VERIFICA(li.caminho == "fotos/orto.tif" && li.largura == 200 && li.altura == 100);
+    const auto a = li.geo.terreno(0, 0), b = im.geo.terreno(0, 0);
+    PERTO(a.x, b.x, 1e-9);
+    PERTO(a.y, b.y, 1e-9);
+    PERTO(li.geo.a, 0.5, 1e-12);
+    PERTO(li.geo.e, -0.5, 1e-12);
+  }
+  for (const auto& x : lido.entidades()) {
+    if (const auto* pl = std::get_if<doc::Polilinha>(&x.g)) {
+      VERIFICA(pl->fechada && pl->v.size() == 3);
+      PERTO(pl->bulge[1], 0.5, 1e-12);
+      PERTO(pl->elevacao, 2.5, 1e-12);
+    } else if (const auto* t = std::get_if<doc::Texto>(&x.g)) {
+      VERIFICA(t->conteudo == "Ação" && x.camada == "MURO");
+    } else if (const auto* l = std::get_if<doc::Linha>(&x.g)) {
+      VERIFICA(x.cor == 1);
+      PERTO(l->b.y, 5, 1e-12);
+    }
+  }
+}
+
+TESTE("DXF 2000 sem imagens nem objetos ainda tem a estrutura mínima") {
+  doc::Documento d;
+  const std::string s = dxf::gravar2000(d);
+  for (const char* item : {"*Model_Space", "*Paper_Space", "ACAD_GROUP", "ACAD_LAYOUT", "BLOCK_RECORD", "$HANDSEED"})
+    VERIFICA(s.find(item) != std::string::npos);
+  VERIFICA(s.find("IMAGEDEF") == std::string::npos);
+  doc::Documento lido;
+  VERIFICA(dxf::ler(s, lido).ok);
+  VERIFICA(lido.camada("0") != nullptr);
 }
