@@ -534,4 +534,37 @@ std::vector<SecaoTransversal> secoesTransversais(const Tin& tin, const std::vect
   return r;
 }
 
+std::vector<double> declividades(const Tin& tin) {
+  std::vector<double> r;
+  r.reserve(tin.t.size());
+  for (const auto& t : tin.t) {
+    const Vec2 A = tin.p[size_t(t[0])], B = tin.p[size_t(t[1])], C = tin.p[size_t(t[2])];
+    const double za = tin.z[size_t(t[0])], db = tin.z[size_t(t[1])] - za, dc = tin.z[size_t(t[2])] - za;
+    const double den = geo::vetorial(B - A, C - A);
+    if (std::abs(den) < 1e-15) { r.push_back(0); continue; }
+    // Gradiente do plano z = za + gx (x − xa) + gy (y − ya) que passa pelos três vértices.
+    const double gx = (db * (C.y - A.y) - dc * (B.y - A.y)) / den;
+    const double gy = (dc * (B.x - A.x) - db * (C.x - A.x)) / den;
+    r.push_back(100 * std::hypot(gx, gy));
+  }
+  return r;
+}
+
+std::vector<ClasseDeclividade> classificarDeclividade(const Tin& tin, const std::vector<double>& limites) {
+  std::vector<ClasseDeclividade> c(limites.size() + 1);
+  for (size_t i = 0; i < c.size(); ++i) {
+    c[i].de = i == 0 ? 0 : limites[i - 1];
+    c[i].ate = i < limites.size() ? limites[i] : std::numeric_limits<double>::infinity();
+  }
+  const auto d = declividades(tin);
+  for (size_t k = 0; k < d.size(); ++k) {
+    const size_t i = size_t(std::upper_bound(limites.begin(), limites.end(), d[k]) - limites.begin());
+    const auto& t = tin.t[k];
+    const Vec2 A = tin.p[size_t(t[0])], B = tin.p[size_t(t[1])], C = tin.p[size_t(t[2])];
+    c[i].area += std::abs(geo::vetorial(B - A, C - A)) / 2;
+    c[i].triangulos.push_back(int(k));
+  }
+  return c;
+}
+
 }  // namespace alvs::superficie

@@ -84,6 +84,7 @@ const std::vector<Comando>& comandos() {
       {"volume", {"VOLUME", "VOL", "CORTEATERRO", "TERRAPLENAGEM"}, "Corte e aterro dos pontos selecionados até uma cota (VOLUME cota aresta-máxima; sem cota, a de equilíbrio)"},
       {"perfil", {"PERFIL", "PERFILLONGITUDINAL", "PROFILE", "PF"}, "Perfil do terreno ao longo de uma linha ou polilinha, com os pontos selecionados (PERFIL exagero-vertical aresta-máxima)"},
       {"secoes", {"SECOES", "SEÇÕES", "SECAO", "SECOESTRANSVERSAIS", "SECTIONS", "ST"}, "Seções transversais ao eixo selecionado, com os pontos (SECOES meia-largura intervalo exagero aresta-máxima)"},
+      {"declividade", {"DECLIVIDADE", "DECL", "SLOPE", "INCLINACAO", "MAPADECLIVIDADE"}, "Mapa de declividade dos pontos selecionados por classe de relevo da Embrapa, com áreas e APP > 45° (DECLIVIDADE aresta-máxima)"},
       {"rotulos", {"ROTULOS", "RÓTULOS", "ROTULAR", "ROT", "LABELS", "COGOLABEL"}, "Rótulos de número, cota e descrição dos pontos selecionados (ROTULOS altura)"},
       {"tabelapontos", {"TABELAPONTOS", "TABPONTOS", "TP", "QUADROPONTOS", "POINTTABLE"}, "Tabela de pontos (número, E, N, cota, descrição) dos pontos selecionados, ao lado do desenho (TABELAPONTOS altura)"},
       {"grade", {"GRADE", "GRADECOORDENADAS", "QUADRICULA", "GRID", "MALHA"}, "Grade de coordenadas E/N sobre os objetos selecionados, com moldura e rótulos (GRADE intervalo C/L)"},
