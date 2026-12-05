@@ -387,6 +387,10 @@ jobs:
           "$APP" --executar "TEXTO|0 0|Lote||L|0 5|10 5||SELTIPO TEXTO|INVERTERSELECAO|E" --salvar is.alvs
           test "$(grep -c '^TEXTO' is.alvs)" = 1
           if grep -q '^LINHA' is.alvs; then exit 1; fi
+          # Selecionar pela cor: SELCOR 1 e E apagam só a linha vermelha.
+          "$APP" --executar "L|0 0|10 0||COR 1|L|0 5|10 5||SELCOR 1|E" --salvar scor.alvs
+          test "$(grep -c '^LINHA' scor.alvs)" = 1
+          grep -q "$(printf 'LINHA\t0\t256\t0\t0\t')" scor.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

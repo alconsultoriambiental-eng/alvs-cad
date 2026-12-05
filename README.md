@@ -166,6 +166,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     de cada objeto clicado; LIGARCAMADAS (LAYON) e DESTRAVARCAMADAS ligam ou destravam todas de uma vez;
     SELCAMADA nome seleciona todos os objetos de uma camada para o próximo comando;
     SELTIPO tipo (LINHA, POLILINHA, CIRCULO, ARCO, TEXTO, PONTO) seleciona por tipo, ou filtra a seleção já feita;
+    SELCOR n (ou SELCOR PORCAMADA) seleciona pela cor, ou filtra a seleção já feita;
     INVERTERSELECAO (INVSEL) seleciona tudo o que não estava selecionado;
     LIMPARCAMADAS (PURGE) apaga as camadas sem nenhum objeto (menos a 0 e a atual).
   - Selecionar semelhantes (SS/SELECTSIMILAR): clique num objeto e ficam selecionados todos do mesmo tipo e da

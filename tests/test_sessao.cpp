@@ -2486,3 +2486,27 @@ TESTE("Sess\xC3\xA3o: INVERTERSELECAO seleciona o resto do desenho") {
   s.texto("INVSEL");  // sem seleção: seleciona tudo
   VERIFICA(s.selecao().size() == 1);
 }
+
+TESTE("Sess\xC3\xA3o: SELCOR seleciona pela cor do objeto") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("L");
+  s.ponto({0, 0});
+  s.ponto({10, 0});
+  s.texto("");
+  s.texto("COR 1");
+  s.texto("L");
+  s.ponto({0, 5});
+  s.ponto({10, 5});
+  s.texto("");
+  VERIFICA(d.entidades().size() == 2 && d.entidades()[1].cor == 1);
+  s.texto("SELCOR 1");
+  VERIFICA(s.selecao().size() == 1 && s.selecao()[0] == d.entidades()[1].id);
+  s.texto("E");
+  VERIFICA(d.entidades().size() == 1 && d.entidades()[0].cor == 256);
+  s.texto("SELCOR PORCAMADA");
+  VERIFICA(s.selecao().size() == 1);
+  s.texto("E");
+  s.texto("SELCOR 300");  // fora da faixa: só explica
+  VERIFICA(d.entidades().empty() && s.selecao().empty());
+}
