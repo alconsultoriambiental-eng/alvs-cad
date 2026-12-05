@@ -93,6 +93,7 @@ const std::vector<Comando>& comandos() {
       {"quebrar", {"BR", "BREAK", "QUEBRAR", "INTERROMPER"}, "Quebrar um objeto entre dois pontos (@ no segundo = quebra no ponto)"},
       {"quebrarponto", {"BREAKATPOINT", "QUEBRARPONTO", "QP"}, "Quebrar um objeto em dois, num ponto"},
       {"dividir", {"DIV", "DIVIDE", "DIVIDIR"}, "Pontos que dividem linha, polilinha, arco ou círculo em partes iguais (DIVIDIR partes)"},
+      {"estacas", {"ESTACAS", "ESTAQUEAMENTO"}, "Estaqueamento do eixo: traço e número de cada estaca (ESTACAS intervalo, 20 por padrão), com a estaca final fracionária"},
       {"medir", {"ME", "MEASURE", "MEDIR", "ESTAQUEAR"}, "Pontos a cada distância ao longo de linha, polilinha, arco ou círculo (MEDIR distância; 20 = estacas)"},
       {"azdist", {"AZDIST", "AZD", "AZIMUTEDISTANCIA", "ROTULARLINHAS", "RUMOS"}, "Azimute (ou rumo) e distância escritos em cada lado reto das linhas e polilinhas selecionadas (AZDIST altura R)"},
       {"explodir", {"X", "EXPLODE", "EXPLODIR", "DECOMPOR"}, "Explodir polilinhas em linhas e arcos"},

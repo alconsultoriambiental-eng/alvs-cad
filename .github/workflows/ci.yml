@@ -205,6 +205,9 @@ jobs:
           "$APP" --executar "PL|0 0|100 0|100 50|0 50|F|TEXTO 4|40 20|Lote 1||QAREAS|T|" --salvar qareas.alvs
           grep -q 'TOTAL' qareas.alvs
           grep -q '0,5000' qareas.alvs
+          # Estaqueamento de um eixo de 105 m: a última estaca é 5 + 5,00.
+          "$APP" --executar "PL|0 0|50 0|50 55||ESTACAS|T|" --salvar estacas.alvs
+          grep -q '5 + 5,00' estacas.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

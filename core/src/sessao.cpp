@@ -537,6 +537,12 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     }
     dividirPartes = int(n);
   }
+  if (id == "estacas") {
+    estacasIntervalo = 20;
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : (args.empty() ? 20 : std::numeric_limits<double>::quiet_NaN());
+    if (!(d > 0)) { escrever("Use ESTACAS [intervalo]. Ex.: ESTACAS 20 (sem número, 20 m)."); return; }
+    estacasIntervalo = d;
+  }
   if (id == "medir") {
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
     if (!(d > 0)) { escrever("Use MEDIR distância. Ex.: MEDIR 20 (um ponto a cada 20 m, como estacas)."); return; }
@@ -942,7 +948,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1021,6 +1027,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "rotulos") { rotularPontos(); return; }
   if (atual_ == "tabelapontos") { tabelaPontos(); return; }
   if (atual_ == "quadroareas") { quadroAreas(); return; }
+  if (atual_ == "estacas") { estaquear(); return; }
   if (atual_ == "grade") { gradeCoordenadas(); return; }
   if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume" || atual_ == "perfil" || atual_ == "secoes" || atual_ == "declividade") { gerarSuperficie(); return; }
   if (atual_ == "matriz") {
@@ -1733,6 +1740,68 @@ void Sessao::rotularSegmentos() {
   doc_.confirmar();
   escrever(std::to_string(lados.size()) + (lados.size() == 1 ? " lado rotulado" : " lados rotulados") + " com " +
            (azdistRumo ? "rumo" : "azimute") + " e distância, na camada AZIMUTES DISTANCIAS (texto de " + nf(h, 2) + ").");
+  encerrar();
+}
+
+void Sessao::estaquear() {
+  if (!doc_.camada("ESTAQUEAMENTO")) doc_.definirCamada(doc::Camada{"ESTAQUEAMENTO", 1});
+  const double h = estiloCota.alturaTexto * estiloCota.mm();
+  size_t eixos = 0, estacas = 0;
+  std::string ultima;
+  doc_.iniciar("Estaqueamento");
+  auto add = [&](doc::Geometria g) {
+    doc::Entidade x = novaEntidade();
+    x.camada = "ESTAQUEAMENTO";
+    x.cor = 256;
+    x.g = std::move(g);
+    ultimaCriada_ = doc_.adicionar(std::move(x));
+  };
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e) continue;
+    const doc::Geometria g = e->g;
+    if (std::holds_alternative<doc::Circulo>(g)) continue;  // eixo tem início e fim
+    const double total = doc::comprimento(g);
+    if (!(total > 0) || total / estacasIntervalo > 100000) continue;
+    std::vector<double> ds;
+    for (int k = 0; estacasIntervalo * k <= total + 1e-9; ++k) ds.push_back(std::min(estacasIntervalo * k, total));
+    if (total - ds.back() > 1e-6) ds.push_back(total);  // estaca final fracionária
+    for (double d : ds) {
+      const auto p = doc::pontoNaDistancia(g, d);
+      if (!p) continue;
+      // Direção do eixo no ponto (diferença pequena para a frente ou, no fim, para trás).
+      const double eps = std::min(1e-3, total / 1000);
+      const auto a = doc::pontoNaDistancia(g, std::max(0.0, d - eps)), b = doc::pontoNaDistancia(g, std::min(total, d + eps));
+      geo::Vec2 t = (a && b) ? geo::unitario(*b - *a) : geo::Vec2{1, 0};
+      if (geo::norma(t) == 0) t = {1, 0};
+      const geo::Vec2 n = geo::perpendicular(t);  // à esquerda do sentido do eixo
+      const long inteira = long(std::floor(d / estacasIntervalo + 1e-9));
+      const double resto = d - inteira * estacasIntervalo;
+      const bool cheia = resto < 1e-6;
+      const std::string nome = cheia ? std::to_string(inteira) : std::to_string(inteira) + " + " + nf(resto, 2);
+      const double meio = (cheia ? 1.0 : 0.6) * 1.5 * h;  // estaca cheia com traço maior
+      add(doc::Linha{*p - n * meio, *p + n * meio, 0, 0});
+      // Número à esquerda, na direção do traço, legível de baixo ou da direita.
+      geo::Vec2 dir = n;
+      double ang = geo::graus(std::atan2(dir.y, dir.x));
+      geo::Vec2 inicio = *p + n * (1.5 * h + 0.5 * h) - t * (0.5 * h);
+      if (dir.x < -1e-12 || (std::abs(dir.x) <= 1e-12 && dir.y < 0)) {
+        // Texto virado: começa mais longe do eixo e volta em direção a ele.
+        const double largura = 0.55 * h * double(nome.size());
+        ang = geo::graus(std::atan2(-dir.y, -dir.x));
+        inicio = *p + n * (2 * h + largura) + t * (0.5 * h);
+      }
+      add(doc::Texto{inicio, h, ang, nome});
+      ++estacas;
+      ultima = nome;
+    }
+    ++eixos;
+  }
+  doc_.confirmar();
+  if (eixos == 0) escrever("Nada a estaquear: selecione o eixo (linha, polilinha ou arco).");
+  else escrever(std::to_string(estacas) + " estacas de " + nf(estacasIntervalo, 2) + " m em " + std::to_string(eixos) +
+                (eixos == 1 ? " eixo" : " eixos") + "; a última é " + ultima + " (camada ESTAQUEAMENTO).");
+  selecao_.clear();
   encerrar();
 }
 
