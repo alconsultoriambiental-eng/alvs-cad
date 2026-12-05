@@ -267,6 +267,9 @@ jobs:
           # Polígono pelo lado: o quadrado de lado (0,0)-(10,0) fica para cima, com vértice em (10, 10).
           "$APP" --executar "POL 4|L|0 0|10 0" --salvar pl.alvs
           grep -q "$(printf '\t10\t10\t0\t')" pl.alvs
+          # Polilinha com arco (PL, A): meia-volta tangente, bulge 1 no segundo trecho.
+          "$APP" --executar "PL|0 0|10 0|A|10 20|L|0 20|" --salvar pla.alvs
+          test "$(awk '$1=="POLI" && $12>0.999 && $12<1.001' pla.alvs | wc -l | tr -d ' ')" = 1
           # Círculo por dois pontos do diâmetro.
           "$APP" --executar "C|2P|0 0|10 0" --salvar c2p.alvs
           grep -q "$(printf 'CIRC\t0\t256\t5\t0\t5')" c2p.alvs

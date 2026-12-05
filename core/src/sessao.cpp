@@ -115,7 +115,8 @@ std::string Sessao::aviso() const {
     return "Escalar para os pontos coincidirem? S ou N <N>:";
   }
   if (atual_ == "linha") return n == 0 ? "Primeiro ponto:" : (n >= 3 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto (Enter conclui):");
-  if (atual_ == "polilinha") return n == 0 ? "Primeiro ponto:" : (n >= 2 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto:");
+  if (atual_ == "polilinha" && plArco_ && n > 0) return std::string("Fim do arco (tangente ao trecho anterior) ou [L = linha") + (n >= 2 ? ", Fechar" : "") + "] (Enter conclui):";
+  if (atual_ == "polilinha") return n == 0 ? "Primeiro ponto:" : (n >= 2 ? "Próximo ponto ou [A = arco, Fechar] (Enter conclui):" : "Próximo ponto ou [A = arco]:");
   if (atual_ == "circulo" && circuloModo_ == 2) return n == 0 ? "Primeira ponta do di\xC3\xA2metro:" : "Segunda ponta do di\xC3\xA2metro:";
   if (atual_ == "circulo" && circuloModo_ == 3) return n == 0 ? "Primeiro ponto do c\xC3\xADrculo:" : n == 1 ? "Segundo ponto:" : "Terceiro ponto:";
   if (atual_ == "circulo") return n == 0 ? "Centro ou [2P = dois pontos do di\xC3\xA2metro, 3P = tr\xC3\xAAs pontos]:" : "Raio (número ou ponto):";
@@ -202,6 +203,8 @@ void Sessao::encerrar() {
   arcoCentro_ = false;
   circuloModo_ = 0;
   poligonoModo_ = 0;
+  plArco_ = false;
+  plBulge_.clear();
 }
 
 void Sessao::texto(const std::string& entrada) {
@@ -456,6 +459,14 @@ void Sessao::texto(const std::string& entrada) {
       return;
     }
   }
+  if (atual_ == "polilinha" && !pts_.empty() && (opc == "A" || opc == "ARCO" || opc == "ARC")) {
+    plArco_ = true;
+    return;
+  }
+  if (atual_ == "polilinha" && (opc == "L" || opc == "LINHA" || opc == "LINE")) {
+    plArco_ = false;
+    return;
+  }
   if ((atual_ == "linha" || atual_ == "polilinha") && (opc == "F" || opc == "FECHAR" || opc == "C" || opc == "CLOSE")) {
     if (atual_ == "linha" && pts_.size() >= 3) {
       doc::Entidade e = novaEntidade();
@@ -469,11 +480,11 @@ void Sessao::texto(const std::string& entrada) {
     }
     if (atual_ == "polilinha" && pts_.size() >= 3) {
       doc::Entidade e = novaEntidade();
-      e.g = doc::Polilinha{pts_, std::vector<double>(pts_.size(), 0.0), true, 0};
+      e.g = doc::Polilinha{pts_, bulgesPolilinha(), true, 0};  // o trecho de fechamento é reto
       doc_.iniciar("Polilinha");
       ultimaCriada_ = doc_.adicionar(e);
       doc_.confirmar();
-      escrever("Polilinha fechada com " + std::to_string(pts_.size()) + " vértices; área " + nf(geo::area(pts_), 3) + ".");
+      escrever("Polilinha fechada com " + std::to_string(pts_.size()) + " vértices; área " + nf(std::abs(doc::areaDe(e.g)), 3) + ".");
       encerrar();
       return;
     }
@@ -912,6 +923,20 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   }
   if (atual_ == "polilinha" || atual_ == "area") {
     if (!pts_.empty() && geo::quase(pts_.back(), p)) { escrever("O ponto coincide com o anterior."); return; }
+    if (atual_ == "polilinha" && !pts_.empty()) {
+      double b = 0;
+      if (plArco_) {
+        // Arco tangente ao trecho anterior (no primeiro trecho, tangente ao leste): o ângulo α entre a tangente
+        // e a corda dá o ângulo central 2α, e o bulge é tan(α/2).
+        const geo::Vec2 t = tangenteFinalPolilinha(), corda = p - pts_.back();
+        const double alfa = std::atan2(geo::vetorial(t, corda), geo::escalar(t, corda));
+        if (std::abs(alfa) > geo::PI - 1e-9) { escrever("O fim est\xC3\xA1 bem atr\xC3\xA1s da tangente: o arco n\xC3\xA3o fecha. Escolha outro ponto."); return; }
+        b = std::tan(alfa / 2);
+      }
+      plBulge_.resize(pts_.size(), 0.0);
+      plBulge_.push_back(0.0);
+      plBulge_[pts_.size() - 1] = b;  // trecho do último ponto até p
+    }
     pts_.push_back(p);
     return;
   }
@@ -1226,6 +1251,22 @@ void Sessao::relatarDistancia(geo::Vec2 a, geo::Vec2 b) {
   escrever("ΔX " + nf(m.dx, 3) + "   ΔY " + nf(m.dy, 3));
 }
 
+std::vector<double> Sessao::bulgesPolilinha() const {
+  std::vector<double> b = plBulge_;
+  b.resize(pts_.size(), 0.0);
+  b.back() = 0;  // depois do último vértice não há trecho (na fechada, o de fechamento é reto)
+  return b;
+}
+
+geo::Vec2 Sessao::tangenteFinalPolilinha() const {
+  const size_t n = pts_.size();
+  if (n < 2) return {1, 0};
+  const geo::Vec2 corda = pts_[n - 1] - pts_[n - 2];
+  const double b = n - 2 < plBulge_.size() ? plBulge_[n - 2] : 0;
+  // No fim de um arco a tangente é a corda girada de metade do ângulo central (θ = 4·atan(bulge)).
+  return geo::girar(corda, 2 * std::atan(b));
+}
+
 void Sessao::concluir() {
   if (atual_ == "mover" && pts_.size() == 1) {
     // Enter no segundo ponto: o primeiro é o próprio deslocamento (como no AutoCAD).
@@ -1233,11 +1274,11 @@ void Sessao::concluir() {
   } else if (atual_ == "polilinha") {
     if (pts_.size() >= 2) {
       doc::Entidade e = novaEntidade();
-      e.g = doc::Polilinha{pts_, std::vector<double>(pts_.size(), 0.0), false, 0};
+      e.g = doc::Polilinha{pts_, bulgesPolilinha(), false, 0};
       doc_.iniciar("Polilinha");
       ultimaCriada_ = doc_.adicionar(e);
       doc_.confirmar();
-      escrever("Polilinha com " + std::to_string(pts_.size()) + " vértices, comprimento " + nf(geo::perimetro(pts_, false), 3) + ".");
+      escrever("Polilinha com " + std::to_string(pts_.size()) + " vértices, comprimento " + nf(doc::comprimento(e.g), 3) + ".");
     }
   } else if (atual_ == "area") {
     if (pts_.size() >= 3) {
