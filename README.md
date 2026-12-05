@@ -56,6 +56,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     o fator sai sozinho. Útil para pôr em escala uma planta escaneada ou um croqui.
   - Giro por referência (RO, depois R): diga o ângulo que existe (graus ou dois pontos) e o que ele deve ter;
     útil para deixar uma divisa na horizontal ou alinhar o desenho ao norte.
+  - Cópia paralela passando por um ponto (O, depois P): a distância sai do ponto clicado, como o "Through" do
+    AutoCAD; coordenadas digitadas também escolhem o objeto.
   - Alinhar (AL): selecione, Enter, e dê dois pares de pontos (origem e destino); o desenho é movido e girado para
     encaixar, e com S também escalado. Útil para levar um croqui ou planta para as coordenadas certas.
   - Copiar propriedades (MA): selecione os objetos que vão mudar, Enter, e clique no modelo; eles passam para a

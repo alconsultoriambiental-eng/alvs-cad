@@ -46,9 +46,12 @@ std::string Sessao::aviso() const {
   if (atual_ == "sobreposicao" && etapa_ == Etapa::Selecionar) return "Selecione as áreas a conferir (lotes; T = todos; Enter conclui):";
   if (etapa_ == Etapa::Selecionar) return "Selecione objetos (clique ou janela; T = todos; Enter conclui):";
   if (atual_ == "deslocar") {
-    if (etapa_ == Etapa::Distancia) return distDeslocar_ > 0 ? "Distância de deslocamento <" + nf(distDeslocar_, 3) + ">:" : "Distância de deslocamento:";
+    if (etapa_ == Etapa::Distancia)
+      return deslocarPassante_ ? "Dist\xC3\xA2ncia de deslocamento ou [P = passando por um ponto] <passando por um ponto>:"
+             : distDeslocar_ > 0 ? "Dist\xC3\xA2ncia de deslocamento ou [P = passando por um ponto] <" + nf(distDeslocar_, 3) + ">:"
+                                 : "Dist\xC3\xA2ncia de deslocamento ou [P = passando por um ponto]:";
     if (etapa_ == Etapa::Objeto) return "Objeto a deslocar (Enter conclui):";
-    return "Clique do lado para onde deslocar:";
+    return deslocarPassante_ ? "Ponto por onde a c\xC3\xB3pia deve passar:" : "Clique do lado para onde deslocar:";
   }
   if (etapa_ == Etapa::ApagarOriginais) return "Apagar os originais? [Sim/Não] <Não>:";
   if (etapa_ == Etapa::Matriz) {
@@ -230,13 +233,19 @@ void Sessao::texto(const std::string& entrada) {
   }
   if (atual_ == "deslocar" && etapa_ == Etapa::Distancia) {
     if (s.empty()) {
-      if (distDeslocar_ > 0) etapa_ = Etapa::Objeto;
+      if (distDeslocar_ > 0 || deslocarPassante_) etapa_ = Etapa::Objeto;
       else escrever("Digite a distância.");
+      return;
+    }
+    if (opc == "P" || opc == "PASSANTE" || opc == "T" || opc == "THROUGH") {
+      deslocarPassante_ = true;
+      etapa_ = Etapa::Objeto;
       return;
     }
     const double d = numeroDigitado(s);
     if (!(d > 0)) { escrever("A distância precisa ser um número maior que zero."); return; }
     distDeslocar_ = d;
+    deslocarPassante_ = false;
     etapa_ = Etapa::Objeto;
     return;
   }
@@ -260,7 +269,9 @@ void Sessao::texto(const std::string& entrada) {
   }
   if (atual_ == "deslocar" && etapa_ == Etapa::Objeto) {
     if (s.empty()) { encerrar(); return; }
-    escrever("Clique no objeto a deslocar (Enter conclui).");
+    const auto p = interpretarPonto(s, std::nullopt);  // coordenada digitada vale como clique
+    if (p.ok) aceitarPonto(p.p);
+    else escrever("Clique no objeto a deslocar (Enter conclui).");
     return;
   }
   if (atual_ == "cotaraio" || atual_ == "cotadiametro") {
@@ -714,8 +725,10 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   if (id == "deslocar") {
     etapa_ = Etapa::Distancia;
     if (!args.empty()) {
+      const std::string a = texto::maiusculaSemAcento(args[0]);
       const double d = numeroDigitado(args[0]);
-      if (d > 0) { distDeslocar_ = d; etapa_ = Etapa::Objeto; }
+      if (a == "P" || a == "PASSANTE" || a == "T" || a == "THROUGH") { deslocarPassante_ = true; etapa_ = Etapa::Objeto; }
+      else if (d > 0) { distDeslocar_ = d; deslocarPassante_ = false; etapa_ = Etapa::Objeto; }
     }
     return;
   }
@@ -1276,8 +1289,14 @@ void Sessao::pontoEdicao(geo::Vec2 p) {
       const doc::Entidade* e = objDeslocar_ ? doc_.procurar(*objDeslocar_) : nullptr;
       etapa_ = Etapa::Objeto;
       if (!e) return;
-      const auto g = doc::deslocar(e->g, distDeslocar_, p);
-      if (!g) { escrever("Não cabe uma cópia paralela a " + nf(distDeslocar_, 3) + " deste lado."); return; }
+      double dist = distDeslocar_;
+      if (deslocarPassante_) {
+        dist = doc::distancia(p, e->g);
+        if (!(dist > 1e-9)) { escrever("O ponto está sobre o objeto: escolha um ponto fora dele."); return; }
+      }
+      const auto g = doc::deslocar(e->g, dist, p);
+      if (!g) { escrever("Não cabe uma cópia paralela a " + nf(dist, 3) + " deste lado."); return; }
+      if (deslocarPassante_) escrever("C\xC3\xB3pia a " + nf(dist, 3) + ".");
       doc::Entidade c = *e;
       c.g = *g;
       doc_.iniciar("Deslocar");
