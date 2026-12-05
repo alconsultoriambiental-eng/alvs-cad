@@ -1,0 +1,14 @@
+add_executable(alvs_testes
+  main.cpp
+  test_analitica.cpp
+  test_poligono.cpp
+  test_utm.cpp
+  test_entrada.cpp
+  test_sessao.cpp
+  test_texto.cpp
+  test_documento.cpp
+  test_dxf.cpp
+)
+target_link_libraries(alvs_testes PRIVATE alvs_core)
+target_compile_definitions(alvs_testes PRIVATE ALVS_DADOS_TESTE="${CMAKE_CURRENT_SOURCE_DIR}/dados")
+add_test(NAME nucleo COMMAND alvs_testes)

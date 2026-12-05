@@ -1,0 +1,142 @@
+#pragma once
+// Documento do desenho: entidades, camadas e desfazer/refazer por transação.
+// Cada transação guarda só os objetos que mudaram (antes e depois), e não uma cópia do projeto inteiro,
+// para que desfazer custe o mesmo num desenho de cem ou de um milhão de entidades.
+
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <variant>
+#include <vector>
+
+#include "alvs/geometria/analitica.hpp"
+#include "alvs/geometria/poligono.hpp"
+
+namespace alvs::doc {
+
+using Id = std::uint64_t;
+
+struct Ponto {
+  geo::Vec2 p;
+  double z = 0;
+};
+struct Linha {
+  geo::Vec2 a, b;
+  double za = 0, zb = 0;
+};
+/// Polilinha 2D com curvatura por trecho (bulge do DXF: tan(ângulo central / 4); 0 = reta).
+struct Polilinha {
+  std::vector<geo::Vec2> v;
+  std::vector<double> bulge;  ///< mesmo tamanho de v (ou vazio = todos retos)
+  bool fechada = false;
+  double elevacao = 0;
+};
+struct Circulo {
+  geo::Vec2 c;
+  double r = 0;
+};
+/// Arco no sentido anti-horário, de anguloInicial a anguloFinal (graus).
+struct Arco {
+  geo::Vec2 c;
+  double r = 0, anguloInicial = 0, anguloFinal = 0;
+};
+struct Texto {
+  geo::Vec2 p;
+  double altura = 1, rotacao = 0;  ///< rotação em graus
+  std::string conteudo;            ///< UTF-8
+};
+
+using Geometria = std::variant<Ponto, Linha, Polilinha, Circulo, Arco, Texto>;
+
+/// Cor no índice ACI (1 a 255); 256 = "da camada".
+inline constexpr int COR_DA_CAMADA = 256;
+
+struct Entidade {
+  Id id = 0;
+  std::string camada = "0";
+  int cor = COR_DA_CAMADA;
+  Geometria g;
+};
+
+struct Camada {
+  std::string nome;
+  int cor = 7;
+  bool visivel = true;
+  bool travada = false;
+};
+
+/// Caixa envolvente de uma geometria (arcos e círculos pela extensão real, não pelo quadrado do raio).
+geo::Caixa caixa(const Geometria& g);
+/// Pontos notáveis para aderência (OSNAP): extremos, vértices, centros, ponto médio de linhas.
+std::vector<geo::Vec2> pontosNotaveis(const Geometria& g);
+/// Nome do tipo, em português ("Linha", "Polilinha"...).
+const char* nomeTipo(const Geometria& g);
+
+class Documento {
+ public:
+  Documento();
+
+  // ---------------------------------------------------------------- leitura
+  const std::vector<Entidade>& entidades() const { return ents_; }
+  const Entidade* procurar(Id id) const;
+  const std::map<std::string, Camada>& camadas() const { return camadas_; }
+  const Camada* camada(const std::string& nome) const;
+  geo::Caixa extensao() const;
+  size_t tamanho() const { return ents_.size(); }
+  /// Muda a cada alteração aplicada (inclusive desfazer e refazer): serve para saber se há algo a salvar.
+  std::uint64_t revisao() const { return revisao_; }
+
+  // ---------------------------------------------------------------- alteração (sempre dentro de uma transação)
+  /// Abre uma transação. Alterações feitas fora de uma transação abrem e fecham uma sozinhas.
+  void iniciar(std::string nome);
+  /// Fecha a transação; se nada mudou, ela não entra no histórico.
+  void confirmar();
+  /// Desfaz o que a transação aberta já alterou e a descarta.
+  void cancelar();
+  bool emTransacao() const { return aberta_.has_value(); }
+
+  Id adicionar(Entidade e);
+  /// Carga em massa (leitura de arquivo): não abre transação nem entra no histórico.
+  Id carregar(Entidade e);
+  bool remover(Id id);
+  bool substituir(Id id, Geometria g);
+  void definirCamada(const Camada& c);
+  /// Esvazia o documento e o histórico (ao abrir outro arquivo).
+  void limpar();
+
+  // ---------------------------------------------------------------- histórico
+  bool podeDesfazer() const { return !feitas_.empty(); }
+  bool podeRefazer() const { return !desfeitas_.empty(); }
+  /// Nome da transação desfeita ou refeita, ou vazio quando não havia nada.
+  std::string desfazer();
+  std::string refazer();
+  /// Limite de transações guardadas (as mais antigas saem primeiro).
+  void limiteHistorico(size_t n) { limite_ = n; }
+
+ private:
+  struct Mudanca {
+    Id id;
+    std::optional<Entidade> antes, depois;  ///< antes vazio = criada; depois vazio = apagada
+  };
+  struct Transacao {
+    std::string nome;
+    std::vector<Mudanca> mudancas;
+  };
+
+  void registrar(Id id, std::optional<Entidade> antes, std::optional<Entidade> depois);
+  void aplicar(Id id, const std::optional<Entidade>& estado);
+  void garantirTransacao(bool& abriAqui, const char* nome);
+
+  std::vector<Entidade> ents_;
+  std::unordered_map<Id, size_t> indice_;
+  std::map<std::string, Camada> camadas_;
+  Id proximoId_ = 1;
+  std::uint64_t revisao_ = 0;
+  std::optional<Transacao> aberta_;
+  std::vector<Transacao> feitas_, desfeitas_;
+  size_t limite_ = 500;
+};
+
+}  // namespace alvs::doc

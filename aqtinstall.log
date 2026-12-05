@@ -1,0 +1,2 @@
+2026-12-05 02:46:29,984 - aqt.metadata - DEBUG - metadata 140437082130240 Connection to 'https://download.qt.io' failed. Retrying with fallback 'https://ftp1.nluug.nl/languages/qt/'.
+2026-12-05 02:46:34,531 - aqt.main - ERROR - installer 140437082130240 Failure to connect to https://ftp1.nluug.nl/languages/qt/online/qtsdkrepository/mac_x64/desktop/: ProxyError

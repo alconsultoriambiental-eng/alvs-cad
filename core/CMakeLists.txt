@@ -1,0 +1,17 @@
+# Núcleo do ALVS CAD: geometria, geodésia, entrada de comandos, documento e arquivos.
+# Sem dependências externas e sem Qt: serve ao aplicativo, aos testes e às ferramentas.
+
+add_library(alvs_core STATIC
+  src/analitica.cpp
+  src/poligono.cpp
+  src/utm.cpp
+  src/entrada.cpp
+  src/sessao.cpp
+  src/texto.cpp
+  src/documento.cpp
+  src/dxf.cpp
+)
+
+target_include_directories(alvs_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_features(alvs_core PUBLIC cxx_std_20)
+set_target_properties(alvs_core PROPERTIES POSITION_INDEPENDENT_CODE ON)

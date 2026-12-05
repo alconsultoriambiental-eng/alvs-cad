@@ -1,0 +1,27 @@
+#pragma once
+// Utilidades de texto: maiúsculas sem acento (para reconhecer comandos digitados),
+// conversão entre UTF-8 e Windows-1252 (codificação dos DXF até a versão 2004) e números sem depender da localidade.
+
+#include <string>
+#include <string_view>
+
+namespace alvs::texto {
+
+/// Maiúsculas e sem acentos do português (á→A, ç→C, õ→O ...). Outros caracteres não ASCII ficam como estão.
+std::string maiusculaSemAcento(std::string_view s);
+bool utf8Valido(std::string_view s);
+/// Windows-1252 → UTF-8.
+std::string cp1252ParaUtf8(std::string_view s);
+/// UTF-8 → Windows-1252; o que não existe em 1252 vira '?'.
+std::string utf8ParaCp1252(std::string_view s);
+
+/// Lê um número decimal com ponto ("−12.5", "1e-3", "  7 "), sem depender da localidade do sistema.
+/// Devolve false se o texto não é um número completo.
+bool lerDouble(std::string_view s, double& out);
+bool lerInt(std::string_view s, long long& out);
+/// Escreve com casas decimais fixas e ponto decimal, sem depender da localidade; remove zeros finais.
+std::string formatar(double v, int casas = 6);
+
+std::string_view aparar(std::string_view s);
+
+}  // namespace alvs::texto

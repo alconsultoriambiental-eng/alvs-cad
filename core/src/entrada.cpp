@@ -1,0 +1,234 @@
+#include "alvs/comandos/entrada.hpp"
+
+#include <cmath>
+#include <limits>
+#include <regex>
+
+#include "alvs/texto/texto.hpp"
+
+namespace alvs::cmd {
+namespace {
+
+constexpr double NaN = std::numeric_limits<double>::quiet_NaN();
+
+void trocarTodos(std::string& s, std::string_view de, std::string_view para) {
+  if (de.empty()) return;
+  size_t pos = 0;
+  while ((pos = s.find(de, pos)) != std::string::npos) {
+    s.replace(pos, de.size(), para);
+    pos += para.size();
+  }
+}
+
+std::vector<std::string> dividir(const std::string& s, char sep) {
+  std::vector<std::string> out;
+  std::string atual;
+  for (char c : s) {
+    if (c == sep) { out.push_back(atual); atual.clear(); } else atual += c;
+  }
+  out.push_back(atual);
+  return out;
+}
+
+std::vector<std::string> palavras(std::string_view s) {
+  std::vector<std::string> out;
+  std::string atual;
+  for (char c : s) {
+    if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+      if (!atual.empty()) { out.push_back(atual); atual.clear(); }
+    } else atual += c;
+  }
+  if (!atual.empty()) out.push_back(atual);
+  return out;
+}
+
+size_t contar(std::string_view s, char c) {
+  size_t n = 0;
+  for (char x : s) n += x == c;
+  return n;
+}
+
+}  // namespace
+
+const std::vector<Comando>& comandos() {
+  static const std::vector<Comando> tabela = {
+      {"linha", {"L", "LINE", "LINHA"}, "Desenhar linhas, segmento a segmento"},
+      {"polilinha", {"PL", "PLINE", "POLILINHA"}, "Desenhar polilinha (C fecha)"},
+      {"circulo", {"C", "CIRCLE", "CIRCULO"}, "Círculo por centro e raio"},
+      {"distancia", {"DI", "DIST", "DISTANCIA"}, "Medir distância, azimute, rumo, Δx e Δy entre dois pontos"},
+      {"coordenada", {"ID", "COORDENADA"}, "Ler as coordenadas de um ponto"},
+      {"area", {"AA", "AREA"}, "Medir área e perímetro por pontos"},
+      {"apagar", {"E", "ERASE", "APAGAR"}, "Apagar o último objeto selecionado ou desenhado"},
+      {"zoom", {"Z", "ZOOM"}, "Z E enquadra tudo; Z + aproxima; Z - afasta"},
+      {"desfazer", {"U", "UNDO", "DESFAZER"}, "Desfazer a última alteração (Ctrl+Z)"},
+      {"refazer", {"REDO", "REFAZER"}, "Refazer o que foi desfeito (Ctrl+Y)"},
+      {"abrir", {"OPEN", "ABRIR"}, "Abrir um desenho DXF (Ctrl+O)"},
+      {"salvar", {"SAVE", "QSAVE", "SALVAR"}, "Salvar o desenho em DXF (Ctrl+S)"},
+      {"aderir", {"OS", "OSNAP", "ADERIR"}, "Ligar ou desligar a aderência a extremos e centros (F3)"},
+      {"orto", {"ORTHO", "ORTO"}, "Ligar ou desligar o modo ortogonal (F8)"},
+      {"ajuda", {"?", "HELP", "AJUDA"}, "Mostrar a lista de comandos"},
+  };
+  return tabela;
+}
+
+std::optional<ComandoDigitado> resolverComando(std::string_view texto) {
+  auto partes = palavras(texto::maiusculaSemAcento(texto));
+  if (partes.empty()) return std::nullopt;
+  for (const auto& c : comandos()) {
+    for (const auto& a : c.apelidos) {
+      if (a == partes[0]) return ComandoDigitado{c.id, std::vector<std::string>(partes.begin() + 1, partes.end())};
+    }
+  }
+  return std::nullopt;
+}
+
+double numeroDigitado(std::string_view entrada) {
+  std::string t;
+  for (char c : entrada) if (c != ' ' && c != '\t') t += c;
+  trocarTodos(t, "\xE2\x88\x92", "-");  // sinal de menos tipográfico (U+2212)
+  if (!t.empty() && t[0] == '+') t.erase(0, 1);
+  if (t.empty()) return NaN;
+  static const std::regex milhar(R"(^-?\d{1,3}(\.\d{3})+$)");
+  static const std::regex final(R"(^-?(\d+\.?\d*|\.\d+)$)");
+  if (t.find(',') != std::string::npos) {
+    if (contar(t, ',') > 1) return NaN;
+    const std::string inteiro = t.substr(0, t.find(','));
+    if (inteiro.find('.') != std::string::npos && !std::regex_match(inteiro, milhar)) return NaN;
+    std::string u;
+    for (char c : t) if (c != '.') u += (c == ',' ? '.' : c);
+    t = u;
+  } else if (contar(t, '.') > 1) {
+    if (!std::regex_match(t, milhar)) return NaN;
+    std::string u;
+    for (char c : t) if (c != '.') u += c;
+    t = u;
+  }
+  if (!std::regex_match(t, final)) return NaN;
+  double v;
+  return texto::lerDouble(t, v) ? v : NaN;
+}
+
+double interpretarAngulo(std::string_view entrada) {
+  std::string s(entrada);
+  trocarTodos(s, "\xC2\xB0", "D");      // °
+  trocarTodos(s, "\xC2\xBA", "D");      // º
+  trocarTodos(s, "\xE2\x80\xB2", "'");  // ′
+  trocarTodos(s, "\xE2\x80\x99", "'");  // ’
+  trocarTodos(s, "`", "'");
+  trocarTodos(s, "\xE2\x80\xB3", "\"");  // ″
+  trocarTodos(s, "\xE2\x80\x9D", "\"");  // ”
+  trocarTodos(s, "''", "\"");
+  s = texto::maiusculaSemAcento(s);
+  std::string t;
+  for (char c : s) if (c != ' ' && c != '\t') t += c;
+  if (t.empty()) return NaN;
+
+  std::string quad;
+  std::smatch m;
+  static const std::regex rumoAntes(R"(^([NS])(.+?)([ELWO])$)");
+  static const std::regex rumoDepois(R"(^(.+?)(NE|SE|SW|SO|NW|NO)$)");
+  if (std::regex_match(t, m, rumoAntes)) {
+    quad = m[1].str() + ((m[3] == "E" || m[3] == "L") ? "E" : "W");
+    t = m[2].str();
+  } else if (std::regex_match(t, m, rumoDepois)) {
+    const std::string q = m[2].str();
+    quad = std::string(1, q[0]) + (q[1] == 'E' ? "E" : "W");
+    t = m[1].str();
+  }
+  static const std::regex angulo(R"re(^(\d+(?:[.,]\d+)?)(?:D(?:(\d+(?:[.,]\d+)?)'(?:(\d+(?:[.,]\d+)?)")?)?)?$)re");
+  if (!std::regex_match(t, m, angulo)) return NaN;
+  auto num = [](const std::ssub_match& g) {
+    if (!g.matched) return 0.0;
+    std::string v = g.str();
+    for (auto& c : v) if (c == ',') c = '.';
+    double d = 0;
+    texto::lerDouble(v, d);
+    return d;
+  };
+  const double min = num(m[2]), seg = num(m[3]);
+  if (min >= 60 || seg >= 60) return NaN;
+  const double a = num(m[1]) + min / 60 + seg / 3600;
+  if (quad.empty()) return a <= 360 ? std::fmod(a, 360.0) : NaN;
+  if (a > 90) return NaN;
+  const double az = quad == "NE" ? a : quad == "SE" ? 180 - a : quad == "SW" ? 180 + a : 360 - a;
+  return std::fmod(az, 360.0);
+}
+
+PontoDigitado interpretarPonto(std::string_view texto, std::optional<geo::Vec2> anterior, bool utm) {
+  PontoDigitado r;
+  std::string s(texto::aparar(texto));
+  if (s.empty()) { r.erro = "Nada digitado."; return r; }
+  const bool relativo = s[0] == '@';
+  if (relativo) s = std::string(texto::aparar(std::string_view(s).substr(1)));
+
+  if (s.find('<') != std::string::npos) {
+    if (!anterior) { r.erro = "A forma distância<azimute parte do ponto anterior: marque ou digite antes o primeiro ponto."; return r; }
+    auto partes = dividir(s, '<');
+    if (partes.size() != 2) { r.erro = "Use distância<azimute, por exemplo @241,67<94°16'17\"."; return r; }
+    const double dist = numeroDigitado(partes[0]);
+    const double az = interpretarAngulo(partes[1]);
+    if (!(dist > 0)) { r.erro = "Distância inválida. Exemplo: @241,67<94°16'17\"."; return r; }
+    if (!std::isfinite(az)) { r.erro = "Azimute ou rumo inválido. Exemplos: 94°16'17\", 94,2714 ou N 85°43' E."; return r; }
+    const double a = geo::rad(az);
+    r.ok = true;
+    r.p = {anterior->x + dist * std::sin(a), anterior->y + dist * std::cos(a)};
+    r.forma = "polar";
+    r.dist = dist;
+    r.azimute = az;
+    return r;
+  }
+
+  std::vector<std::string> campos;
+  if (s.find(';') != std::string::npos) campos = dividir(s, ';');
+  else if (s.find_first_of(" \t") != std::string::npos) campos = palavras(s);
+  else if (contar(s, ',') == 1) campos = dividir(s, ',');
+  else campos = {s};
+  std::vector<std::string> limpos;
+  for (auto& c : campos) {
+    auto a = texto::aparar(c);
+    if (!a.empty()) limpos.emplace_back(a);
+  }
+  if (limpos.size() != 2) { r.erro = "Digite dois valores: x e y (Este e Norte), @Δx Δy ou distância<azimute."; return r; }
+  const double a = numeroDigitado(limpos[0]), b = numeroDigitado(limpos[1]);
+  if (!std::isfinite(a) || !std::isfinite(b)) { r.erro = "Número inválido. Use vírgula ou ponto decimal."; return r; }
+  if (relativo) {
+    if (!anterior) { r.erro = "Não há ponto anterior para a entrada relativa (@)."; return r; }
+    r.ok = true;
+    r.p = {anterior->x + a, anterior->y + b};
+    r.forma = "relativo";
+    return r;
+  }
+  double e = a, n = b;
+  if (utm) {
+    if (a > 1000000 && b < 1000000) { e = b; n = a; }
+    if (!(e >= 100000 && e <= 900000) || !(n >= 0 && n <= 10000000)) {
+      r.erro = "Coordenadas fora da faixa UTM: Este de 100.000 a 900.000 m e Norte de 0 a 10.000.000 m.";
+      return r;
+    }
+  }
+  r.ok = true;
+  r.p = {e, n};
+  r.forma = "absoluto";
+  return r;
+}
+
+Medida medir(geo::Vec2 a, geo::Vec2 b, std::optional<double> za, std::optional<double> zb) {
+  Medida m;
+  m.dx = b.x - a.x;
+  m.dy = b.y - a.y;
+  m.dist = std::hypot(m.dx, m.dy);
+  m.azimute = m.dist > 0 ? geo::graus(std::atan2(m.dx, m.dy)) : NaN;
+  if (m.azimute < 0) m.azimute += 360;
+  if (za && zb) {
+    m.dz = *zb - *za;
+    m.inclinada = std::hypot(m.dist, *m.dz);
+    m.declividade = m.dist > 0 ? (*m.dz / m.dist) * 100 : NaN;
+  }
+  return m;
+}
+
+geo::Vec2 ortogonal(geo::Vec2 anterior, geo::Vec2 p) {
+  return std::abs(p.x - anterior.x) >= std::abs(p.y - anterior.y) ? geo::Vec2{p.x, anterior.y} : geo::Vec2{anterior.x, p.y};
+}
+
+}  // namespace alvs::cmd

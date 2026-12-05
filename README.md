@@ -1,0 +1,80 @@
+# ALVS CAD
+
+CAD desktop para Windows e macOS, no padrão de operação do AutoCAD/Civil 3D, com civil, GIS e
+conferência automática no mesmo programa. Sucessor do ALVS Infra 0.3 (versão web).
+
+Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e plano](https://claude.ai/artifact/PkaLkYy2qJARQPwgVjV9xr).
+
+**Situação: fase 1, fundação.** Esta é a primeira versão do núcleo nativo.
+
+## O que já faz
+
+- **Núcleo C++20 sem dependências externas** (`core/`):
+  - Geometria analítica: interseções de retas, segmentos e circunferências, circunferência por 3 pontos,
+    mediatriz, bissetriz, tangentes por um ponto e tangentes comuns a duas circunferências, concordância
+    (FILLET), divisão de segmentos, polígonos regulares inscritos e circunscritos, elipse e parábola.
+  - Polígonos: área de Gauss com origem local (exata em coordenadas UTM), perímetro, centroide,
+    ponto interno, lados que se cruzam; azimute, rumo e graus/minutos/segundos.
+  - UTM no SIRGAS 2000 (séries de Krüger), fator de escala, convergência e EPSG, conferidos contra os
+    vetores do pyproj herdados do ALVS Infra 0.3.
+  - Documento com camadas e desfazer/refazer por transação (guarda só o que mudou).
+  - DXF: leitura de R12 a 2018 (LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE, TEXT, MTEXT e camadas,
+    com acentos em Windows-1252 ou \U+) e gravação em R12, auditada sem erros pelo ezdxf.
+  - Linha de comando: apelidos de mercado (L, PL, C, DI, ID, AA, E, Z, U, REDO, OPEN, SAVE, OSNAP,
+    ORTHO, ?), pontos absolutos, relativos (`@dx dy`) e polares por azimute ou rumo
+    (`@241,67<94°16'17"`, `@50<N 30° E`), números com vírgula ou ponto.
+- **Aplicativo Qt 6** (`app/`): planta com zoom no cursor e deslocamento, aderência a extremos, meios e
+  centros (F3), modo ortogonal (F8), elástico dos comandos, histórico e linha de comando, abrir e salvar DXF.
+
+## Desempenho medido (Portão 1)
+
+`alvs_bench 1000000` gera um desenho de 1 milhão de entidades, grava e lê o DXF (187 MB):
+
+| Etapa | Tempo (Linux, 1 núcleo) |
+| --- | --- |
+| Leitura do DXF | 0,85 s (meta: menos de 10 s) |
+| Gravação DXF R12 | 2,9 s |
+| Extensão do desenho | 0,02 s |
+
+O desenho na tela ainda usa QPainter (CPU). O renderizador em GPU (QRhi: Vulkan, Metal, Direct3D 12)
+é o próximo passo da fase 1, para navegar a 60 quadros por segundo com esse volume.
+
+## Compilar
+
+Requisitos: CMake 3.21+, compilador C++20 (MSVC 2022, Apple Clang 15+, GCC 12+) e Qt 6.4+ para o aplicativo.
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+./build/ferramentas/alvs_bench 1000000
+```
+
+Sem Qt, o núcleo, os testes e a ferramenta de desempenho compilam normalmente (`-DALVS_APP=OFF`).
+
+O aplicativo aceita, para testes automáticos:
+`"ALVS CAD" desenho.dxf --executar "L|0 0|@100<45|" --captura tela.png`.
+
+A integração contínua (GitHub Actions) compila e testa em Windows, macOS e Linux a cada envio e publica
+o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefatos.
+
+## Estrutura
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `core/include/alvs/geometria` | Geometria analítica e polígonos |
+| `core/include/alvs/geodesia` | UTM / SIRGAS 2000 |
+| `core/include/alvs/comandos` | Entrada de comandos e pontos; sessão da linha de comando |
+| `core/include/alvs/documento` | Entidades, camadas, transações |
+| `core/include/alvs/arquivos` | DXF |
+| `app/` | Aplicativo Qt 6 |
+| `tests/` | Testes do núcleo (sem dependências) e arquivos de exemplo |
+| `ferramentas/` | Medição de desempenho |
+| `docs/` | Licenças de terceiros |
+
+## Próximos passos da fase 1
+
+1. Renderizador em GPU sobre QRhi e índice espacial no núcleo.
+2. Seleção de objetos e edição (mover, copiar, girar, aparar, estender, deslocar, FILLET).
+3. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
+4. Empacotar o ALVS Infra 0.3 como instalável para uso imediato enquanto o núcleo cresce.
