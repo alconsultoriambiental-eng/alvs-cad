@@ -41,7 +41,7 @@ class Sessao {
   /// O elástico deve ligar o último ponto ao cursor?
   bool mostraElastico() const;
   /// Para o comando círculo: o elástico é um círculo com centro no primeiro ponto.
-  bool elasticoCircular() const { return atual_ == "circulo" && pts_.size() == 1; }
+  bool elasticoCircular() const { return atual_ == "circulo" && circuloModo_ == 0 && pts_.size() == 1; }
 
   // ---------------------------------------------------------------- seleção
   /// Objetos selecionados (antes de um comando, ou sendo escolhidos dentro dele).
@@ -219,8 +219,9 @@ class Sessao {
   std::optional<doc::Id> ultimaCriada_;
   Etapa etapa_ = Etapa::Pontos;
   bool deslocarPassante_ = false;  ///< DESLOCAR (O) pela opção P: a cópia passa pelo ponto clicado
-  bool copiaEdicao_ = false;
-  bool arcoCentro_ = false;  ///< ARCO com a opção C: centro, início e fim  ///< GIRAR ou ESCALA com a opção C: gira ou escala uma cópia e mantém os originais
+  bool copiaEdicao_ = false;  ///< GIRAR ou ESCALA com a opção C: gira ou escala uma cópia e mantém os originais
+  bool arcoCentro_ = false;   ///< ARCO com a opção C: centro, início e fim
+  int circuloModo_ = 0;       ///< CÍRCULO: 0 = centro e raio, 2 = dois pontos do diâmetro, 3 = três pontos
   int escalaRef_ = 0;  ///< ESCALA ou GIRAR por referência: 1 = pedindo o valor atual, 2 = o novo
   double refComprimento_ = 0;  ///< comprimento (ESCALA) ou ângulo em graus (GIRAR) de referência
   std::vector<doc::Id> selecao_;
