@@ -17,14 +17,20 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     ponto interno, lados que se cruzam; azimute, rumo e graus/minutos/segundos.
   - UTM no SIRGAS 2000 (séries de Krüger), fator de escala, convergência e EPSG, conferidos contra os
     vetores do pyproj herdados do ALVS Infra 0.3.
-  - Documento com camadas e desfazer/refazer por transação (guarda só o que mudou).
+  - Documento com camadas e desfazer/refazer por transação (guarda só o que mudou), e índice espacial
+    (grade com espalhamento) para achar objetos por região sem varrer o desenho.
+  - Edição: transformações (mover, girar, escala, espelhar com texto legível), distância de um ponto a
+    cada objeto, seleção por janela e por cruzamento, e cópia paralela (offset) de linha, círculo, arco
+    e polilinha com cantos vivos e trechos curvos.
   - DXF: leitura de R12 a 2018 (LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE, TEXT, MTEXT e camadas,
     com acentos em Windows-1252 ou \U+) e gravação em R12, auditada sem erros pelo ezdxf.
-  - Linha de comando: apelidos de mercado (L, PL, C, DI, ID, AA, E, Z, U, REDO, OPEN, SAVE, OSNAP,
-    ORTHO, ?), pontos absolutos, relativos (`@dx dy`) e polares por azimute ou rumo
+  - Linha de comando: apelidos de mercado (L, PL, C, DI, ID, AA, E, M, CO, RO, SC, MI, O, Z, U, REDO,
+    OPEN, SAVE, OSNAP, ORTHO, ?), seleção antes ou dentro do comando (clique, janela, cruzamento, T = todos), pontos absolutos, relativos (`@dx dy`) e polares por azimute ou rumo
     (`@241,67<94°16'17"`, `@50<N 30° E`), números com vírgula ou ponto.
 - **Aplicativo Qt 6** (`app/`): planta com zoom no cursor e deslocamento, aderência a extremos, meios e
-  centros (F3), modo ortogonal (F8), elástico dos comandos, histórico e linha de comando, abrir e salvar DXF.
+  centros (F3), modo ortogonal (F8), elástico dos comandos, seleção com destaque, janela azul e cruzamento
+  verde, prévia dos objetos ao mover, copiar, girar, escalar e espelhar, Delete apaga e Ctrl+A seleciona tudo,
+  histórico e linha de comando, abrir e salvar DXF.
 
 ## Desempenho medido (Portão 1)
 
@@ -35,6 +41,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
 | Leitura do DXF | 0,85 s (meta: menos de 10 s) |
 | Gravação DXF R12 | 2,9 s |
 | Extensão do desenho | 0,02 s |
+| Índice espacial (construção) | 0,74 s |
+| Consulta de uma região de 2 × 2 m | 3,7 µs |
 
 O desenho na tela ainda usa QPainter (CPU). O renderizador em GPU (QRhi: Vulkan, Metal, Direct3D 12)
 é o próximo passo da fase 1, para navegar a 60 quadros por segundo com esse volume.
@@ -74,7 +82,8 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 
 ## Próximos passos da fase 1
 
-1. Renderizador em GPU sobre QRhi e índice espacial no núcleo.
-2. Seleção de objetos e edição (mover, copiar, girar, aparar, estender, deslocar, FILLET).
-3. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
-4. Empacotar o ALVS Infra 0.3 como instalável para uso imediato enquanto o núcleo cresce.
+1. Renderizador em GPU sobre QRhi.
+2. Mais edição: aparar, estender, concordar (FILLET), chanfro, alças nos objetos selecionados.
+3. Formatos: exportar PDF e SVG; imagens raster e GeoTIFF; DWG pelo ODA (ver o plano).
+4. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
+5. Empacotar o ALVS Infra 0.3 como instalável para uso imediato enquanto o núcleo cresce.

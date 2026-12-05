@@ -1,5 +1,6 @@
 #include "alvs/comandos/sessao.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -41,6 +42,19 @@ std::vector<Pedido> Sessao::consumirPedidos() {
 
 std::string Sessao::aviso() const {
   const size_t n = pts_.size();
+  if (canto_) return "Outro canto da janela:";
+  if (etapa_ == Etapa::Selecionar) return "Selecione objetos (clique ou janela; T = todos; Enter conclui):";
+  if (atual_ == "deslocar") {
+    if (etapa_ == Etapa::Distancia) return distDeslocar_ > 0 ? "Distância de deslocamento <" + nf(distDeslocar_, 3) + ">:" : "Distância de deslocamento:";
+    if (etapa_ == Etapa::Objeto) return "Objeto a deslocar (Enter conclui):";
+    return "Clique do lado para onde deslocar:";
+  }
+  if (etapa_ == Etapa::ApagarOriginais) return "Apagar os originais? [Sim/Não] <Não>:";
+  if (atual_ == "mover") return n == 0 ? "Ponto base ou deslocamento:" : "Segundo ponto (Enter usa o primeiro como deslocamento):";
+  if (atual_ == "copiar") return n == 0 ? "Ponto base ou deslocamento:" : "Segundo ponto (Enter conclui):";
+  if (atual_ == "girar") return n == 0 ? "Ponto base:" : "Ângulo de giro em graus, anti-horário (ou clique):";
+  if (atual_ == "escala") return n == 0 ? "Ponto base:" : "Fator de escala (ou clique):";
+  if (atual_ == "espelhar") return n == 0 ? "Primeiro ponto do eixo de espelhamento:" : "Segundo ponto do eixo:";
   if (atual_ == "linha") return n == 0 ? "Primeiro ponto:" : (n >= 3 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto (Enter conclui):");
   if (atual_ == "polilinha") return n == 0 ? "Primeiro ponto:" : (n >= 2 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto:");
   if (atual_ == "circulo") return n == 0 ? "Centro:" : "Raio (número ou ponto):";
@@ -52,11 +66,17 @@ std::string Sessao::aviso() const {
 
 bool Sessao::mostraElastico() const {
   if (pts_.empty()) return false;
+  if (ehEdicao(atual_)) return etapa_ == Etapa::Pontos;
   return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo";
 }
 
 void Sessao::cancelar() {
-  if (atual_.empty()) return;
+  if (atual_.empty()) {
+    // Sem comando, o Esc desfaz a janela começada ou, depois, a seleção.
+    if (canto_) canto_.reset();
+    else selecao_.clear();
+    return;
+  }
   if (atual_ == "polilinha" && pts_.size() >= 2) {
     escrever("*Cancelado* (a polilinha não foi criada)");
   } else {
@@ -66,9 +86,13 @@ void Sessao::cancelar() {
 }
 
 void Sessao::encerrar() {
+  if (ehEdicao(atual_)) selecao_.clear();
   if (!atual_.empty()) ultimo_ = atual_;
   atual_.clear();
   pts_.clear();
+  etapa_ = Etapa::Pontos;
+  canto_.reset();
+  objDeslocar_.reset();
 }
 
 void Sessao::texto(const std::string& entrada) {
@@ -87,11 +111,66 @@ void Sessao::texto(const std::string& entrada) {
     return;
   }
 
+  const std::string opc = texto::maiusculaSemAcento(s);
+  if (etapa_ == Etapa::Selecionar) {
+    if (s.empty()) {
+      canto_.reset();
+      filtrarSelecao();
+      if (selecao_.empty()) { escrever("Nada selecionado."); encerrar(); return; }
+      comecarEdicao();
+      return;
+    }
+    if (opc == "T" || opc == "TODOS" || opc == "ALL") { selecionarTodos(); return; }
+    if (opc == "U" || opc == "ULTIMO" || opc == "L" || opc == "LAST") {
+      if (ultimaCriada_ && doc_.procurar(*ultimaCriada_)) acrescentar({*ultimaCriada_}, "último");
+      else escrever("Não há último objeto desenhado.");
+      return;
+    }
+    escrever("Clique nos objetos ou abra uma janela; T seleciona todos; Enter conclui.");
+    return;
+  }
+  if (etapa_ == Etapa::ApagarOriginais) {
+    const bool apagar = opc == "S" || opc == "SIM" || opc == "Y" || opc == "YES";
+    if (!s.empty() && !apagar && opc != "N" && opc != "NAO" && opc != "NO") { escrever("Responda S (sim) ou N (não)."); return; }
+    aplicarEdicao(doc::Afim::espelho(pts_[0], pts_[1]), !apagar, "Espelhar");
+    encerrar();
+    return;
+  }
+  if (atual_ == "deslocar" && etapa_ == Etapa::Distancia) {
+    if (s.empty()) {
+      if (distDeslocar_ > 0) etapa_ = Etapa::Objeto;
+      else escrever("Digite a distância.");
+      return;
+    }
+    const double d = numeroDigitado(s);
+    if (!(d > 0)) { escrever("A distância precisa ser um número maior que zero."); return; }
+    distDeslocar_ = d;
+    etapa_ = Etapa::Objeto;
+    return;
+  }
+  if (atual_ == "deslocar" && etapa_ == Etapa::Objeto) {
+    if (s.empty()) { encerrar(); return; }
+    escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
   if (s.empty()) {
     concluir();
     return;
   }
-  const std::string opc = texto::maiusculaSemAcento(s);
+  if (pts_.size() == 1 && (atual_ == "girar" || atual_ == "escala")) {
+    double v = numeroDigitado(s);
+    if (!std::isfinite(v) && atual_ == "girar") v = interpretarAngulo(s);
+    if (std::isfinite(v)) {
+      if (atual_ == "girar") {
+        aplicarEdicao(doc::Afim::rotacao(pts_[0], geo::rad(v)), false, "Girar");
+      } else {
+        if (!(v > 0)) { escrever("O fator precisa ser maior que zero."); return; }
+        aplicarEdicao(doc::Afim::escala(pts_[0], v), false, "Escala");
+      }
+      encerrar();
+      return;
+    }
+  }
   if ((atual_ == "linha" || atual_ == "polilinha") && (opc == "F" || opc == "FECHAR" || opc == "C" || opc == "CLOSE")) {
     if (atual_ == "linha" && pts_.size() >= 3) {
       doc::Entidade e;
@@ -134,7 +213,10 @@ void Sessao::texto(const std::string& entrada) {
 }
 
 void Sessao::ponto(geo::Vec2 p) {
-  if (atual_.empty()) return;
+  if (atual_.empty() || etapa_ == Etapa::Selecionar) {
+    selecionarEm(p);
+    return;
+  }
   aceitarPonto(p);
 }
 
@@ -173,21 +255,32 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     escrever("Pontos: clique na planta, ou digite x y, @Δx Δy, ou @distância<azimute (ex.: @241,67<94°16'17\" ou @50<N 30° E).");
     return;
   }
-  if (id == "apagar") {
-    if (ultimaCriada_ && doc_.procurar(*ultimaCriada_)) {
-      doc_.remover(*ultimaCriada_);
-      ultimaCriada_.reset();
-      escrever("Apagado o último objeto desenhado.");
-    } else {
-      escrever("Nada a apagar. (A seleção de objetos chega na próxima etapa.)");
-    }
+  canto_.reset();
+  if (ehEdicao(id)) {
+    atual_ = id;
+    filtrarSelecao();
+    if (selecao_.empty()) etapa_ = Etapa::Selecionar;
+    else comecarEdicao();
     return;
   }
   atual_ = id;
+  if (id == "deslocar") {
+    etapa_ = Etapa::Distancia;
+    if (!args.empty()) {
+      const double d = numeroDigitado(args[0]);
+      if (d > 0) { distDeslocar_ = d; etapa_ = Etapa::Objeto; }
+    }
+    return;
+  }
+  etapa_ = Etapa::Pontos;
 }
 
 void Sessao::aceitarPonto(geo::Vec2 p) {
   if (orto && !pts_.empty() && atual_ != "circulo") p = ortogonal(pts_.back(), p);
+  if (ehEdicao(atual_) || atual_ == "deslocar") {
+    pontoEdicao(p);
+    return;
+  }
   if (atual_ == "linha") {
     if (!pts_.empty()) {
       if (geo::quase(pts_.back(), p)) { escrever("O ponto coincide com o anterior."); return; }
@@ -245,7 +338,10 @@ void Sessao::relatarDistancia(geo::Vec2 a, geo::Vec2 b) {
 }
 
 void Sessao::concluir() {
-  if (atual_ == "polilinha") {
+  if (atual_ == "mover" && pts_.size() == 1) {
+    // Enter no segundo ponto: o primeiro é o próprio deslocamento (como no AutoCAD).
+    aplicarEdicao(doc::Afim::translacao(pts_[0]), false, "Mover");
+  } else if (atual_ == "polilinha") {
     if (pts_.size() >= 2) {
       doc::Entidade e;
       e.g = doc::Polilinha{pts_, std::vector<double>(pts_.size(), 0.0), false, 0};
@@ -262,6 +358,176 @@ void Sessao::concluir() {
     }
   }
   encerrar();
+}
+
+// ------------------------------------------------------------------ seleção e edição
+
+bool Sessao::ehEdicao(const std::string& id) const {
+  return id == "apagar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar";
+}
+
+bool Sessao::editavel(const doc::Entidade& e) const {
+  const doc::Camada* c = doc_.camada(e.camada);
+  return !c || (c->visivel && !c->travada);
+}
+
+std::optional<doc::Id> Sessao::objetoEm(geo::Vec2 p) const {
+  geo::Caixa busca;
+  busca.incluir(p - geo::Vec2{tolerancia, tolerancia});
+  busca.incluir(p + geo::Vec2{tolerancia, tolerancia});
+  std::optional<doc::Id> melhor;
+  double dMelhor = tolerancia;
+  doc_.naRegiao(busca, [&](const doc::Entidade& e) {
+    if (!editavel(e)) return;
+    const double d = doc::distancia(p, e.g);
+    if (d <= dMelhor) { dMelhor = d; melhor = e.id; }
+  });
+  return melhor;
+}
+
+void Sessao::filtrarSelecao() {
+  std::erase_if(selecao_, [&](doc::Id id) { return doc_.procurar(id) == nullptr; });
+}
+
+void Sessao::acrescentar(const std::vector<doc::Id>& ids, const char* como) {
+  size_t novos = 0;
+  for (doc::Id id : ids) {
+    if (std::find(selecao_.begin(), selecao_.end(), id) != selecao_.end()) continue;
+    selecao_.push_back(id);
+    ++novos;
+  }
+  if (!atual_.empty())
+    escrever(std::to_string(novos) + (novos == 1 ? " objeto" : " objetos") + " por " + como + "; " + std::to_string(selecao_.size()) + " na seleção.");
+}
+
+void Sessao::selecionarTodos() {
+  std::vector<doc::Id> ids;
+  for (const auto& e : doc_.entidades())
+    if (editavel(e)) ids.push_back(e.id);
+  acrescentar(ids, "seleção total");
+}
+
+void Sessao::selecionarEm(geo::Vec2 p) {
+  if (canto_) {
+    // Da esquerda para a direita: janela (só o que está inteiro dentro). Da direita para a esquerda: cruzamento.
+    const bool cruzando = p.x < canto_->x;
+    geo::Caixa j;
+    j.incluir(*canto_);
+    j.incluir(p);
+    canto_.reset();
+    std::vector<doc::Id> ids;
+    doc_.naRegiao(j, [&](const doc::Entidade& e) {
+      if (!editavel(e)) return;
+      if (cruzando ? doc::tocaJanela(e.g, j) : doc::dentroDaJanela(e.g, j)) ids.push_back(e.id);
+    });
+    acrescentar(ids, cruzando ? "cruzamento" : "janela");
+    return;
+  }
+  if (auto id = objetoEm(p)) {
+    acrescentar({*id}, "clique");
+    return;
+  }
+  canto_ = p;
+}
+
+void Sessao::comecarEdicao() {
+  if (atual_ == "apagar") {
+    doc_.iniciar("Apagar");
+    for (doc::Id id : selecao_) doc_.remover(id);
+    doc_.confirmar();
+    escrever(std::string("Apagado") + (selecao_.size() == 1 ? "" : "s") + " " + std::to_string(selecao_.size()) +
+             (selecao_.size() == 1 ? " objeto." : " objetos."));
+    encerrar();
+    return;
+  }
+  etapa_ = Etapa::Pontos;
+}
+
+void Sessao::aplicarEdicao(const doc::Afim& t, bool copiar, const char* nome) {
+  filtrarSelecao();
+  doc_.iniciar(nome);
+  for (doc::Id id : selecao_) {
+    doc::Entidade e = *doc_.procurar(id);  // cópia: adicionar pode realocar o vetor de entidades
+    if (copiar) {
+      e.g = doc::transformar(e.g, t);
+      ultimaCriada_ = doc_.adicionar(std::move(e));
+    } else {
+      doc_.substituir(id, doc::transformar(e.g, t));
+    }
+  }
+  doc_.confirmar();
+  escrever(std::string(nome) + ": " + std::to_string(selecao_.size()) + (selecao_.size() == 1 ? " objeto." : " objetos."));
+}
+
+void Sessao::pontoEdicao(geo::Vec2 p) {
+  if (atual_ == "deslocar") {
+    if (etapa_ == Etapa::Objeto) {
+      const auto id = objetoEm(p);
+      if (!id) { escrever("Nenhum objeto neste ponto."); return; }
+      const auto& g = doc_.procurar(*id)->g;
+      if (std::holds_alternative<doc::Ponto>(g) || std::holds_alternative<doc::Texto>(g)) {
+        escrever(std::string(doc::nomeTipo(g)) + " não tem cópia paralela; escolha linha, polilinha, círculo ou arco.");
+        return;
+      }
+      objDeslocar_ = id;
+      etapa_ = Etapa::Lado;
+      return;
+    }
+    if (etapa_ == Etapa::Lado) {
+      const doc::Entidade* e = objDeslocar_ ? doc_.procurar(*objDeslocar_) : nullptr;
+      etapa_ = Etapa::Objeto;
+      if (!e) return;
+      const auto g = doc::deslocar(e->g, distDeslocar_, p);
+      if (!g) { escrever("Não cabe uma cópia paralela a " + nf(distDeslocar_, 3) + " deste lado."); return; }
+      doc::Entidade c = *e;
+      c.g = *g;
+      doc_.iniciar("Deslocar");
+      ultimaCriada_ = doc_.adicionar(std::move(c));
+      doc_.confirmar();
+    }
+    return;
+  }
+  if (pts_.empty()) {
+    pts_.push_back(p);
+    return;
+  }
+  const geo::Vec2 base = pts_[0];
+  if (atual_ == "mover" || atual_ == "copiar") {
+    if (geo::quase(base, p)) { escrever("O segundo ponto coincide com o ponto base."); return; }
+    aplicarEdicao(doc::Afim::translacao(p - base), atual_ == "copiar", atual_ == "copiar" ? "Copiar" : "Mover");
+    if (atual_ == "mover") encerrar();
+    return;
+  }
+  if (atual_ == "girar") {
+    if (geo::quase(base, p)) { escrever("Clique fora do ponto base para dar a direção."); return; }
+    aplicarEdicao(doc::Afim::rotacao(base, std::atan2(p.y - base.y, p.x - base.x)), false, "Girar");
+    encerrar();
+    return;
+  }
+  if (atual_ == "escala") {
+    const double f = geo::distancia(base, p);
+    if (!(f > 1e-12)) { escrever("O fator precisa ser maior que zero."); return; }
+    aplicarEdicao(doc::Afim::escala(base, f), false, "Escala");
+    encerrar();
+    return;
+  }
+  if (atual_ == "espelhar") {
+    if (geo::quase(base, p)) { escrever("Os dois pontos do eixo coincidem."); return; }
+    pts_.push_back(p);
+    etapa_ = Etapa::ApagarOriginais;
+    return;
+  }
+}
+
+std::optional<doc::Afim> Sessao::previa(geo::Vec2 cursor) const {
+  if (etapa_ != Etapa::Pontos || pts_.size() != 1 || selecao_.empty()) return std::nullopt;
+  const geo::Vec2 base = pts_[0];
+  if (atual_ == "mover" || atual_ == "copiar") return doc::Afim::translacao(cursor - base);
+  if (geo::quase(base, cursor)) return std::nullopt;
+  if (atual_ == "girar") return doc::Afim::rotacao(base, std::atan2(cursor.y - base.y, cursor.x - base.x));
+  if (atual_ == "escala") return doc::Afim::escala(base, geo::distancia(base, cursor));
+  if (atual_ == "espelhar") return doc::Afim::espelho(base, cursor);
+  return std::nullopt;
 }
 
 }  // namespace alvs::cmd

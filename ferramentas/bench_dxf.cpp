@@ -63,12 +63,31 @@ int main(int argc, char** argv) {
   const auto ext = lido.extensao();
   const auto t4 = Relogio::now();
 
+  // Índice espacial: construção na primeira consulta e consultas pequenas (como um clique ou a aderência).
+  const auto t5 = Relogio::now();
+  size_t achados = 0;
+  geo::Caixa um;
+  um.incluir({502500, 9402500});
+  um.incluir({502501, 9402501});
+  lido.naRegiao(um, [&](const doc::Entidade&) { ++achados; });
+  const auto t6 = Relogio::now();
+  for (int k = 0; k < 10000; ++k) {
+    geo::Caixa c;
+    const double x = 500000 + (k * 37 % 5000), y = 9400000 + (k * 91 % 5000);
+    c.incluir({x, y});
+    c.incluir({x + 2, y + 2});
+    lido.naRegiao(c, [&](const doc::Entidade&) { ++achados; });
+  }
+  const auto t7 = Relogio::now();
+
   std::printf("Desenho sintético: %zu entidades, DXF R12 de %.1f MB\n", n, double(conteudo.size()) / 1e6);
   relatar("Criação no documento", segundos(t0, t1), n);
   relatar("Gravação DXF R12", segundos(t1, t2), n);
   relatar("Leitura DXF", segundos(t2, t3), r.lidas);
   relatar("Extensão (caixa envolvente)", segundos(t3, t4), r.lidas);
   std::printf("Extensão: %.1f × %.1f m\n", ext.largura(), ext.altura());
+  relatar("Índice espacial (construção)", segundos(t5, t6), r.lidas);
+  std::printf("%-28s %8.1f µs por consulta (%zu objetos achados)\n", "Consulta de 2 × 2 m", segundos(t6, t7) * 1e6 / 10000, achados);
   const double meta = 10.0 * double(n) / 1e6;
   std::printf("Meta do Portão 1: ler 1 milhão de entidades em menos de 10 s → %s\n",
               segundos(t2, t3) <= meta ? "ATINGIDA" : "NÃO ATINGIDA");

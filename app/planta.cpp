@@ -1,6 +1,7 @@
 #include "planta.hpp"
 
 #include "alvs/comandos/entrada.hpp"
+#include "alvs/documento/operacoes.hpp"
 
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -8,12 +9,14 @@
 #include <QPainterPath>
 #include <QWheelEvent>
 #include <cmath>
+#include <unordered_set>
 
 using namespace alvs;
 
 namespace {
 
 constexpr double RAIO_ADERENCIA_PX = 10;
+constexpr double RAIO_SELECAO_PX = 6;
 
 /// Cores ACI 1–9 (as mais usadas); as demais ficam em cinza claro.
 QColor corAci(int i) {
@@ -98,17 +101,12 @@ void Planta::paintEvent(QPaintEvent*) {
   caneta.setCosmetic(true);
   caneta.setWidthF(1.0);
 
-  for (const auto& e : doc_.entidades()) {
-    const doc::Camada* cam = doc_.camada(e.camada);
-    if (cam && !cam->visivel) continue;
-    const geo::Caixa cx = doc::caixa(e.g);
-    if (!cx.cruza(vis)) continue;
-    caneta.setColor(corAci(e.cor == doc::COR_DA_CAMADA ? (cam ? cam->cor : 7) : e.cor));
-    g.setPen(caneta);
+  auto desenhar = [&](const doc::Geometria& geom) {
+    const geo::Caixa cx = doc::caixa(geom);
     // Objeto menor que um pixel: um ponto basta (mantém a navegação fluida em desenhos densos).
-    if (cx.largura() < umPixel && cx.altura() < umPixel && !std::holds_alternative<doc::Ponto>(e.g)) {
+    if (cx.largura() < umPixel && cx.altura() < umPixel && !std::holds_alternative<doc::Ponto>(geom)) {
       g.drawPoint(paraTela(cx.centro()));
-      continue;
+      return;
     }
     std::visit(Visita{
                    [&](const doc::Ponto& p) {
@@ -165,7 +163,53 @@ void Planta::paintEvent(QPaintEvent*) {
                      g.restore();
                    },
                },
-               e.g);
+               geom);
+  };
+
+  // Só o que cruza a vista, pelo índice espacial.
+  const auto& sel = sessao_.selecao();
+  const std::unordered_set<doc::Id> selecionados(sel.begin(), sel.end());
+  doc_.naRegiao(vis, [&](const doc::Entidade& e) {
+    const doc::Camada* cam = doc_.camada(e.camada);
+    if (cam && !cam->visivel) return;
+    caneta.setColor(corAci(e.cor == doc::COR_DA_CAMADA ? (cam ? cam->cor : 7) : e.cor));
+    caneta.setStyle(Qt::SolidLine);
+    g.setPen(caneta);
+    desenhar(e.g);
+  });
+
+  // Seleção: os objetos escolhidos ganham um contorno tracejado azul por cima da cor própria.
+  if (!selecionados.empty()) {
+    QPen s(QColor(90, 170, 255));
+    s.setCosmetic(true);
+    s.setWidthF(2.0);
+    s.setStyle(Qt::DashLine);
+    g.setPen(s);
+    for (doc::Id id : sel)
+      if (const doc::Entidade* e = doc_.procurar(id)) desenhar(e->g);
+  }
+
+  // Prévia do comando de edição: os objetos já na posição do cursor.
+  if (cursor_) {
+    if (auto t = sessao_.previa(*cursor_)) {
+      QPen p(QColor(255, 255, 255, 150));
+      p.setCosmetic(true);
+      g.setPen(p);
+      for (doc::Id id : sel)
+        if (const doc::Entidade* e = doc_.procurar(id)) desenhar(doc::transformar(e->g, *t));
+    }
+  }
+
+  // Janela de seleção: azul contínua (janela, da esquerda para a direita) ou verde tracejada (cruzamento).
+  if (auto canto = sessao_.cantoJanela(); canto && cursor_) {
+    const bool cruzando = cursor_->x < canto->x;
+    QPen j(cruzando ? QColor(80, 220, 120) : QColor(90, 150, 255));
+    j.setCosmetic(true);
+    j.setStyle(cruzando ? Qt::DashLine : Qt::SolidLine);
+    g.setPen(j);
+    g.setBrush(cruzando ? QColor(80, 220, 120, 40) : QColor(90, 150, 255, 40));
+    g.drawRect(QRectF(paraTela(*canto), paraTela(*cursor_)).normalized());
+    g.setBrush(Qt::NoBrush);
   }
 
   // Elástico do comando em andamento.
@@ -207,14 +251,12 @@ std::optional<geo::Vec2> Planta::aderir(QPointF tela) const {
   busca.incluir(p + geo::Vec2{raio, raio});
   std::optional<geo::Vec2> melhor;
   double dMelhor = raio;
-  // Busca linear nos objetos perto do cursor; o índice espacial do núcleo substitui esta varredura na próxima etapa.
-  for (const auto& e : doc_.entidades()) {
-    if (!doc::caixa(e.g).cruza(busca)) continue;
+  doc_.naRegiao(busca, [&](const doc::Entidade& e) {
     for (const auto& q : doc::pontosNotaveis(e.g)) {
       const double d = geo::distancia(p, q);
       if (d <= dMelhor) { dMelhor = d; melhor = q; }
     }
-  }
+  });
   for (const auto& q : sessao_.pontos()) {
     const double d = geo::distancia(p, q);
     if (d <= dMelhor) { dMelhor = d; melhor = q; }
@@ -225,7 +267,10 @@ std::optional<geo::Vec2> Planta::aderir(QPointF tela) const {
 void Planta::atualizarCursor(QPointF tela) {
   geo::Vec2 p = paraDesenho(tela);
   aderido_ = false;
-  if (auto a = aderir(tela)) {
+  sessao_.tolerancia = RAIO_SELECAO_PX / escala_;
+  if (sessao_.selecionando()) {
+    // Escolhendo objetos: o clique vale onde está o mouse, sem aderência nem ortogonal.
+  } else if (auto a = aderir(tela)) {
     p = *a;
     aderido_ = true;
   } else if (sessao_.orto && !sessao_.pontos().empty() && !sessao_.elasticoCircular()) {
