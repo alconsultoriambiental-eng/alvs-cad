@@ -80,6 +80,8 @@ std::string Sessao::aviso() const {
   if (atual_ == "poligono") return n == 0 ? "Centro do polígono de " + std::to_string(poligonoLados) + " lados:" : "Vértice (ou raio):";
   if (atual_ == "carimbo") return "Canto inferior esquerdo da folha " + folhaFormato + " em 1:" + nf(folhaEscala, 0) + ":";
   if (atual_ == "ponto") return "Ponto (clique, x y ou x y z; cota " + nf(pontoCota, 3) + "; Enter conclui):";
+  if (atual_ == "norte") return "Ponto da seta do norte (escala 1:" + nf(folhaEscala, 0) + "):";
+  if (atual_ == "escalagrafica") return "Canto inferior esquerdo da escala gráfica (1:" + nf(folhaEscala, 0) + "):";
   if (atual_ == "retangulo") return n == 0 ? "Primeiro canto:" : "Canto oposto (ou @largura altura):";
   if (atual_ == "texto") return n == 0 ? "Ponto de inserção do texto (altura " + nf(textoAltura, 2) + "):" : "Texto (Enter conclui; clique para mudar o ponto):";
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
@@ -521,6 +523,17 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!std::isfinite(z)) { escrever("Use PONTO [cota]. Ex.: PONTO 102,35"); encerrar(); return; }
     pontoCota = z;
   }
+  if ((id == "norte" || id == "escalagrafica") && !args.empty()) {
+    std::string m = texto::maiusculaSemAcento(args[0]);
+    if (m.rfind("1:", 0) == 0) m = m.substr(2);
+    const double n = numeroDigitado(m);
+    if (args.size() > 1 || !(n > 0 && n <= 1e7)) {
+      escrever(id == "norte" ? "Use NORTE [escala]. Ex.: NORTE 1:1000" : "Use ESCALAGRAFICA [escala]. Ex.: ESCALAGRAFICA 1:1000");
+      encerrar();
+      return;
+    }
+    folhaEscala = n;  // a mesma escala da folha (CARIMBO)
+  }
   if (id == "carimbo") {
     bool ok = args.size() <= 2;
     for (const auto& a : args) {
@@ -663,6 +676,8 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     criarPonto(p, pontoCota);
     return;
   }
+  if (atual_ == "norte") { desenharNorte(p); encerrar(); return; }
+  if (atual_ == "escalagrafica") { desenharEscalaGrafica(p); encerrar(); return; }
   if (atual_ == "carimbo") {
     desenharFolha(p);
     encerrar();
@@ -1362,6 +1377,60 @@ void Sessao::quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2) {
   doc_.confirmar();
   escrever(r.pedacos.size() == 2 ? "Objeto quebrado em dois." : r.pedacos.empty() ? "O objeto saiu inteiro." : "Trecho retirado.");
   encerrar();
+}
+
+void Sessao::desenharNorte(geo::Vec2 c) {
+  // Seta de 20 mm no papel: metade esquerda vazada, direita cheia (hachurada), e a letra N em cima.
+  const double k = folhaEscala / 1000, h = 20 * k;
+  const geo::Vec2 topo = c + geo::Vec2{0, h / 2}, base = c - geo::Vec2{0, h / 2};
+  const geo::Vec2 esq = base + geo::Vec2{-h / 4, -h / 8}, dir = base + geo::Vec2{h / 4, -h / 8};
+  doc_.iniciar("Norte");
+  if (!doc_.camada("CARIMBO")) doc_.definirCamada(doc::Camada{"CARIMBO", 7});
+  auto add = [&](doc::Geometria g) {
+    doc::Entidade e;
+    e.camada = "CARIMBO";
+    e.g = std::move(g);
+    ultimaCriada_ = doc_.adicionar(std::move(e));
+  };
+  add(doc::Polilinha{{topo, esq, base}, {0, 0, 0}, true, 0});
+  add(doc::Polilinha{{topo, base, dir}, {0, 0, 0}, true, 0});
+  // Preenchimento da metade direita em leque, do topo até a base (sem depender da hachura).
+  for (int i = 1; i < 8; ++i) add(doc::Linha{topo, base + (dir - base) * (i / 8.0), 0, 0});
+  add(doc::Texto{topo + geo::Vec2{-2 * k, 2 * k}, 5 * k, 0, "N"});
+  doc_.confirmar();
+  escrever("Norte da quadrícula (UTM) desenhado com 20 mm no papel em 1:" + nf(folhaEscala, 0) + ", camada CARIMBO.");
+}
+
+void Sessao::desenharEscalaGrafica(geo::Vec2 o) {
+  // Barra de 100 mm no papel dividida em 5 partes de valor redondo; a parte da esquerda é subdividida em 4.
+  const double k = folhaEscala / 1000;
+  // Cada parte vale o número redondo (1; 2; 2,5 ou 5 × 10^n m) mais perto de 20 mm no papel.
+  const double alvo = 20 * k, dec = std::pow(10.0, std::floor(std::log10(alvo)));
+  double passo = dec;
+  for (double m : {1.0, 2.0, 2.5, 5.0, 10.0})
+    if (std::abs(dec * m - alvo) < std::abs(passo - alvo)) passo = dec * m;
+  const double alt = 3 * k;
+  doc_.iniciar("Escala gráfica");
+  if (!doc_.camada("CARIMBO")) doc_.definirCamada(doc::Camada{"CARIMBO", 7});
+  auto add = [&](doc::Geometria g) {
+    doc::Entidade e;
+    e.camada = "CARIMBO";
+    e.g = std::move(g);
+    ultimaCriada_ = doc_.adicionar(std::move(e));
+  };
+  const int casas = passo < 1 ? 2 : (passo < 10 && std::fmod(passo, 1) != 0 ? 1 : 0);
+  for (int i = 0; i < 5; ++i) {
+    const double x0 = o.x + passo * i, x1 = x0 + passo;
+    add(doc::Polilinha{{{x0, o.y}, {x1, o.y}, {x1, o.y + alt}, {x0, o.y + alt}}, {0, 0, 0, 0}, true, 0});
+    if (i % 2 == 0)  // partes alternadas cheias, com linhas
+      for (int j = 1; j < 4; ++j) add(doc::Linha{{x0, o.y + alt * j / 4}, {x1, o.y + alt * j / 4}, 0, 0});
+    add(doc::Texto{{x0 - 1 * k, o.y + alt + 1.5 * k}, 2.5 * k, 0, nf(passo * i, casas)});
+  }
+  add(doc::Texto{{o.x + passo * 5 - 1 * k, o.y + alt + 1.5 * k}, 2.5 * k, 0, nf(passo * 5, casas) + " m"});
+  add(doc::Texto{{o.x, o.y - 5 * k}, 2.5 * k, 0, "ESCALA 1:" + nf(folhaEscala, 0)});
+  doc_.confirmar();
+  escrever("Escala gráfica de 0 a " + nf(passo * 5, casas) + " m (5 partes de " + nf(passo, casas) + " m) em 1:" + nf(folhaEscala, 0) +
+           ", camada CARIMBO.");
 }
 
 void Sessao::criarPonto(geo::Vec2 p, double z) {

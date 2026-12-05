@@ -38,6 +38,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     (ou o rumo, com R) em cima e a distância embaixo, paralelos ao lado e sempre legíveis.
   - Folha e carimbo (CARIMBO A0..A4 1:N): limite do papel, quadro com as margens da NBR 10068 (25 mm à esquerda)
     e carimbo de 175 × 50 mm com título, responsável técnico, data, escala e formato, a partir do canto clicado.
+  - Norte (NORTE 1:N): seta do norte da quadrícula com 20 mm no papel; escala gráfica (EG/ESCALAGRAFICA 1:N):
+    barra de 5 partes de valor redondo perto de 20 mm cada, com os valores em metros e a escala numérica.
   - Pontos de topografia, RTK ou estação total (IMPORTAR um .csv ou .txt): PNEZD, PENZD, NEZD ou ENZD detectados sozinhos,
     separador ; , tabulação ou espaço, vírgula ou ponto decimal; repetidos descartados; nome e descrição como atributos.
   - Memorial descritivo (MEMORIAL nome): da polilinha fechada selecionada, em sentido horário a partir do vértice
