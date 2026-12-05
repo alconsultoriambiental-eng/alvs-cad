@@ -189,6 +189,9 @@ jobs:
           # Cota angular de 90 graus.
           "$APP" --executar "DAN|0 0|10 0|0 10|6 6" --salvar cotaang.alvs
           grep -q '90,00' cotaang.alvs
+          # Rótulo de área de um lote 100 x 50.
+          "$APP" --executar "PL|0 0|100 0|100 50|0 50|F|RAREA|T|" --salvar rarea.alvs
+          grep -q '5.000,00' rarea.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

@@ -934,7 +934,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1005,6 +1005,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "unir") { unirSelecao(); return; }
   if (atual_ == "explodir") { explodirSelecao(); return; }
   if (atual_ == "inverter") { inverterSelecao(); return; }
+  if (atual_ == "rotuloarea") { rotularAreas(); return; }
   if (atual_ == "dividir" || atual_ == "medir") { marcarAoLongo(); return; }
   if (atual_ == "azdist") { rotularSegmentos(); return; }
   if (atual_ == "hachura") { hachurarSelecao(); return; }
@@ -1809,6 +1810,42 @@ void Sessao::inverterSelecao() {
   doc_.confirmar();
   if (n == 0) escrever("Nada a inverter: selecione linhas ou polilinhas.");
   else escrever(std::to_string(n) + (n == 1 ? " objeto invertido" : " objetos invertidos") + ": o fim agora é o início.");
+  selecao_.clear();
+  encerrar();
+}
+
+void Sessao::rotularAreas() {
+  if (!doc_.camada("AREAS")) doc_.definirCamada(doc::Camada{"AREAS", 3});
+  // Altura do texto pelo estilo das cotas (2,5 mm no papel na escala do DIMSCALE).
+  const double h = estiloCota.alturaTexto * estiloCota.mm();
+  size_t n = 0;
+  double total = 0;
+  doc_.iniciar("Rótulo de área");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e || !doc::contornoFechado(e->g)) continue;
+    const double a = doc::areaDe(e->g), per = doc::comprimento(e->g);
+    const auto poli = doc::poligonoDe(e->g);
+    const geo::Vec2 c = std::holds_alternative<doc::Circulo>(e->g) ? std::get<doc::Circulo>(e->g).c : geo::centroide(poli);
+    const std::string l1 = "\xC3\x81rea: " + nf(a, 2) + " m\xC2\xB2";
+    const std::string l2 = "Per\xC3\xADmetro: " + nf(per, 2) + " m";
+    // Centrado no centroide: largura estimada como nas cotas (0,55 da altura por letra).
+    auto centrado = [&](const std::string& t, size_t letras, double y) {
+      doc::Entidade x = novaEntidade();
+      x.camada = "AREAS";
+      x.cor = 256;
+      x.g = doc::Texto{{c.x - 0.55 * h * double(letras) / 2, y}, h, 0, t};
+      ultimaCriada_ = doc_.adicionar(std::move(x));
+    };
+    centrado(l1, l1.size() - 2, c.y + 0.3 * h);   // Á e ² ocupam 2 bytes cada
+    centrado(l2, l2.size() - 1, c.y - 1.3 * h);   // í ocupa 2 bytes
+    ++n;
+    total += a;
+  }
+  doc_.confirmar();
+  if (n == 0) escrever("Selecione contornos fechados: polilinhas fechadas ou círculos.");
+  else escrever(std::to_string(n) + (n == 1 ? " área rotulada" : " áreas rotuladas") + "; soma " + nf(total, 2) + " m² (" + nf(total / 10000, 4) +
+                " ha), na camada AREAS.");
   selecao_.clear();
   encerrar();
 }

@@ -17,6 +17,10 @@ struct EstiloHachura {
 
 /// Contornos fechados aceitos: círculo e polilinha fechada (com trechos curvos).
 bool contornoFechado(const Geometria& g);
+/// Contorno fechado (círculo ou polilinha fechada) como polígono; trechos curvos viram cordas de 0,25°.
+std::vector<geo::Vec2> poligonoDe(const Geometria& g);
+/// Área exata de um contorno fechado (os trechos curvos somam ou tiram o segmento circular); 0 se não for fechado.
+double areaDe(const Geometria& g);
 
 /// Linhas da hachura dentro dos contornos (os que não são fechados são ignorados).
 /// `limite` protege contra espaçamentos pequenos demais: passando dele, devolve vazio.
