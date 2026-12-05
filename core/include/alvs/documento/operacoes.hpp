@@ -68,4 +68,8 @@ std::optional<geo::Vec2> pontoNaDistancia(const Geometria& g, double d);
 /// Outros tipos de objeto não se explodem: vetor vazio.
 std::vector<Geometria> explodir(const Geometria& g);
 
+/// Inverte o sentido de linha e polilinha (o fim vira o início, curvas preservadas). Útil antes de PERFIL,
+/// DIVIDIR ou MEDIR, que contam a partir do início. Outros tipos: nullopt (arco e círculo são sempre anti-horários).
+std::optional<Geometria> inverter(const Geometria& g);
+
 }  // namespace alvs::doc

@@ -136,6 +136,7 @@ class Sessao {
   void quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2);
   void unirSelecao();
   void explodirSelecao();
+  void inverterSelecao();
   void marcarAoLongo();
   void rotularSegmentos();
   void desenharFolha(geo::Vec2 cantoInferiorEsquerdo);
