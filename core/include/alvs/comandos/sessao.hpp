@@ -150,6 +150,7 @@ class Sessao {
   void desenharFaixa();
   void desenharBuffer();
   void sobrepor();
+  void copiarPropriedades(doc::Id modelo);
   void simplificarSelecao();
   void criarContorno(geo::Vec2 p);
   void operacaoAreas(const std::string& op);

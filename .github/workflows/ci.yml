@@ -226,6 +226,9 @@ jobs:
           # Simplificar: polilinha de 5 vértices com ruído de 1 cm vira uma reta de 2 vértices.
           "$APP" --executar "PL|0 0|10 0.01|20 0|30 0.01|40 0||SIMPLIFICAR 0,1|T|" --salvar simp.alvs
           test "$(awk -F'\t' '/^POLI/{print $6}' simp.alvs)" = 2
+          # Copiar propriedades: a linha fica com a cor 3 do círculo modelo.
+          "$APP" --executar "COR 3|C|50 50|5|COR DACAMADA|L|0 0|10 0||MA|U||50 55|" --salvar ma.alvs
+          grep -q '^LINHA	0	3	' ma.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

@@ -132,6 +132,7 @@ const std::vector<Comando>& comandos() {
       {"exportargis", {"EXPORTARGIS", "EXPGIS", "SHP", "GPKG", "GEOJSON", "KML"}, "Exportar para Shapefile, GeoPackage, GeoJSON ou KML (selecionados ou tudo)"},
       {"fuso", {"FUSO", "ZONA", "UTM"}, "Ver ou definir o fuso UTM do desenho (ex.: FUSO 23S)"},
       {"camada", {"LA", "LAYER", "CAMADA", "CAMADAS"}, "Camadas: lista; N cria, A torna atual, COR, DESL/LIG, TRAVA/DESTRAVA, PARA (move os selecionados)"},
+      {"copiarprop", {"MA", "MATCHPROP", "COPIARPROP", "PINCEL"}, "Copia camada, cor e altura de texto de um objeto modelo: selecione os que vão mudar, Enter, clique no modelo"},
       {"cor", {"COR", "COLOR", "COLOUR"}, "Cor dos objetos novos, ou dos selecionados (1 a 255 ou DACAMADA)"},
       {"aderir", {"OS", "OSNAP", "ADERIR"}, "Ligar ou desligar a aderência (F3); OS PER, OS TAN, OS PRO... liga ou desliga cada modo"},
       {"orto", {"ORTHO", "ORTO"}, "Ligar ou desligar o modo ortogonal (F8)"},

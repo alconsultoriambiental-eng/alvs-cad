@@ -48,6 +48,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     fechada dela (ilhas descontadas), com área e perímetro; serve para fechar lotes desenhados com linhas soltas.
   - Simplificar (SIMPLIFICAR tolerância): tira vértices desnecessários de polilinhas (Douglas-Peucker), útil para
     linhas importadas de GIS ou GPS com milhares de pontos; a linha nova não se afasta da original mais que a tolerância.
+  - Copiar propriedades (MA): selecione os objetos que vão mudar, Enter, e clique no modelo; eles passam para a
+    camada e a cor do modelo (e textos ficam com a mesma altura).
   - Operações com áreas: UNIAO junta contornos fechados numa área só, INTERSECAO deixa só a parte comum e SUBTRAIR tira
     de uma área os contornos escolhidos (clique na borda ou dentro); o resultado fica na camada do primeiro contorno.
   - Sobreposição (SOBREPOSICAO): selecione os lotes, Enter, clique na referência (APP, reserva legal, faixa) e Enter;
