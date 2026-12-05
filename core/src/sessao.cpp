@@ -100,6 +100,7 @@ std::string Sessao::aviso() const {
   if (atual_ == "texto") return n == 0 ? "Ponto de inserção do texto (altura " + nf(textoAltura, 2) + "):" : "Texto (Enter conclui; clique para mudar o ponto):";
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
   if (atual_ == "coordenada") return "Ponto:";
+  if (atual_ == "rotcoord") return n == 0 ? "Ponto a rotular (Enter conclui):" : "Posição do rótulo:";
   if (atual_ == "area") return n < 3 ? "Ponto do contorno:" : "Próximo ponto (Enter calcula):";
   return "Comando:";
 }
@@ -107,7 +108,7 @@ std::string Sessao::aviso() const {
 bool Sessao::mostraElastico() const {
   if (pts_.empty()) return false;
   if (ehEdicao(atual_)) return etapa_ == Etapa::Pontos;
-  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" || atual_ == "arco" || atual_ == "poligono" || atual_ == "elipse" || (atual_ == "cotaangular" && pts_.size() < 3) ||
+  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" || atual_ == "arco" || atual_ == "poligono" || atual_ == "elipse" || atual_ == "rotcoord" || (atual_ == "cotaangular" && pts_.size() < 3) ||
          atual_ == "esticar" || ((atual_ == "cotalinear" || atual_ == "cotaalinhada") && pts_.size() == 1);
 }
 
@@ -885,6 +886,12 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     if (pts_.empty()) { pts_.push_back(p); return; }
     relatarDistancia(pts_[0], p);
     encerrar();
+    return;
+  }
+  if (atual_ == "rotcoord") {
+    if (pts_.empty()) { pts_.push_back(p); return; }
+    rotuloCoordenada(pts_[0], p);
+    pts_.clear();  // pode rotular o próximo ponto
     return;
   }
   if (atual_ == "coordenada") {
@@ -1848,6 +1855,32 @@ void Sessao::rotularAreas() {
                 " ha), na camada AREAS.");
   selecao_.clear();
   encerrar();
+}
+
+void Sessao::rotuloCoordenada(geo::Vec2 alvo, geo::Vec2 posicao) {
+  if (!doc_.camada("COORDENADAS")) doc_.definirCamada(doc::Camada{"COORDENADAS", 4});
+  const double h = estiloCota.alturaTexto * estiloCota.mm();
+  const std::string e = "E " + nf(alvo.x, 3), n = "N " + nf(alvo.y, 3);
+  const double largura = 0.55 * h * double(std::max(e.size(), n.size())) + h;
+  // Linha de chamada do ponto até a posição e um patamar horizontal sob o texto, para o lado em que está a posição.
+  const double lado = posicao.x >= alvo.x ? 1 : -1;
+  const geo::Vec2 fim = posicao + geo::Vec2{lado * largura, 0};
+  auto add = [&](doc::Geometria g) {
+    doc::Entidade x = novaEntidade();
+    x.camada = "COORDENADAS";
+    x.cor = 256;
+    x.g = std::move(g);
+    ultimaCriada_ = doc_.adicionar(std::move(x));
+  };
+  doc_.iniciar("Rótulo de coordenada");
+  add(doc::Circulo{alvo, 0.5 * h});  // marca do ponto
+  if (!geo::quase(alvo, posicao)) add(doc::Linha{alvo, posicao, 0, 0});
+  add(doc::Linha{posicao, fim, 0, 0});
+  const double x0 = std::min(posicao.x, fim.x) + 0.5 * h;
+  add(doc::Texto{{x0, posicao.y + 0.5 * h}, h, 0, n});   // N em cima do patamar
+  add(doc::Texto{{x0, posicao.y - 1.5 * h}, h, 0, e});   // E embaixo
+  doc_.confirmar();
+  escrever("Rótulo: " + e + "  " + n + ".");
 }
 
 void Sessao::unirSelecao() {

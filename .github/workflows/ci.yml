@@ -192,6 +192,9 @@ jobs:
           # Rótulo de área de um lote 100 x 50.
           "$APP" --executar "PL|0 0|100 0|100 50|0 50|F|RAREA|T|" --salvar rarea.alvs
           grep -q '5.000,00' rarea.alvs
+          # Rótulo de coordenadas.
+          "$APP" --executar "RCO|500000 9400000|499990 9400010|" --salvar rco.alvs
+          grep -q 'N 9.400.000,000' rco.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

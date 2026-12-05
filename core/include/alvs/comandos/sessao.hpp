@@ -140,6 +140,7 @@ class Sessao {
   void explodirSelecao();
   void inverterSelecao();
   void rotularAreas();
+  void rotuloCoordenada(geo::Vec2 alvo, geo::Vec2 posicao);
   void marcarAoLongo();
   void rotularSegmentos();
   void desenharFolha(geo::Vec2 cantoInferiorEsquerdo);

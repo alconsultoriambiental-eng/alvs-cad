@@ -67,6 +67,7 @@ const std::vector<Comando>& comandos() {
       {"texto", {"T", "TEXT", "TEXTO", "DT", "DTEXT", "MT", "MTEXT"}, "Texto de uma ou mais linhas no ponto clicado (TEXTO altura rotação)"},
       {"distancia", {"DI", "DIST", "DISTANCIA"}, "Medir distância, azimute, rumo, Δx e Δy entre dois pontos"},
       {"coordenada", {"ID", "COORDENADA"}, "Ler as coordenadas de um ponto"},
+      {"rotcoord", {"RCO", "ROTCOORD", "ROTULOCOORDENADA"}, "Rótulo com as coordenadas E e N de um ponto, com linha de chamada"},
       {"area", {"AA", "AREA"}, "Medir área e perímetro por pontos"},
       {"rotuloarea", {"RAREA", "AREAROTULO", "ROTULOAREA"}, "Escrever área e perímetro no meio de contornos fechados (lotes, glebas)"},
       {"apagar", {"E", "ERASE", "APAGAR"}, "Apagar os objetos selecionados (tecla Delete)"},
