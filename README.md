@@ -40,6 +40,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Inverter (INV/REVERSE): troca o sentido de linhas e polilinhas, mantendo as curvas (antes de PERFIL, DIVIDIR ou MEDIR).
   - Dividir (DIV/DIVIDE partes) e medir (ME/MEASURE distância): pontos em partes iguais ou a cada distância ao
     longo de linhas, polilinhas (com trechos curvos), arcos e círculos; MEDIR 20 marca as estacas de um eixo.
+  - Estaqueamento (ESTACAS [intervalo]): traço e número de cada estaca do eixo (20 m por padrão), à esquerda do sentido
+    do eixo, com a estaca final fracionária (ex.: 13 + 10,04), na camada ESTAQUEAMENTO.
   - Rótulo de área (RAREA): área exata (com os trechos curvos) e perímetro no meio de polilinhas fechadas e círculos,
     na camada AREAS, e a soma em m² e hectares.
   - Quadro de áreas (QAREAS [altura]): tabela ao lado do desenho com nome (o texto escrito dentro do contorno), área em m²

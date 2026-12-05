@@ -824,3 +824,35 @@ TESTE("Sessão: TABELAPONTOS continua igual depois de usar a tabela compartilhad
   VERIFICA(titulo);
   VERIFICA(textos >= 1 + 5 + 2 * 4);  // título, cabeçalho e as células com conteúdo
 }
+
+TESTE("Sessão: ESTACAS marca e numera as estacas do eixo, com a final fracionária") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "EIXO", 256, doc::Polilinha{{{0, 0}, {50, 0}, {50, 55}}, {0, 0, 0}, false, 0}});  // 105 m
+  s.texto("ESTACAS");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "7 estacas de 20,00 m em 1 eixo; a última é 5 + 5,00"));
+  std::vector<std::string> nomes;
+  size_t tracos = 0;
+  for (const auto& e : d.entidades()) {
+    if (e.camada != "ESTAQUEAMENTO") continue;
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) nomes.push_back(t->conteudo);
+    if (std::holds_alternative<doc::Linha>(e.g)) ++tracos;
+  }
+  VERIFICA(tracos == 7);
+  VERIFICA(nomes.size() == 7 && nomes[0] == "0" && nomes[2] == "2" && nomes[6] == "5 + 5,00");
+  // A estaca 3 (60 m) fica no segundo trecho, em (50, 10), com o traço na horizontal.
+  for (const auto& e : d.entidades())
+    if (const auto* l = std::get_if<doc::Linha>(&e.g); l && e.camada == "ESTAQUEAMENTO" && std::abs((l->a.y + l->b.y) / 2 - 10) < 1e-6) {
+      PERTO((l->a.x + l->b.x) / 2, 50.0, 1e-6);
+      PERTO(l->a.y, l->b.y, 1e-6);
+    }
+  s.texto("ESTACAS 50");
+  s.ponto({30, 0});  // só o eixo (as estacas já desenhadas também são linhas)
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "a última é 2 + 5,00"));
+  s.texto("ESTACAS 0");
+  VERIFICA(!s.emComando());
+}
