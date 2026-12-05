@@ -391,6 +391,48 @@ TESTE("Sess\xC3\xA3o: C TTR desenha c\xC3\xADrculo tangente a duas linhas, ou a 
   VERIFICA(d2.entidades().size() == 3);
 }
 
+TESTE("Sess\xC3\xA3o: SUBSTITUIR troca um trecho em todos os textos, com um desfazer s\xC3\xB3") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("TEXTO");
+  s.ponto({0, 0});
+  s.texto("Lote 1 - Quadra A");
+  s.texto("");
+  s.texto("TEXTO");
+  s.ponto({0, 10});
+  s.texto("Quadra A, Quadra A");
+  s.texto("");
+  s.texto("TEXTO");
+  s.ponto({0, 20});
+  s.texto("Rua B");
+  s.texto("");
+  s.consumirMensagens();
+  s.texto("SUBSTITUIR");
+  s.texto("Quadra A");
+  s.texto("Quadra C");
+  VERIFICA(contem(s.consumirMensagens(), "3 trocas em 2 textos"));
+  auto conteudo = [&](size_t i) {
+    const auto* t = std::get_if<doc::Texto>(&d.entidades()[i].g);
+    return t ? t->conteudo : std::string();
+  };
+  VERIFICA(d.entidades().size() == 3);
+  if (d.entidades().size() != 3) return;
+  VERIFICA(conteudo(0) == "Lote 1 - Quadra C");
+  VERIFICA(conteudo(1) == "Quadra C, Quadra C");
+  VERIFICA(conteudo(2) == "Rua B");
+  d.desfazer();
+  VERIFICA(conteudo(0) == "Lote 1 - Quadra A" && conteudo(1) == "Quadra A, Quadra A");
+  s.texto("SUBSTITUIR");
+  s.texto("Inexistente");
+  s.texto("X");
+  VERIFICA(contem(s.consumirMensagens(), "n\xC3\xA3o aparece em nenhum texto"));
+  s.texto("SUBSTITUIR");
+  s.texto("Rua");
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "Nada trocado"));
+  VERIFICA(conteudo(2) == "Rua B");
+}
+
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
   doc::Documento d;
   Sessao s(d);

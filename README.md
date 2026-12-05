@@ -26,6 +26,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     linha, arco e polilinha até o próximo objeto; concordar (FILLET) e chanfrar (CHAMFER) duas linhas, ou todos os vértices de uma polilinha (clique nela).
   - Texto (T/TEXTO altura rotação): uma ou mais linhas no ponto clicado, cada Enter desce uma linha (como o DTEXT);
     editar texto (ED/DDEDIT): clique no texto e digite o novo conteúdo;
+    substituir (SUBSTITUIR/FIND): troca um trecho em todos os textos do desenho de uma vez (camadas travadas ficam);
     retângulo (REC/RET) por dois cantos, também com @largura altura.
   - Nuvem de revisão (NUVEM/REVCLOUD): retângulo de arcos para fora por dois cantos, para marcar o que mudou na
     prancha; digite um número antes do primeiro canto para mudar o comprimento do arco (0 = automático).

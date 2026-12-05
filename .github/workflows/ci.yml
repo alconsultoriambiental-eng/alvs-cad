@@ -316,6 +316,9 @@ jobs:
           # Círculo tangente a duas linhas em L com raio 3 (C TTR): centro em (3, 3).
           "$APP" --executar "L|0 0|20 0||L|0 0|0 20||C|TTR|10 0|0 10|3" --salvar ttr.alvs
           grep -q "$(printf 'CIRC\t0\t256\t3\t3\t3')" ttr.alvs
+          # Substituir texto: "Lote A" vira "Gleba A".
+          "$APP" --executar "TEXTO|0 0|Lote A||SUBSTITUIR|Lote|Gleba" --salvar sub.alvs
+          grep -q '^TEXTO	0	256	.*	Gleba A$' sub.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
