@@ -142,6 +142,7 @@ class Sessao {
 
   void iniciar(const std::string& id, const std::vector<std::string>& args);
   bool ehEdicao(const std::string& id) const;
+  void retirar(const std::vector<doc::Id>& ids);
   void selecionarEm(geo::Vec2 p);
   void selecionarTodos();
   /// ESTIRAR (STRETCH): aplica o deslocamento base → destino ao que a janela (pts_[0], pts_[1]) pega.
@@ -242,6 +243,7 @@ class Sessao {
   doc::Documento& doc_;
   std::string atual_, ultimo_;
   std::vector<geo::Vec2> pts_;
+  bool removendo_ = false;  ///< R na seleção: os cliques tiram da seleção em vez de pôr
   std::vector<doc::Id> selecaoAnterior_;  ///< a seleção do último comando de edição (P na seleção)
   std::optional<doc::Id> ultimaCriada_;
   Etapa etapa_ = Etapa::Pontos;
