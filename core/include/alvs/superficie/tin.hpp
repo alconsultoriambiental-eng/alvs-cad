@@ -60,4 +60,17 @@ struct PontoPerfil {
 /// Trechos fora da superfície interrompem o perfil: cada parte contínua é um vetor.
 std::vector<std::vector<PontoPerfil>> perfil(const Tin& tin, const std::vector<geo::Vec2>& eixo);
 
+struct SecaoTransversal {
+  double estaca = 0;  ///< distância ao longo do eixo
+  geo::Vec2 centro;   ///< ponto do eixo
+  geo::Vec2 esquerda, direita;  ///< extremos da seção em planta
+  /// Terreno da seção: distancia é o afastamento do eixo, negativo à esquerda e positivo à direita.
+  std::vector<std::vector<PontoPerfil>> partes;
+};
+
+/// Seções transversais ao eixo a cada `intervalo` (e no fim), perpendiculares ao segmento em que caem,
+/// com `meiaLargura` para cada lado. Seções sem terreno algum ficam com `partes` vazio.
+std::vector<SecaoTransversal> secoesTransversais(const Tin& tin, const std::vector<geo::Vec2>& eixo, double intervalo,
+                                                 double meiaLargura);
+
 }  // namespace alvs::superficie
