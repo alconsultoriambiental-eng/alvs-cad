@@ -264,6 +264,15 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   if (id == "imagem") { pedir(Pedido::InserirImagem); return; }
   if (id == "importar") { pedir(Pedido::Importar); return; }
   if (id == "exportargis") { pedir(Pedido::ExportarGis); return; }
+  if (id == "aprender") {
+    licaoPedida = 0;
+    if (!args.empty()) {
+      long long n = 0;
+      if (texto::lerInt(args[0], n) && n > 0) licaoPedida = int(n);
+    }
+    pedir(Pedido::Aprender);
+    return;
+  }
   if (id == "fuso") {
     std::string a;
     for (const auto& x : args) a += x;

@@ -21,6 +21,7 @@
 #include "alvs/arquivos/projeto.hpp"
 #include "alvs/gis/exportar.hpp"
 #include "alvs/gis/importar.hpp"
+#include "aprender.hpp"
 #include "dialogo_exportar.hpp"
 #include "exportar.hpp"
 #include "imagens.hpp"
@@ -71,6 +72,9 @@ Janela::Janela(QWidget* pai) : QMainWindow(pai) {
   statusBar()->addWidget(coords_, 1);
   statusBar()->addPermanentWidget(modos_);
 
+  aprender_ = new PainelAprender(doc_, sessao_, this);
+  addDockWidget(Qt::RightDockWidgetArea, aprender_);
+  aprender_->hide();
   montarMenus();
 
   connect(linha_, &QLineEdit::returnPressed, this, [this] {
@@ -105,8 +109,8 @@ void Janela::montarMenus() {
   arquivo->addAction("&Salvar", QKeySequence::Save, this, [this] { salvar(); });
   arquivo->addAction("Salvar &como (projeto ou DXF)…", QKeySequence::SaveAs, this, [this] { salvarComo(); });
   arquivo->addAction("Inserir &imagem de fundo…", this, [this] { escolherImagem(); });
-  arquivo->addAction("Importar &GIS (Shapefile, GeoJSON, KML)…", this, [this] { escolherGis(); });
-  arquivo->addAction("Exportar GIS (Shapefile, GeoJSON, KML)…", this, [this] { escolherExportarGis(); });
+  arquivo->addAction("Importar &GIS (Shapefile, GeoPackage, GeoJSON, KML)…", this, [this] { escolherGis(); });
+  arquivo->addAction("Exportar GIS (Shapefile, GeoPackage, GeoJSON, KML)…", this, [this] { escolherExportarGis(); });
   arquivo->addAction("&Exportar PDF, SVG ou PNG…", QKeySequence::Print, this, [this] { exportar(); });
   arquivo->addSeparator();
   arquivo->addAction("Sai&r", QKeySequence::Quit, this, [this] { close(); });
@@ -121,6 +125,7 @@ void Janela::montarMenus() {
   exibir->addAction("&Ortogonal (F8)", QKeySequence(Qt::Key_F8), this, [this] { executar("ORTHO"); });
 
   auto* ajuda = menuBar()->addMenu("Aj&uda");
+  ajuda->addAction("&Aprender (lições)", QKeySequence(Qt::Key_F1), this, [this] { executar("APRENDER"); });
   ajuda->addAction("&Comandos", this, [this] { executar("?"); });
   ajuda->addAction("&Sobre o ALVS CAD", this, [this] {
     QMessageBox::about(this, "Sobre o ALVS CAD",
@@ -156,8 +161,14 @@ void Janela::depoisDoComando() {
       case cmd::Pedido::InserirImagem: escolherImagem(); break;
       case cmd::Pedido::Importar: escolherGis(); break;
       case cmd::Pedido::ExportarGis: escolherExportarGis(); break;
+      case cmd::Pedido::Aprender:
+        if (sessao_.licaoPedida > 0) aprender_->abrirLicao(sessao_.licaoPedida - 1);
+        aprender_->show();
+        aprender_->raise();
+        break;
     }
   }
+  aprender_->verificar();
   aviso_->setText(QString::fromStdString(sessao_.aviso()));
   atualizarEstado();
   atualizarTitulo();

@@ -10,6 +10,7 @@ class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
 class Planta;
+class PainelAprender;
 
 class Janela : public QMainWindow {
   Q_OBJECT
@@ -56,6 +57,7 @@ class Janela : public QMainWindow {
   alvs::doc::Documento doc_;
   alvs::cmd::Sessao sessao_{doc_};
   Planta* planta_ = nullptr;
+  PainelAprender* aprender_ = nullptr;
   QPlainTextEdit* historico_ = nullptr;
   QLabel* aviso_ = nullptr;
   QLineEdit* linha_ = nullptr;
