@@ -22,10 +22,12 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Edição: transformações (mover, girar, escala, espelhar com texto legível), distância de um ponto a
     cada objeto, seleção por janela e por cruzamento, e cópia paralela (offset) de linha, círculo, arco
     e polilinha com cantos vivos e trechos curvos.
+  - Aparar (TRIM) linha, arco, círculo e polilinha, aberta ou fechada, com trechos curvos; estender (EXTEND)
+    linha, arco e polilinha até o próximo objeto; concordar (FILLET) e chanfrar (CHAMFER) duas linhas.
   - DXF: leitura de R12 a 2018 (LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE, TEXT, MTEXT e camadas,
     com acentos em Windows-1252 ou \U+) e gravação em R12, auditada sem erros pelo ezdxf.
   - Linha de comando: apelidos de mercado (L, PL, C, DI, ID, AA, E, M, CO, RO, SC, MI, O, Z, U, REDO,
-    OPEN, SAVE, OSNAP, ORTHO, ?), seleção antes ou dentro do comando (clique, janela, cruzamento, T = todos), pontos absolutos, relativos (`@dx dy`) e polares por azimute ou rumo
+    TR, EX, F, CHA, OPEN, SAVE, OSNAP, ORTHO, ?), seleção antes ou dentro do comando (clique, janela, cruzamento, T = todos), pontos absolutos, relativos (`@dx dy`) e polares por azimute ou rumo
     (`@241,67<94°16'17"`, `@50<N 30° E`), números com vírgula ou ponto.
 - **Aplicativo Qt 6** (`app/`): planta com zoom no cursor e deslocamento, aderência a extremos, meios e
   centros (F3), modo ortogonal (F8), elástico dos comandos, seleção com destaque, janela azul e cruzamento
@@ -104,7 +106,7 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 ## Próximos passos da fase 1
 
 1. Renderizador em GPU sobre QRhi.
-2. Mais edição: aparar, estender, concordar (FILLET), chanfro, alças nos objetos selecionados.
+2. Mais edição: concordar e chanfrar polilinhas e arcos, alças nos objetos selecionados.
 3. Formatos: GeoPackage, BigTIFF, ECW e mapas online;
    gravar a imagem de fundo no DXF (IMAGE); DWG pelo ODA (ver o plano).
 4. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.

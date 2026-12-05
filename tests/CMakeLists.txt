@@ -16,6 +16,7 @@ add_executable(alvs_testes
   test_gis_exportar.cpp
   test_zip.cpp
   test_projeto.cpp
+  test_aparar.cpp
 )
 target_link_libraries(alvs_testes PRIVATE alvs_core)
 target_compile_definitions(alvs_testes PRIVATE ALVS_DADOS_TESTE="${CMAKE_CURRENT_SOURCE_DIR}/dados")

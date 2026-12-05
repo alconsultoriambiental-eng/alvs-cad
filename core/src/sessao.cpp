@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "alvs/comandos/entrada.hpp"
+#include "alvs/documento/aparar.hpp"
 #include "alvs/geometria/poligono.hpp"
 #include "alvs/texto/texto.hpp"
 
@@ -50,6 +51,16 @@ std::string Sessao::aviso() const {
     return "Clique do lado para onde deslocar:";
   }
   if (etapa_ == Etapa::ApagarOriginais) return "Apagar os originais? [Sim/Não] <Não>:";
+  if (atual_ == "aparar") return "Clique no trecho a aparar (Enter conclui):";
+  if (atual_ == "estender") return "Clique perto da ponta a estender (Enter conclui):";
+  if (atual_ == "concordar") {
+    if (etapa_ == Etapa::Distancia) return "Raio da concordância <" + nf(raioConcordar_, 3) + ">:";
+    return std::string(objCanto_ ? "Segunda linha" : "Primeira linha ou [Raio]") + " (raio " + nf(raioConcordar_, 3) + "):";
+  }
+  if (atual_ == "chanfrar") {
+    if (etapa_ == Etapa::Distancia) return "Distâncias do chanfro, uma ou duas <" + nf(chanfro1_, 3) + " " + nf(chanfro2_, 3) + ">:";
+    return std::string(objCanto_ ? "Segunda linha" : "Primeira linha ou [Distâncias]") + " (" + nf(chanfro1_, 3) + " e " + nf(chanfro2_, 3) + "):";
+  }
   if (atual_ == "mover") return n == 0 ? "Ponto base ou deslocamento:" : "Segundo ponto (Enter usa o primeiro como deslocamento):";
   if (atual_ == "copiar") return n == 0 ? "Ponto base ou deslocamento:" : "Segundo ponto (Enter conclui):";
   if (atual_ == "girar") return n == 0 ? "Ponto base:" : "Ângulo de giro em graus, anti-horário (ou clique):";
@@ -93,6 +104,7 @@ void Sessao::encerrar() {
   etapa_ = Etapa::Pontos;
   canto_.reset();
   objDeslocar_.reset();
+  objCanto_.reset();
 }
 
 void Sessao::texto(const std::string& entrada) {
@@ -134,6 +146,10 @@ void Sessao::texto(const std::string& entrada) {
     if (!s.empty() && !apagar && opc != "N" && opc != "NAO" && opc != "NO") { escrever("Responda S (sim) ou N (não)."); return; }
     aplicarEdicao(doc::Afim::espelho(pts_[0], pts_[1]), !apagar, "Espelhar");
     encerrar();
+    return;
+  }
+  if (ehCanto(atual_)) {
+    textoCanto(s, opc);
     return;
   }
   if (atual_ == "deslocar" && etapa_ == Etapa::Distancia) {
@@ -288,6 +304,18 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     return;
   }
   atual_ = id;
+  if (ehCanto(id)) {
+    etapa_ = Etapa::Objeto;
+    objCanto_.reset();
+    std::vector<double> v;
+    for (const auto& a : args) {
+      const double d = numeroDigitado(a);
+      if (std::isfinite(d) && d >= 0) v.push_back(d);
+    }
+    if (id == "concordar" && !v.empty()) raioConcordar_ = v[0];
+    if (id == "chanfrar" && !v.empty()) { chanfro1_ = v[0]; chanfro2_ = v.size() > 1 ? v[1] : v[0]; }
+    return;
+  }
   if (id == "deslocar") {
     etapa_ = Etapa::Distancia;
     if (!args.empty()) {
@@ -301,6 +329,10 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
 
 void Sessao::aceitarPonto(geo::Vec2 p) {
   if (orto && !pts_.empty() && atual_ != "circulo") p = ortogonal(pts_.back(), p);
+  if (ehCanto(atual_)) {
+    pontoCanto(p);
+    return;
+  }
   if (ehEdicao(atual_) || atual_ == "deslocar") {
     pontoEdicao(p);
     return;
@@ -576,6 +608,127 @@ std::optional<doc::Afim> Sessao::previa(geo::Vec2 cursor) const {
   if (atual_ == "escala") return doc::Afim::escala(base, geo::distancia(base, cursor));
   if (atual_ == "espelhar") return doc::Afim::espelho(base, cursor);
   return std::nullopt;
+}
+
+// ------------------------------------------------------------------ aparar, estender, concordar, chanfrar
+
+bool Sessao::ehCanto(const std::string& id) const {
+  return id == "aparar" || id == "estender" || id == "concordar" || id == "chanfrar";
+}
+
+void Sessao::textoCanto(const std::string& s, const std::string& opc) {
+  if (etapa_ == Etapa::Distancia) {
+    etapa_ = Etapa::Objeto;
+    if (s.empty()) return;  // Enter mantém as medidas
+    std::vector<double> v;
+    std::string parte;
+    for (char ch : s + " ") {
+      if (ch == ' ' || ch == ';' || ch == '\t') {
+        if (!parte.empty()) v.push_back(numeroDigitado(parte));
+        parte.clear();
+      } else {
+        parte += ch;
+      }
+    }
+    const bool ok = !v.empty() && v.size() <= (atual_ == "chanfrar" ? 2u : 1u) &&
+                    std::all_of(v.begin(), v.end(), [](double d) { return std::isfinite(d) && d >= 0; });
+    if (!ok) {
+      escrever(atual_ == "chanfrar" ? "Digite uma ou duas distâncias (zero ou mais)." : "O raio precisa ser um número, zero ou mais.");
+      etapa_ = Etapa::Distancia;
+      return;
+    }
+    if (atual_ == "concordar") raioConcordar_ = v[0];
+    else { chanfro1_ = v[0]; chanfro2_ = v.size() > 1 ? v[1] : v[0]; }
+    return;
+  }
+  if (s.empty()) { encerrar(); return; }
+  if (atual_ == "concordar" && (opc == "R" || opc == "RAIO" || opc == "RADIUS")) { etapa_ = Etapa::Distancia; return; }
+  if (atual_ == "chanfrar" && (opc == "D" || opc == "DISTANCIA" || opc == "DISTANCIAS" || opc == "DISTANCE")) { etapa_ = Etapa::Distancia; return; }
+  // Um ponto digitado vale como clique (útil em roteiros e para quem prefere coordenadas).
+  const auto pt = interpretarPonto(s, std::nullopt);
+  if (pt.ok) { pontoCanto(pt.p); return; }
+  escrever(atual_ == "aparar" || atual_ == "estender" ? "Clique no objeto (Enter conclui)." : "Clique nas duas linhas.");
+}
+
+void Sessao::pontoCanto(geo::Vec2 p) {
+  const auto id = objetoEm(p);
+  if (!id) { escrever("Nenhum objeto neste ponto."); return; }
+  const doc::Entidade alvo = *doc_.procurar(*id);  // cópia: o documento muda logo abaixo
+
+  if (atual_ == "aparar" || atual_ == "estender") {
+    // Arestas: os objetos visíveis (inclusive em camada travada, que não se edita mas corta).
+    std::vector<const doc::Geometria*> arestas;
+    auto juntar = [&](const doc::Entidade& e) {
+      const doc::Camada* c = doc_.camada(e.camada);
+      if (e.id != *id && (!c || c->visivel)) arestas.push_back(&e.g);
+    };
+    if (atual_ == "aparar") {
+      doc_.naRegiao(doc::caixa(alvo.g), juntar);  // só corta quem cruza a caixa do objeto
+    } else {
+      for (const auto& e : doc_.entidades()) juntar(e);
+    }
+    if (atual_ == "estender") {
+      const auto g = doc::estender(alvo.g, p, arestas);
+      if (!g) { escrever("Nenhum limite alcançado por esta ponta."); return; }
+      doc_.iniciar("Estender");
+      doc_.substituir(*id, *g);
+      doc_.confirmar();
+      return;
+    }
+    if (std::holds_alternative<doc::Ponto>(alvo.g) || std::holds_alternative<doc::Texto>(alvo.g)) {
+      escrever(std::string(doc::nomeTipo(alvo.g)) + " não se apara.");
+      return;
+    }
+    const auto r = doc::aparar(alvo.g, p, arestas);
+    if (!r.mudou) { escrever("Nada a aparar aqui (o círculo e a polilinha fechada precisam de dois cortes)."); return; }
+    doc_.iniciar("Aparar");
+    if (r.pedacos.empty()) {
+      doc_.remover(*id);
+    } else {
+      doc_.substituir(*id, r.pedacos[0]);
+      for (size_t i = 1; i < r.pedacos.size(); ++i) {
+        doc::Entidade c = alvo;
+        c.g = r.pedacos[i];
+        ultimaCriada_ = doc_.adicionar(std::move(c));
+      }
+    }
+    doc_.confirmar();
+    return;
+  }
+
+  // Concordar e chanfrar: duas linhas.
+  if (!std::holds_alternative<doc::Linha>(alvo.g)) { escrever("Por enquanto, concordar e chanfrar só entre linhas."); return; }
+  if (!objCanto_) {
+    objCanto_ = id;
+    cliqueCanto_ = p;
+    return;
+  }
+  if (*objCanto_ == *id) { escrever("Escolha uma segunda linha, diferente da primeira."); return; }
+  const doc::Entidade* primeira = doc_.procurar(*objCanto_);
+  if (!primeira) { objCanto_.reset(); return; }
+  const auto& la = std::get<doc::Linha>(primeira->g);
+  const auto& lb = std::get<doc::Linha>(alvo.g);
+  const bool conc = atual_ == "concordar";
+  const auto k = conc ? doc::concordarLinhas(la, cliqueCanto_, lb, p, raioConcordar_)
+                      : doc::chanfrarLinhas(la, cliqueCanto_, lb, p, chanfro1_, chanfro2_);
+  if (!k) {
+    escrever(conc ? "Não dá para concordar: as linhas são paralelas ou o raio não cabe."
+                  : "Não dá para chanfrar: as linhas são paralelas ou as distâncias não cabem.");
+    objCanto_.reset();
+    return;
+  }
+  const doc::Id idA = *objCanto_;
+  doc::Entidade lig = *primeira;
+  doc_.iniciar(conc ? "Concordar" : "Chanfrar");
+  doc_.substituir(idA, k->a);
+  doc_.substituir(*id, k->b);
+  if (k->ligacao) {
+    lig.g = *k->ligacao;
+    lig.atributos.clear();
+    ultimaCriada_ = doc_.adicionar(std::move(lig));
+  }
+  doc_.confirmar();
+  encerrar();
 }
 
 }  // namespace alvs::cmd
