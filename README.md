@@ -32,8 +32,9 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     objetos novos ou dos selecionados. Nomes com acento, sem diferenciar maiúsculas.
   - Alças (grips) nos objetos selecionados: esticar extremos e vértices, mudar o raio, refazer o arco pelos
     três pontos, ou mover pelo meio ou pelo centro.
-  - DXF: leitura de R12 a 2018 (LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE, TEXT, MTEXT e camadas,
-    com acentos em Windows-1252 ou \U+) e gravação em R12, auditada sem erros pelo ezdxf.
+  - DXF: leitura de R12 a 2018 (LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE, TEXT, MTEXT, IMAGE e camadas,
+    com acentos em Windows-1252 ou \U+) e gravação em DXF 2000 (padrão, com as imagens de fundo como IMAGE
+    georreferenciada, caminho relativo à pasta do DXF) ou R12; as duas auditadas sem erros pelo ezdxf.
   - Linha de comando: apelidos de mercado (L, PL, C, DI, ID, AA, E, M, CO, RO, SC, MI, O, Z, U, REDO,
     TR, EX, F, CHA, OPEN, SAVE, OSNAP, ORTHO, ?), seleção antes ou dentro do comando (clique, janela, cruzamento, T = todos), pontos absolutos, relativos (`@dx dy`) e polares por azimute ou rumo
     (`@241,67<94°16'17"`, `@50<N 30° E`), números com vírgula ou ponto.
@@ -123,8 +124,7 @@ o pacote do Windows (.zip) e do macOS (.dmg, ainda sem assinatura) como artefato
 ## Próximos passos da fase 1
 
 1. Renderizador em GPU sobre QRhi.
-2. Mais edição: concordar e chanfrar polilinhas e arcos; quebrar e unir; cotas (dimensões) e hachuras.
-3. Formatos: ECW e mapas online;
-   gravar a imagem de fundo no DXF (IMAGE); DWG pelo ODA (ver o plano).
+2. Mais edição: concordar e chanfrar polilinhas e arcos; cotas e hachuras associativas; blocos.
+3. Formatos: ECW e mapas online; DWG pelo ODA (ver o plano).
 4. Instaladores assinados: MSIX no Windows, .dmg notarizado no macOS.
 5. Empacotar o ALVS Infra 0.3 como instalável para uso imediato enquanto o núcleo cresce.
