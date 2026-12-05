@@ -131,6 +131,9 @@ jobs:
           # Rótulos dos pontos.
           "$APP" --importar tests/dados/terreno.csv --executar "ROTULOS 0,5|T|" --salvar rotulos.alvs
           grep -q 'PONTOS COTA' rotulos.alvs
+          # Tabela de pontos.
+          "$APP" --importar tests/dados/terreno.csv --executar "TABELAPONTOS|T|" --salvar tabela.alvs
+          grep -q 'TABELA DE PONTOS (400)' tabela.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

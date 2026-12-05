@@ -85,6 +85,7 @@ const std::vector<Comando>& comandos() {
       {"perfil", {"PERFIL", "PERFILLONGITUDINAL", "PROFILE", "PF"}, "Perfil do terreno ao longo de uma linha ou polilinha, com os pontos selecionados (PERFIL exagero-vertical aresta-máxima)"},
       {"secoes", {"SECOES", "SEÇÕES", "SECAO", "SECOESTRANSVERSAIS", "SECTIONS", "ST"}, "Seções transversais ao eixo selecionado, com os pontos (SECOES meia-largura intervalo exagero aresta-máxima)"},
       {"rotulos", {"ROTULOS", "RÓTULOS", "ROTULAR", "ROT", "LABELS", "COGOLABEL"}, "Rótulos de número, cota e descrição dos pontos selecionados (ROTULOS altura)"},
+      {"tabelapontos", {"TABELAPONTOS", "TABPONTOS", "TP", "QUADROPONTOS", "POINTTABLE"}, "Tabela de pontos (número, E, N, cota, descrição) dos pontos selecionados, ao lado do desenho (TABELAPONTOS altura)"},
       {"zoom", {"Z", "ZOOM"}, "Z E enquadra tudo; Z + aproxima; Z - afasta"},
       {"desfazer", {"U", "UNDO", "DESFAZER"}, "Desfazer a última alteração (Ctrl+Z)"},
       {"refazer", {"REDO", "REFAZER"}, "Refazer o que foi desfeito (Ctrl+Y)"},

@@ -8,6 +8,7 @@
 #include "alvs/comandos/entrada.hpp"
 #include "alvs/documento/aparar.hpp"
 #include "alvs/levantamento/memorial.hpp"
+#include "alvs/levantamento/pontos.hpp"
 #include "alvs/superficie/tin.hpp"
 #include "alvs/geometria/poligono.hpp"
 #include "alvs/texto/texto.hpp"
@@ -388,6 +389,14 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   }
   canto_.reset();
   if (id == "hachura" && !ajustarHachura(args)) return;
+  if (id == "tabelapontos") {
+    tabelaAltura = 0;
+    if (args.size() > 1 || (args.size() == 1 && !(numeroDigitado(args[0]) > 0))) {
+      escrever("Use TABELAPONTOS [altura do texto]. Ex.: TABELAPONTOS 1,5");
+      return;
+    }
+    if (args.size() == 1) tabelaAltura = numeroDigitado(args[0]);
+  }
   if (id == "rotulos") {
     rotulosAltura = 0;
     if (args.size() > 1 || (args.size() == 1 && !(numeroDigitado(args[0]) > 0))) {
@@ -548,7 +557,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "rotulos";
+         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "rotulos" || id == "tabelapontos";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -620,6 +629,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "hachura") { hachurarSelecao(); return; }
   if (atual_ == "memorial") { gerarMemorial(); return; }
   if (atual_ == "rotulos") { rotularPontos(); return; }
+  if (atual_ == "tabelapontos") { tabelaPontos(); return; }
   if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume" || atual_ == "perfil" || atual_ == "secoes") { gerarSuperficie(); return; }
   if (atual_ == "matriz") {
     etapa_ = Etapa::Matriz;
@@ -1268,6 +1278,72 @@ void Sessao::gerarMemorial() {
   if (c.autoIntersecoes) escrever("Aviso: o perímetro se cruza (" + std::to_string(c.autoIntersecoes) + " cruzamentos); confira os vértices.");
   if (fechadas > 1) escrever("Havia mais de uma polilinha fechada selecionada; o memorial é só da primeira.");
   pedir(Pedido::SalvarMemorial);
+  encerrar();
+}
+
+void Sessao::tabelaPontos() {
+  std::vector<doc::Id> ids(selecao_.begin(), selecao_.end());
+  const auto pts = levantamento::pontosDoDesenho(doc_, ids);
+  if (pts.empty()) { escrever("Nenhum ponto na seleção: TABELAPONTOS lista pontos (importe com IMPORTAR um .csv de pontos)."); encerrar(); return; }
+  geo::Caixa cx;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id)) cx.incluir(doc::caixa(e->g));
+  double h = tabelaAltura;
+  if (!(h > 0)) h = std::max(std::max(cx.max.x - cx.min.x, cx.max.y - cx.min.y) / 150, 0.1);
+  // Larguras das colunas em alturas de texto (≈ 0,8 h por caractere), pelo texto mais longo de cada uma.
+  const std::vector<std::string> cab{"PONTO", "E (m)", "N (m)", "COTA (m)", "DESCRIÇÃO"};
+  std::vector<std::vector<std::string>> linhas;
+  for (const auto& p : pts) linhas.push_back({p.id, nf(p.e, 3), nf(p.n, 3), nf(p.z, 3), p.descricao});
+  auto tam = [](const std::string& t) {
+    size_t n = 0;
+    for (unsigned char c : t) n += (c & 0xC0) != 0x80;  // conta caracteres UTF-8, não bytes
+    return double(n);
+  };
+  std::vector<double> larg(cab.size());
+  for (size_t c = 0; c < cab.size(); ++c) {
+    double m = tam(cab[c]);
+    for (const auto& l : linhas) m = std::max(m, tam(l[c]));
+    larg[c] = (m * 0.8 + 2) * h;
+  }
+  double total = 0;
+  for (double w : larg) total += w;
+  const double alt = 2 * h;  // altura de cada linha
+  const double folga = 0.1 * std::max(cx.max.x - cx.min.x, cx.max.y - cx.min.y) + 10;
+  const geo::Vec2 o{cx.max.x + folga, cx.max.y};  // canto superior esquerdo
+  doc_.iniciar("Tabela de pontos");
+  if (!doc_.camada("TABELA PONTOS")) doc_.definirCamada(doc::Camada{"TABELA PONTOS", 7});
+  auto add = [&](doc::Geometria g) {
+    doc::Entidade e;
+    e.camada = "TABELA PONTOS";
+    e.g = std::move(g);
+    ultimaCriada_ = doc_.adicionar(std::move(e));
+  };
+  const size_t nLinhas = linhas.size() + 2;  // título, cabeçalho e os pontos
+  const double base = o.y - alt * double(nLinhas);
+  doc::Polilinha moldura;
+  moldura.v = {o, {o.x + total, o.y}, {o.x + total, base}, {o.x, base}};
+  moldura.bulge.assign(4, 0.0);
+  moldura.fechada = true;
+  add(moldura);
+  for (size_t i = 1; i < nLinhas; ++i) add(doc::Linha{{o.x, o.y - alt * double(i)}, {o.x + total, o.y - alt * double(i)}, 0, 0});
+  double x = o.x;
+  for (size_t c = 0; c + 1 < larg.size(); ++c) {
+    x += larg[c];
+    add(doc::Linha{{x, o.y - alt}, {x, base}, 0, 0});
+  }
+  add(doc::Texto{{o.x + h, o.y - alt + h * 0.5}, h, 0, "TABELA DE PONTOS (" + std::to_string(pts.size()) + ")"});
+  auto linha = [&](size_t i, const std::vector<std::string>& cel) {
+    double xc = o.x;
+    for (size_t c = 0; c < cel.size(); ++c) {
+      if (!cel[c].empty()) add(doc::Texto{{xc + h, o.y - alt * double(i + 1) + h * 0.5}, h, 0, cel[c]});
+      xc += larg[c];
+    }
+  };
+  linha(1, cab);
+  for (size_t k = 0; k < linhas.size(); ++k) linha(k + 2, linhas[k]);
+  doc_.confirmar();
+  escrever("Tabela com " + std::to_string(pts.size()) + " pontos ao lado do desenho (camada TABELA PONTOS, texto de " + nf(h, 2) +
+           ").");
   encerrar();
 }
 

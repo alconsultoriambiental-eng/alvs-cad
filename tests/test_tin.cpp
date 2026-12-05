@@ -1,5 +1,6 @@
 // TIN de Delaunay e curvas de nível.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -424,4 +425,36 @@ TESTE("ROTULOS: número, cota e descrição de cada ponto selecionado, em camada
   for (const auto& m : s.consumirMensagens()) uso |= m.find("Use ROTULOS") != std::string::npos;
   VERIFICA(uso);
   VERIFICA(d.entidades().size() == antes);
+}
+
+TESTE("TABELAPONTOS: grade com título, cabeçalho e uma linha por ponto; U desfaz") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  levantamento::inserirPontos(d, {{"P1", 10, 20, 101.5, "MARCO"}, {"P2", 30, 25, 99.25, ""}, {"P3", 50, 60, 98, "CERCA"}});
+  const size_t antes = d.entidades().size();
+  s.selecionarTudo();
+  s.texto("TABELAPONTOS 1");
+  std::vector<std::string> textos;
+  size_t linhas = 0, molduras = 0;
+  double xmin = 1e300;
+  for (const auto& e : d.entidades()) {
+    if (e.camada != "TABELA PONTOS") continue;
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) { textos.push_back(t->conteudo); xmin = std::min(xmin, t->p.x); }
+    if (std::holds_alternative<doc::Linha>(e.g)) ++linhas;
+    if (const auto* pl = std::get_if<doc::Polilinha>(&e.g)) molduras += pl->fechada;
+  }
+  VERIFICA(molduras == 1);
+  VERIFICA(linhas == 4 + 4);  // 4 divisões horizontais (5 linhas de tabela) e 4 entre as 5 colunas
+  VERIFICA(textos.size() == 1 + 5 + 3 * 4 + 2);  // título, cabeçalho, 4 colunas por ponto e 2 descrições
+  VERIFICA(textos.front() == "TABELA DE PONTOS (3)");
+  VERIFICA(std::find(textos.begin(), textos.end(), "99,250") != textos.end());
+  VERIFICA(std::find(textos.begin(), textos.end(), "CERCA") != textos.end());
+  VERIFICA(xmin > 50);  // à direita dos pontos
+  s.texto("U");
+  VERIFICA(d.entidades().size() == antes);
+  s.consumirMensagens();
+  s.texto("TABELAPONTOS 0");
+  bool uso = false;
+  for (const auto& m : s.consumirMensagens()) uso |= m.find("Use TABELAPONTOS") != std::string::npos;
+  VERIFICA(uso);
 }
