@@ -76,6 +76,8 @@ const std::vector<Comando>& comandos() {
       {"espelhar", {"MI", "MIRROR", "ESPELHAR"}, "Espelhar objetos por um eixo de dois pontos"},
       {"cotalinear", {"DLI", "DIMLINEAR", "COTA", "COTALINEAR"}, "Cota horizontal ou vertical (escolhida pela posição)"},
       {"cotaalinhada", {"DAL", "DIMALIGNED", "COTAALINHADA"}, "Cota alinhada, paralela aos dois pontos"},
+      {"cotaraio", {"DRA", "DIMRADIUS", "COTARAIO"}, "Cota de raio de círculo ou arco: clique no objeto e na posição do valor"},
+      {"cotadiametro", {"DDI", "DIMDIAMETER", "COTADIAMETRO"}, "Cota de diâmetro de círculo ou arco: clique no objeto e na posição do valor"},
       {"cotaescala", {"DIMSCALE", "COTAESCALA"}, "Escala 1:N das cotas (tamanho do texto e dos traços no papel)"},
       {"cotacasas", {"DIMDEC", "COTACASAS"}, "Casas decimais das cotas"},
       {"matriz", {"AR", "ARRAY", "MATRIZ", "ARRANJO"}, "Copiar em matriz retangular (linhas e colunas) ou polar (em volta de um centro)"},

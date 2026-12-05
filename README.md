@@ -32,6 +32,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Elipse (EL/ELIPSE): centro, fim do primeiro eixo e o outro semieixo (digitado ou clicado); mostra área e perímetro.
   - Matriz (AR/ARRAY): retangular (linhas, colunas e espaçamentos) e polar (centro, itens, ângulo).
   - Cotas (DLI/DIMLINEAR e DAL/DIMALIGNED) no estilo da NBR 10126: linhas de chamada afastadas, traços oblíquos e valor com vírgula decimal; DIMSCALE N ajusta à escala 1:N da folha e DIMDEC n às casas decimais.
+  - Cotas de raio (DRA/DIMRADIUS) e de diâmetro (DDI/DIMDIAMETER) de círculos e arcos, com setas e "R" ou "Ø" antes do valor.
   - Quebrar (BR/BREAK; @ no segundo ponto quebra no ponto; QP/BREAKATPOINT) e unir (J/JOIN): linhas colineares viram uma linha; linhas, arcos e polilinhas abertas encadeados viram uma polilinha.
   - Explodir (X/EXPLODE): polilinhas viram linhas e arcos, na mesma camada e cor.
   - Alongar (LEN/ALONGAR distância): soma (ou, negativa, tira) a distância na ponta clicada de linhas, arcos e polilinhas abertas.

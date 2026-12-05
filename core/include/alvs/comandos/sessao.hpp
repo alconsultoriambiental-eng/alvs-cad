@@ -183,6 +183,7 @@ class Sessao {
   double distDeslocar_ = 0;
   std::optional<doc::Id> objDeslocar_;
   std::optional<std::pair<doc::Id, size_t>> alca_;
+  std::optional<std::pair<geo::Vec2, double>> cotaCirculo_;  ///< DRA/DDI: centro e raio do objeto escolhido
   std::optional<doc::Id> textoEditado_;  ///< ED: o texto escolhido, à espera do novo conteúdo
   // Aparar, estender, concordar e chanfrar: primeira linha escolhida e medidas (guardadas entre usos).
   std::optional<doc::Id> objCanto_;
