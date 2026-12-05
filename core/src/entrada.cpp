@@ -118,6 +118,8 @@ const std::vector<Comando>& comandos() {
       {"secoes", {"SECOES", "SEÇÕES", "SECAO", "SECOESTRANSVERSAIS", "SECTIONS", "ST"}, "Seções transversais ao eixo selecionado, com os pontos (SECOES meia-largura intervalo exagero aresta-máxima)"},
       {"declividade", {"DECLIVIDADE", "DECL", "SLOPE", "INCLINACAO", "MAPADECLIVIDADE"}, "Mapa de declividade dos pontos selecionados por classe de relevo da Embrapa, com áreas e APP > 45° (DECLIVIDADE aresta-máxima)"},
       {"rotulos", {"ROTULOS", "RÓTULOS", "ROTULAR", "ROT", "LABELS", "COGOLABEL"}, "Rótulos de número, cota e descrição dos pontos selecionados (ROTULOS altura)"},
+      {"incluirvertice", {"INCLUIRVERTICE", "ADDVERTEX", "IV"}, "Inclui um vértice na polilinha, no ponto clicado do trecho (vários cliques; Enter conclui)"},
+      {"tirarvertice", {"TIRARVERTICE", "REMOVEVERTEX", "TV"}, "Tira o vértice clicado da polilinha; o trecho que fica é reto (vários cliques; Enter conclui)"},
       {"alturatexto", {"ALTURATEXTO", "SCALETEXT", "ALTTEXTO"}, "Muda a altura dos textos selecionados (ALTURATEXTO altura), sem tirar do lugar"},
       {"duplicados", {"OVERKILL", "DUPLICADOS", "LIMPARDUP"}, "Apaga objetos repetidos (mesmo tipo, camada, cor e posição), comum em arquivos importados"},
       {"vertices", {"VERTICES", "VÉRTICES", "PONTOSVERTICES"}, "Cria um ponto numerado (V1, V2...) em cada vértice das linhas e polilinhas selecionadas"},

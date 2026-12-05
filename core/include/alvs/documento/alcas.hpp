@@ -23,4 +23,12 @@ std::optional<Geometria> moverAlca(const Geometria& g, size_t indice, geo::Vec2 
 /// estiver na janela. nullopt se nada muda ou se o resultado seria degenerado.
 std::optional<Geometria> esticarNaJanela(const Geometria& g, const geo::Caixa& janela, geo::Vec2 delta);
 
+/// Inclui um vértice na polilinha, no trecho reto mais perto de `p` (no pé da perpendicular).
+/// nullopt se o trecho mais perto é curvo ou se o ponto cai em cima de um vértice que já existe.
+std::optional<Polilinha> incluirVertice(const Polilinha& pl, geo::Vec2 p);
+
+/// Tira o vértice `i`; o trecho que junta os vizinhos fica reto. nullopt se sobrariam menos de 2 vértices
+/// (3 na polilinha fechada).
+std::optional<Polilinha> tirarVertice(const Polilinha& pl, size_t i);
+
 }  // namespace alvs::doc

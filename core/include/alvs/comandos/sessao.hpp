@@ -164,6 +164,8 @@ class Sessao {
   void copiarPropriedades(doc::Id modelo);
   void simplificarSelecao();
   void mudarAlturaTextos();
+  /// INCLUIRVERTICE / TIRARVERTICE: um clique inclui ou tira um vértice da polilinha mais perto.
+  void editarVertice(geo::Vec2 p, bool incluir);
   void criarContorno(geo::Vec2 p);
   void operacaoAreas(const std::string& op);
   std::optional<doc::Id> contornoNoPonto(geo::Vec2 p, const std::vector<doc::Id>& evitar) const;

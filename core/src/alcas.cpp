@@ -1,5 +1,6 @@
 #include "alvs/documento/alcas.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "alvs/documento/operacoes.hpp"
@@ -110,6 +111,56 @@ std::optional<Geometria> esticarNaJanela(const Geometria& g, const geo::Caixa& j
     return moverAlca(g, ini ? 0 : 2, (ini ? pts[0] : pts[2]) + delta);
   }
   return std::nullopt;
+}
+
+std::optional<Polilinha> incluirVertice(const Polilinha& pl, Vec2 p) {
+  const size_t k = pl.v.size();
+  const size_t trechos = pl.fechada ? k : (k ? k - 1 : 0);
+  if (trechos == 0) return std::nullopt;
+  size_t melhor = 0;
+  double dMelhor = 1e300;
+  Vec2 pe;
+  for (size_t i = 0; i < trechos; ++i) {
+    const Vec2 a = pl.v[i], b = pl.v[(i + 1) % k];
+    const double b2 = i < pl.bulge.size() ? pl.bulge[i] : 0;
+    double d;
+    Vec2 q;
+    if (b2 != 0) {
+      // Trecho curvo: distância pelo arco (só o trecho), só para saber se é ele o mais perto.
+      d = distancia(p, Polilinha{{a, b}, {b2, 0}, false, 0});
+      q = p;
+    } else {
+      const Vec2 ab = b - a;
+      const double l2 = geo::escalar(ab, ab);
+      const double u = l2 > 0 ? std::clamp(geo::escalar(p - a, ab) / l2, 0.0, 1.0) : 0;
+      q = a + ab * u;
+      d = geo::distancia(p, q);
+    }
+    if (d < dMelhor) { dMelhor = d; melhor = i; pe = q; }
+  }
+  if (melhor < pl.bulge.size() && pl.bulge[melhor] != 0) return std::nullopt;
+  const Vec2 a = pl.v[melhor], b = pl.v[(melhor + 1) % k];
+  const double tol = 1e-9 * std::max(1.0, geo::distancia(a, b));
+  if (geo::quase(pe, a, tol) || geo::quase(pe, b, tol)) return std::nullopt;
+  Polilinha n = pl;
+  if (n.bulge.size() != k) n.bulge.assign(k, 0.0);
+  n.v.insert(n.v.begin() + long(melhor + 1), pe);
+  n.bulge.insert(n.bulge.begin() + long(melhor + 1), 0.0);
+  return n;
+}
+
+std::optional<Polilinha> tirarVertice(const Polilinha& pl, size_t i) {
+  const size_t k = pl.v.size();
+  if (i >= k || k <= (pl.fechada ? 3u : 2u)) return std::nullopt;
+  Polilinha n = pl;
+  if (n.bulge.size() != k) n.bulge.assign(k, 0.0);
+  // O trecho que chegava ao vértice (i - 1 → i) passa a ir até o vizinho seguinte: fica reto.
+  if (i > 0) n.bulge[i - 1] = 0;
+  else if (pl.fechada) n.bulge[k - 1] = 0;
+  n.v.erase(n.v.begin() + long(i));
+  n.bulge.erase(n.bulge.begin() + long(i));
+  if (!n.fechada) n.bulge.back() = 0;  // a última ponta da aberta não tem trecho
+  return n;
 }
 
 }  // namespace alvs::doc

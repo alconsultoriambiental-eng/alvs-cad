@@ -5,6 +5,7 @@
 
 #include "alvs/comandos/sessao.hpp"
 #include "alvs/documento/alcas.hpp"
+#include "alvs/documento/hachura.hpp"
 #include "alvs/documento/operacoes.hpp"
 #include "teste.hpp"
 
@@ -102,4 +103,26 @@ TESTE("Esticar na janela: pontas dentro andam, arco é refeito, inteiro dentro a
   VERIFICA(c && std::get<doc::Circulo>(*c).c.x == 16 && std::get<doc::Circulo>(*c).r == 3);
   // Polilinha cujos vértices se juntariam: degenerada.
   VERIFICA(!doc::esticarNaJanela(doc::Polilinha{{{5, 0}, {9, 0}}, {}, false, 0}, j, {-4, 0}));
+}
+
+TESTE("Incluir e tirar vértice de polilinha: pé da perpendicular, trecho curvo recusado, mínimo de vértices") {
+  const doc::Polilinha q{{{0, 0}, {10, 0}, {10, 10}, {0, 10}}, {0, 0, 0.5, 0}, true, 0};
+  const auto a = doc::incluirVertice(q, {4, 0.3});
+  VERIFICA(a && a->v.size() == 5 && a->bulge.size() == 5);
+  if (!a) return;
+  VERIFICA(a->v[1].x == 4 && a->v[1].y == 0 && a->bulge[3] == 0.5);  // o arco continua no lugar
+  VERIFICA(!doc::incluirVertice(q, {5, 10.5}));  // trecho curvo (10,10) → (0,10)
+  VERIFICA(!doc::incluirVertice(q, {10.2, 0}));   // em cima de um vértice
+  // Fechamento (0,10) → (0,0) também é trecho.
+  const auto f = doc::incluirVertice(q, {-0.1, 5});
+  VERIFICA(f && f->v.back().x == 0 && f->v.back().y == 5);
+  if (!f) return;
+  // Tirar o vértice 3 (0,10): o arco que chegava nele vira reto.
+  const auto t = doc::tirarVertice(q, 3);
+  VERIFICA(t && t->v.size() == 3 && t->bulge[2] == 0);
+  if (!t) return;
+  PERTO(std::abs(doc::areaDe(*t)), 50.0, 1e-9);
+  VERIFICA(!doc::tirarVertice(*t, 0));  // fechada com 3
+  const doc::Polilinha aberta{{{0, 0}, {5, 0}}, {}, false, 0};
+  VERIFICA(!doc::tirarVertice(aberta, 1));
 }
