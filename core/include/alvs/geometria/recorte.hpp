@@ -1,0 +1,30 @@
+#pragma once
+// Operações entre polígonos (interseção, união, diferença) e faixa fechada em volta de linhas e
+// pontos (buffer), sobre o Clipper 6.4.2 (Boost Software License, em third_party/clipper).
+// As coordenadas viram inteiros com passo de 0,1 mm a partir de uma origem local, então UTM
+// (milhões de metros) não perde precisão.
+
+#include <vector>
+
+#include "alvs/geometria/analitica.hpp"
+
+namespace alvs::geo {
+
+/// Conjunto de anéis. Na saída, os anéis externos ficam no sentido anti-horário (área positiva) e os
+/// buracos no horário (área negativa); a soma das áreas com sinal dá a área do conjunto.
+using Aneis = std::vector<std::vector<Vec2>>;
+
+/// Regra par-ímpar na entrada: um anel dentro de outro do mesmo conjunto vira buraco.
+Aneis intersecao(const Aneis& a, const Aneis& b);
+Aneis uniao(const Aneis& a, const Aneis& b = {});
+Aneis diferenca(const Aneis& a, const Aneis& b);
+
+/// Faixa fechada à distância `d` em volta de linhas abertas (pontas arredondadas) e de pontos (círculo).
+/// Com `fechados = true`, cada anel é um polígono que cresce `d` para fora (o miolo fica incluído).
+/// Os cantos e pontas viram arcos que se afastam no máximo `erro` da circunferência verdadeira.
+Aneis faixaEmVolta(const Aneis& linhas, double d, bool fechados = false, double erro = 0.001);
+
+/// Área do conjunto (externos menos buracos).
+double areaAneis(const Aneis& a);
+
+}  // namespace alvs::geo

@@ -33,9 +33,10 @@ add_library(alvs_core STATIC
   src/pontos.cpp
   src/tin.cpp
   src/landxml.cpp
+  src/recorte.cpp
 )
 
 target_include_directories(alvs_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_features(alvs_core PUBLIC cxx_std_20)
 set_target_properties(alvs_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_link_libraries(alvs_core PRIVATE alvs_sqlite)
+target_link_libraries(alvs_core PRIVATE alvs_sqlite alvs_clipper)

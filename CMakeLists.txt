@@ -24,6 +24,7 @@ else()
 endif()
 
 add_subdirectory(third_party/sqlite)
+add_subdirectory(third_party/clipper)
 add_subdirectory(core)
 
 if(ALVS_TESTES)
