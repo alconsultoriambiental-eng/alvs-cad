@@ -1038,3 +1038,28 @@ TESTE("Sessão: UNIAO, INTERSECAO e SUBTRAIR trocam os contornos pelo resultado;
   VERIFICA(d.entidades().size() == 3);  // contorno externo, furo e o segundo quadrado intacto
   PERTO(liquida, geo::PI, 1e-2);
 }
+
+TESTE("Sessão: CONTORNO cria a polilinha fechada da área clicada, com ilha; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "DIVISAS", 256, doc::Linha{{0, 0}, {40, 0}, 0, 0}});
+  d.adicionar({0, "DIVISAS", 256, doc::Linha{{40, 0}, {40, 25}, 0, 0}});
+  d.adicionar({0, "DIVISAS", 256, doc::Polilinha{{{40, 25}, {0, 25}, {0, 0}}, {0, 0, 0}, false, 0}});
+  d.adicionar({0, "DIVISAS", 256, doc::Linha{{20, 0}, {20, 25}, 0, 0}});  // divide em dois lotes
+  d.adicionar({0, "CASA", 256, doc::Circulo{{10, 12}, 3}});
+  d.adicionar({0, "TEXTOS", 256, doc::Texto{{30, 12}, 2, 0, "Lote 2"}});
+  const size_t antes = d.entidades().size();
+  s.texto("CONTORNO");
+  s.ponto({30, 5});
+  VERIFICA(s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Contorno com 4 v\xC3\xA9rtices: \xC3\xA1rea 500,00 m\xC2\xB2, per\xC3\xADmetro 90,00 m."));
+  s.ponto({2, 2});
+  VERIFICA(contem(s.consumirMensagens(), "1 ilha descontada"));
+  s.ponto({100, 100});
+  VERIFICA(contem(s.consumirMensagens(), "não está numa área fechada"));
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(d.entidades().size() == antes + 3);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == antes + 1);
+}

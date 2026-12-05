@@ -81,6 +81,66 @@ Aneis faixaEmVolta(const Aneis& linhas, double d, bool fechados, double erro) {
   return deClipper(limpa, o);
 }
 
+Aneis afastar(const Aneis& poligonos, double d) {
+  if (poligonos.empty() || d == 0) return poligonos;
+  const Vec2 o = origemDe({&poligonos});
+  CL::ClipperOffset off(4.0);
+  off.AddPaths(paraClipper(poligonos, o), CL::jtMiter, CL::etClosedPolygon);
+  CL::Paths saida;
+  off.Execute(saida, d * ESCALA);
+  CL::CleanPolygons(saida);
+  return deClipper(saida, o);
+}
+
+Aneis regiaoFechadaEm(const Aneis& linhas, Vec2 p, double folga) {
+  // As linhas viram uma faixa fina; os buracos dessa faixa são as regiões fechadas. O buraco que contém o
+  // ponto, afastado de volta pela folga, é o contorno; as faixas dentro dele, encolhidas, são as ilhas.
+  if (!(folga > 0)) return {};
+  const Aneis faixa = faixaEmVolta(linhas, folga, false, folga / 4);
+  int escolhido = -1;
+  double menor = 1e300;
+  for (size_t i = 0; i < faixa.size(); ++i) {
+    const double a = areaAssinada(faixa[i]);
+    if (a < 0 && -a < menor && dentro(faixa[i], p)) { menor = -a; escolhido = int(i); }
+  }
+  if (escolhido < 0) return {};
+  auto furo = faixa[size_t(escolhido)];
+  std::reverse(furo.begin(), furo.end());
+  Aneis externo = afastar({furo}, folga);
+  if (externo.empty()) return {};
+  // Fica o maior pedaço (o afastamento não deve partir o anel, mas por segurança).
+  std::sort(externo.begin(), externo.end(), [](const auto& a, const auto& b) { return std::abs(areaAssinada(a)) > std::abs(areaAssinada(b)); });
+  Aneis r{externo[0]};
+  for (size_t i = 0; i < faixa.size(); ++i) {
+    if (int(i) == escolhido || areaAssinada(faixa[i]) <= 0 || !dentro(furo, faixa[i][0])) continue;
+    for (auto& ilha : afastar({faixa[i]}, -folga)) {
+      if (areaAssinada(ilha) > 0) std::reverse(ilha.begin(), ilha.end());
+      r.push_back(std::move(ilha));
+    }
+  }
+  // Vértices de volta nas coordenadas exatas das linhas (a faixa passa por inteiros de 0,1 mm).
+  const double raio2 = 9 * folga * folga;
+  for (auto& anel : r)
+    for (auto& v : anel) {
+      double melhor = raio2;
+      for (const auto& l : linhas)
+        for (const auto& q : l) {
+          const double dx = q.x - v.x, dy = q.y - v.y, d2 = dx * dx + dy * dy;
+          if (d2 < melhor) { melhor = d2; v = q; }
+        }
+    }
+  // Vértices repetidos depois do ajuste.
+  for (auto& anel : r) {
+    std::vector<Vec2> limpo;
+    for (const auto& v : anel)
+      if (limpo.empty() || std::abs(v.x - limpo.back().x) + std::abs(v.y - limpo.back().y) > 1e-12) limpo.push_back(v);
+    while (limpo.size() > 1 && std::abs(limpo.front().x - limpo.back().x) + std::abs(limpo.front().y - limpo.back().y) <= 1e-12) limpo.pop_back();
+    anel = std::move(limpo);
+  }
+  r.erase(std::remove_if(r.begin(), r.end(), [](const auto& a) { return a.size() < 3; }), r.end());
+  return r;
+}
+
 double areaAneis(const Aneis& a) {
   double s = 0;
   for (const auto& anel : a) s += areaAssinada(anel);

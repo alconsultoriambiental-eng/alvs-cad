@@ -109,6 +109,7 @@ std::string Sessao::aviso() const {
   if (atual_ == "texto") return n == 0 ? "Ponto de inserção do texto (altura " + nf(textoAltura, 2) + "):" : "Texto (Enter conclui; clique para mudar o ponto):";
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
   if (atual_ == "coordenada") return "Ponto:";
+  if (atual_ == "contorno") return "Clique dentro da área fechada (Enter conclui):";
   if (atual_ == "rotcoord") return n == 0 ? "Ponto a rotular (Enter conclui):" : "Posição do rótulo:";
   if (atual_ == "area") return n < 3 ? "Ponto do contorno:" : "Próximo ponto (Enter calcula):";
   return "Comando:";
@@ -931,6 +932,10 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     if (pts_.empty()) { pts_.push_back(p); return; }
     rotuloCoordenada(pts_[0], p);
     pts_.clear();  // pode rotular o próximo ponto
+    return;
+  }
+  if (atual_ == "contorno") {
+    criarContorno(p);  // continua no comando: pode clicar em outra região
     return;
   }
   if (atual_ == "coordenada") {
@@ -1794,6 +1799,40 @@ void Sessao::rotularSegmentos() {
   escrever(std::to_string(lados.size()) + (lados.size() == 1 ? " lado rotulado" : " lados rotulados") + " com " +
            (azdistRumo ? "rumo" : "azimute") + " e distância, na camada AZIMUTES DISTANCIAS (texto de " + nf(h, 2) + ").");
   encerrar();
+}
+
+void Sessao::criarContorno(geo::Vec2 p) {
+  // Tudo o que é linha nas camadas ligadas entra como borda (textos e pontos não fecham área).
+  geo::Aneis linhas;
+  for (const auto& e : doc_.entidades()) {
+    const doc::Camada* c = doc_.camada(e.camada);
+    if ((c && !c->visivel) || std::holds_alternative<doc::Texto>(e.g) || std::holds_alternative<doc::Ponto>(e.g)) continue;
+    if (doc::contornoFechado(e.g)) {
+      auto v = doc::poligonoDe(e.g);
+      if (v.size() >= 3) { v.push_back(v.front()); linhas.push_back(std::move(v)); }
+    } else {
+      for (auto& t : doc::tracado(e.g))
+        if (t.size() >= 2) linhas.push_back(std::move(t));
+    }
+  }
+  const auto r = geo::regiaoFechadaEm(linhas, p);
+  if (r.empty()) { escrever("Esse ponto não está numa área fechada (as linhas precisam se encontrar)."); return; }
+  doc_.iniciar("Contorno");
+  for (const auto& anel : r) {
+    doc::Entidade x = novaEntidade();
+    doc::Polilinha pl;
+    pl.v = anel;
+    pl.bulge.assign(anel.size(), 0.0);
+    pl.fechada = true;
+    x.g = std::move(pl);
+    ultimaCriada_ = doc_.adicionar(std::move(x));
+  }
+  doc_.confirmar();
+  double perimetro = 0;
+  for (size_t i = 0; i < r[0].size(); ++i) perimetro += geo::distancia(r[0][i], r[0][(i + 1) % r[0].size()]);
+  escrever("Contorno com " + std::to_string(r[0].size()) + " v\xC3\xA9rtices: \xC3\xA1rea " + nf(geo::areaAneis(r), 2) + " m\xC2\xB2, per\xC3\xADmetro " +
+           nf(perimetro, 2) + " m" +
+           (r.size() > 1 ? " (" + std::to_string(r.size() - 1) + (r.size() == 2 ? " ilha descontada)." : " ilhas descontadas).") : "."));
 }
 
 void Sessao::desenharBuffer() {
