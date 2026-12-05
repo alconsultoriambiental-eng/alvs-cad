@@ -242,6 +242,7 @@ class Sessao {
   doc::Documento& doc_;
   std::string atual_, ultimo_;
   std::vector<geo::Vec2> pts_;
+  std::vector<doc::Id> selecaoAnterior_;  ///< a seleção do último comando de edição (P na seleção)
   std::optional<doc::Id> ultimaCriada_;
   Etapa etapa_ = Etapa::Pontos;
   bool deslocarApaga_ = false;  ///< DESLOCAR (O) com a opção A: apaga o original (fica valendo, como o OFFSETERASE)

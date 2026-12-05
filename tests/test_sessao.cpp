@@ -2510,3 +2510,34 @@ TESTE("Sess\xC3\xA3o: SELCOR seleciona pela cor do objeto") {
   s.texto("SELCOR 300");  // fora da faixa: só explica
   VERIFICA(d.entidades().empty() && s.selecao().empty());
 }
+
+TESTE("Sess\xC3\xA3o: P na sele\xC3\xA7\xC3\xA3o pega de novo os objetos do \xC3\xBAltimo comando de edi\xC3\xA7\xC3\xA3o") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("L");
+  s.ponto({0, 0});
+  s.ponto({10, 0});
+  s.texto("");
+  s.texto("L");
+  s.ponto({0, 5});
+  s.ponto({10, 5});
+  s.texto("");
+  s.texto("C");
+  s.ponto({50, 50});
+  s.texto("2");
+  s.texto("M");
+  s.texto("T");
+  s.texto("");
+  s.ponto({0, 0});
+  s.ponto({100, 0});  // move tudo 100 para a direita
+  s.texto("E");
+  s.texto("P");  // a seleção anterior: os três
+  s.texto("");
+  VERIFICA(d.entidades().empty());
+  s.texto("U");  // desfaz o apagar
+  VERIFICA(d.entidades().size() == 3);
+  s.texto("E");
+  s.texto("P");
+  s.texto("");
+  VERIFICA(d.entidades().empty());
+}
