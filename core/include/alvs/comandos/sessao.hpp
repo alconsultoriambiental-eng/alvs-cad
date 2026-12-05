@@ -264,8 +264,10 @@ class Sessao {
   std::vector<doc::Id> lotesSobrepor_, referencias_;  ///< SOBREPOSICAO: áreas a conferir e contornos de referência
   std::optional<doc::Id> textoEditado_;  ///< ED: o texto escolhido, à espera do novo conteúdo
   std::vector<std::string> camadasIsoladas_;  ///< ISOLAR: as camadas que ele desligou (o DESISOLAR religa só essas)
-  std::optional<std::string> substProcurar_;
-  std::optional<double> textoLinhaAngulo_;  ///< TEXTOLINHA: o ângulo (graus) tirado da linha clicada  ///< SUBSTITUIR: o trecho procurado, à espera do novo
+  std::optional<std::string> substProcurar_;  ///< SUBSTITUIR: o trecho procurado, à espera do novo
+  std::optional<double> textoLinhaAngulo_;  ///< TEXTOLINHA: o ângulo (graus) tirado da linha clicada
+  std::string numerarPrefixo_;  ///< NUMERAR: o que vem antes do número
+  long long numerarProximo_ = 1;  ///< NUMERAR: o próximo número
   // Aparar, estender, concordar e chanfrar: primeira linha escolhida e medidas (guardadas entre usos).
   std::optional<doc::Id> objCanto_;
   geo::Vec2 cliqueCanto_;

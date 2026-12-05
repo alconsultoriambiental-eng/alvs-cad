@@ -646,6 +646,34 @@ TESTE("Sess\xC3\xA3o: TEXTOLINHA gira os textos clicados para acompanhar a linha
   PERTO(t->rotacao, -30.0, 1e-9);
 }
 
+TESTE("Sess\xC3\xA3o: NUMERAR escreve n\xC3\xBAmeros em sequ\xC3\xAAncia, com prefixo e in\xC3\xAD" "cio") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("NUMERAR Lote 7");
+  s.ponto({0, 0});
+  s.ponto({10, 0});
+  s.texto("20 0");
+  s.texto("");
+  VERIFICA(d.entidades().size() == 3);
+  std::vector<std::string> v;
+  for (const auto& e : d.entidades())
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) v.push_back(t->conteudo);
+  VERIFICA(v == std::vector<std::string>({"Lote 7", "Lote 8", "Lote 9"}));
+  // Sem argumentos: 1, 2, ...
+  s.texto("NUMERAR");
+  s.ponto({0, 10});
+  s.texto("");
+  const auto* t = std::get_if<doc::Texto>(&d.entidades().back().g);
+  VERIFICA(t && t->conteudo == "1");
+  // Prefixo colado no número
+  s.texto("NUMERAR L-1");
+  s.ponto({0, 20});
+  s.ponto({5, 20});
+  s.texto("");
+  t = std::get_if<doc::Texto>(&d.entidades().back().g);
+  VERIFICA(t && t->conteudo == "L-2");
+}
+
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
   doc::Documento d;
   Sessao s(d);
