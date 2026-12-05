@@ -185,3 +185,60 @@ TESTE("CURVAS e TIN pela linha de comando: camadas, cota nos atributos e desfaze
   for (const auto& e : d.entidades()) arestas += e.camada == "TIN" && std::holds_alternative<doc::Linha>(e.g);
   VERIFICA(arestas == 3 * 81 - 3 - 32);  // 3n − 3 − h, com h = 32 pontos no contorno
 }
+
+TESTE("Volume ao plano: exato num plano inclinado e numa pirâmide; equilíbrio na cota média") {
+  // Quadrado 10 × 10 com z = x (0 a 10). Até a cota 5: corte = aterro = ∫ metade × 5 × ... = 125 m³.
+  std::vector<geo::Vec2> p;
+  std::vector<double> z;
+  for (int i = 0; i <= 10; ++i)
+    for (int j = 0; j <= 10; ++j) { p.push_back({double(i), double(j) + 0.003 * i}); z.push_back(double(i)); }
+  const auto tin = superficie::triangular(p, z);
+  auto v = superficie::volumeAoPlano(tin, 5);
+  PERTO(v.area, 100.0, 1e-6);
+  PERTO(v.corte, 125.0, 1e-6);
+  PERTO(v.aterro, 125.0, 1e-6);
+  v = superficie::volumeAoPlano(tin, 2.5);  // corte = ∫ de 2,5 a 10 de (x − 2,5)·10 = 281,25; aterro = 31,25
+  PERTO(v.corte, 281.25, 1e-6);
+  PERTO(v.aterro, 31.25, 1e-6);
+  v = superficie::volumeAoPlano(tin, -1);   // tudo acima: corte = 10 × 10 × (5 + 1)
+  PERTO(v.corte, 600.0, 1e-6);
+  PERTO(v.aterro, 0.0, 1e-9);
+  PERTO(*superficie::cotaDeEquilibrio(tin), 5.0, 1e-9);
+  // Pirâmide de base 2 × 2 e altura 3: volume 4; acima da cota 1,5 sobra a pirâmide semelhante de altura 1,5 → 0,5.
+  const std::vector<geo::Vec2> q{{0, 0}, {2, 0}, {2, 2}, {0, 2}, {1, 1}};
+  const std::vector<double> zq{0, 0, 0, 0, 3};
+  const auto pir = superficie::triangular(q, zq);
+  PERTO(superficie::volumeAoPlano(pir, 0).corte, 4.0, 1e-9);
+  v = superficie::volumeAoPlano(pir, 1.5);
+  PERTO(v.corte, 0.5, 1e-9);
+  PERTO(v.aterro, 4 * 1.5 - (4.0 - 0.5), 1e-9);  // caixa até 1,5 menos o que a pirâmide ocupa abaixo dela
+  PERTO(*superficie::cotaDeEquilibrio(pir), 1.0, 1e-9);  // volume / área = 4 / 4
+}
+
+TESTE("VOLUME pela linha de comando: cota digitada, equilíbrio e uso errado") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  std::vector<levantamento::PontoLevantado> pts;
+  for (int i = 0; i <= 10; ++i)
+    for (int j = 0; j <= 10; ++j)
+      pts.push_back({std::to_string(i * 11 + j), 500000 + i * 1.0, 9400000 + j * 1.0 + 0.003 * i, 100.0 + i, ""});
+  levantamento::inserirPontos(d, pts);
+  const size_t antes = d.entidades().size();
+  std::string saida;
+  auto ler = [&] { for (const auto& m : s.consumirMensagens()) saida += m + "\n"; };
+  s.selecionarTudo();
+  s.texto("VOLUME 102,5");
+  ler();
+  VERIFICA(saida.find("corte 281,25 m³, aterro 31,25 m³, saldo 250,00 m³ (sobra material)") != std::string::npos);
+  VERIFICA(saida.find("Cota de equilíbrio (corte = aterro): 105,000") != std::string::npos);
+  saida.clear();
+  s.selecionarTudo();
+  s.texto("VOL");
+  ler();
+  VERIFICA(saida.find("Até a cota 105,000 (equilíbrio): corte 125,00 m³, aterro 125,00 m³") != std::string::npos);
+  saida.clear();
+  s.texto("VOLUME abc");
+  ler();
+  VERIFICA(saida.find("Use VOLUME") != std::string::npos);
+  VERIFICA(d.entidades().size() == antes);  // só mede, não desenha
+}

@@ -36,4 +36,18 @@ struct Curva {
 /// Curvas de nível a cada `intervalo`; uma em cada `mestraCada` é mestra (nível múltiplo de intervalo × mestraCada).
 std::vector<Curva> curvasDeNivel(const Tin& tin, double intervalo, int mestraCada = 5);
 
+struct VolumePlano {
+  double area = 0;    ///< área em planta da superfície (m²)
+  double corte = 0;   ///< volume do terreno acima da cota de referência (m³): o que se escava
+  double aterro = 0;  ///< volume entre o terreno e a cota de referência, abaixo dela (m³): o que se aterra
+  double minima = 0, maxima = 0;  ///< cotas extremas da superfície
+};
+
+/// Corte e aterro para levar a superfície a um plano horizontal na cota dada. Exato para a TIN
+/// (o terreno é plano em cada triângulo): cada triângulo cortado pelo plano é dividido na linha de passagem.
+VolumePlano volumeAoPlano(const Tin& tin, double cota);
+
+/// Cota do plano em que o corte iguala o aterro (compensação de volumes): a cota média ponderada pela área.
+std::optional<double> cotaDeEquilibrio(const Tin& tin);
+
 }  // namespace alvs::superficie
