@@ -98,6 +98,8 @@ class Sessao {
   void acrescentar(const std::vector<doc::Id>& ids, const char* como);
   void filtrarSelecao();
   void comecarEdicao();
+  void quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2);
+  void unirSelecao();
   void aplicarEdicao(const doc::Afim& t, bool copiar, const char* nome);
   void pontoEdicao(geo::Vec2 p);
   std::optional<doc::Id> objetoEm(geo::Vec2 p) const;
