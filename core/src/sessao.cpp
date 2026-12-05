@@ -150,6 +150,9 @@ std::string Sessao::aviso() const {
                   : "Segundo ponto (ou @dx dy):";
   if (atual_ == "chamada")
     return n == 0 ? "Ponta da seta (o que a chamada aponta):" : n == 1 ? "Onde fica o texto:" : "Texto da chamada (altura " + nf(textoAltura, 2) + "):";
+  if (atual_ == "nuvem")
+    return n == 0 ? "Primeiro canto da nuvem (ou comprimento do arco; atual: " + (nuvemArco > 0 ? nf(nuvemArco, 3) : std::string("autom\xC3\xA1tico")) + "):"
+                  : "Canto oposto (ou @largura altura):";
   if (atual_ == "retangulo") return n == 0 ? "Primeiro canto:" : "Canto oposto (ou @largura altura):";
   if (atual_ == "texto") return n == 0 ? "Ponto de inserção do texto (altura " + nf(textoAltura, 2) + "):" : "Texto (Enter conclui; clique para mudar o ponto):";
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
@@ -165,7 +168,7 @@ std::string Sessao::aviso() const {
 bool Sessao::mostraElastico() const {
   if (pts_.empty()) return false;
   if (ehEdicao(atual_)) return etapa_ == Etapa::Pontos;
-  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" || atual_ == "arco" || atual_ == "poligono" || atual_ == "elipse" || atual_ == "rotcoord" || (atual_ == "cotaangular" && pts_.size() < 3) ||
+  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" || atual_ == "nuvem" || atual_ == "arco" || atual_ == "poligono" || atual_ == "elipse" || atual_ == "rotcoord" || (atual_ == "cotaangular" && pts_.size() < 3) ||
          atual_ == "esticar" || (atual_ == "chamada" && pts_.size() == 1) || (atual_ == "estirar" && pts_.size() != 2) || ((atual_ == "cotalinear" || atual_ == "cotaalinhada") && pts_.size() == 1);
 }
 
@@ -518,6 +521,15 @@ void Sessao::texto(const std::string& entrada) {
       if (!(b > 0)) { escrever("O semieixo precisa ser maior que zero."); return; }
       const geo::Vec2 u = pts_[1] - pts_[0];
       aceitarPonto(pts_[0] + geo::perpendicular(u) * (b / geo::norma(u)));
+      return;
+    }
+  }
+  if (atual_ == "nuvem" && pts_.empty() && s.find_first_of(" ;") == std::string::npos) {
+    const double c = numeroDigitado(s);
+    if (std::isfinite(c)) {
+      if (c < 0) { escrever("O comprimento do arco n\xC3\xA3o pode ser negativo (0 = autom\xC3\xA1tico)."); return; }
+      nuvemArco = c;
+      escrever(c > 0 ? "Arcos da nuvem com " + nf(c, 3) + " de comprimento." : std::string("Arcos da nuvem autom\xC3\xA1ticos."));
       return;
     }
   }
@@ -1131,6 +1143,38 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   if (atual_ == "escalagrafica") { desenharEscalaGrafica(p); encerrar(); return; }
   if (atual_ == "carimbo") {
     desenharFolha(p);
+    encerrar();
+    return;
+  }
+  if (atual_ == "nuvem") {
+    if (pts_.empty()) { pts_.push_back(p); return; }
+    const double x0 = std::min(pts_[0].x, p.x), x1 = std::max(pts_[0].x, p.x);
+    const double y0 = std::min(pts_[0].y, p.y), y1 = std::max(pts_[0].y, p.y);
+    const double w = x1 - x0, h = y1 - y0;
+    if (w < 1e-12 || h < 1e-12) { escrever("A nuvem ficaria sem largura ou sem altura."); return; }
+    const double c = nuvemArco > 0 ? nuvemArco : std::min(w, h) / 4;
+    const auto nw = static_cast<long long>(std::max(1.0, std::round(w / c)));
+    const auto nh = static_cast<long long>(std::max(1.0, std::round(h / c)));
+    if (2 * (nw + nh) > 4000) { escrever("Arcos demais para esta nuvem: aumente o comprimento do arco."); return; }
+    // Contorno no sentido anti-horário; bojo positivo curva para a direita, ou seja, para fora.
+    // Bojo 0,577 = tan(30°): cada arco tem 120°, o desenho clássico de nuvem.
+    doc::Polilinha pl;
+    pl.fechada = true;
+    const geo::Vec2 cantos[4] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    const long long partes[4] = {nw, nh, nw, nh};
+    for (int k = 0; k < 4; ++k) {
+      const geo::Vec2 a = cantos[k], b = cantos[(k + 1) % 4];
+      for (long long i = 0; i < partes[k]; ++i) {
+        pl.v.push_back(a + (b - a) * (double(i) / double(partes[k])));
+        pl.bulge.push_back(std::tan(geo::PI / 6));
+      }
+    }
+    doc::Entidade e = novaEntidade();
+    e.g = pl;
+    doc_.iniciar("Nuvem");
+    ultimaCriada_ = doc_.adicionar(e);
+    doc_.confirmar();
+    escrever("Nuvem de revis\xC3\xA3o com " + std::to_string(pl.v.size()) + " arcos.");
     encerrar();
     return;
   }
