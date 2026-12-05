@@ -241,4 +241,29 @@ size_t inserirPontos(doc::Documento& d, const std::vector<PontoLevantado>& ponto
   return pontos.size();
 }
 
+std::vector<PontoLevantado> pontosDoDesenho(const doc::Documento& d, const std::vector<doc::Id>& ids) {
+  std::vector<PontoLevantado> r;
+  auto um = [&](const doc::Entidade& e) {
+    const auto* q = std::get_if<doc::Ponto>(&e.g);
+    if (!q) return;
+    PontoLevantado p;
+    p.e = q->p.x;
+    p.n = q->p.y;
+    p.z = q->z;
+    for (const auto& [k, v] : e.atributos) {
+      if (k == "PONTO") p.id = v;
+      else if (k == "DESCRICAO") p.descricao = v;
+    }
+    if (p.id.empty()) p.id = std::to_string(r.size() + 1);
+    r.push_back(std::move(p));
+  };
+  if (ids.empty()) {
+    for (const auto& e : d.entidades()) um(e);
+  } else {
+    for (doc::Id id : ids)
+      if (const auto* e = d.procurar(id)) um(*e);
+  }
+  return r;
+}
+
 }  // namespace alvs::levantamento
