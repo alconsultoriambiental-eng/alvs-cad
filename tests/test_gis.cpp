@@ -82,8 +82,7 @@ TESTE("Shapefile danificado ou ausente dá erro claro") {
   doc::Documento d;
   VERIFICA(!gis::importarShapefile("nada", "", "", "", d, {}).ok);
   VERIFICA(!gis::importarArquivo(GIS + "/nao_existe.shp", d).ok);
-  VERIFICA(gis::importarArquivo(GIS + "/x.kmz", d).erro.find("KMZ") != std::string::npos ||
-           !gis::importarArquivo(GIS + "/x.kmz", d).ok);
+  VERIFICA(!gis::importarArquivo(GIS + "/x.kmz", d).ok);
 }
 
 TESTE("GeoJSON: FeatureCollection com todos os tipos de geometria e propriedades") {

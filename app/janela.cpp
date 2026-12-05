@@ -18,6 +18,7 @@
 #include <QVBoxLayout>
 
 #include "alvs/arquivos/dxf.hpp"
+#include "alvs/arquivos/projeto.hpp"
 #include "alvs/gis/exportar.hpp"
 #include "alvs/gis/importar.hpp"
 #include "dialogo_exportar.hpp"
@@ -100,8 +101,9 @@ Janela::Janela(QWidget* pai) : QMainWindow(pai) {
 void Janela::montarMenus() {
   auto* arquivo = menuBar()->addMenu("&Arquivo");
   arquivo->addAction("&Novo", QKeySequence::New, this, [this] { novo(); });
-  arquivo->addAction("&Abrir DXF…", QKeySequence::Open, this, [this] { abrir(); });
-  arquivo->addAction("&Salvar como DXF…", QKeySequence::Save, this, [this] { salvarComo(); });
+  arquivo->addAction("&Abrir (projeto ou DXF)…", QKeySequence::Open, this, [this] { abrir(); });
+  arquivo->addAction("&Salvar", QKeySequence::Save, this, [this] { salvar(); });
+  arquivo->addAction("Salvar &como (projeto ou DXF)…", QKeySequence::SaveAs, this, [this] { salvarComo(); });
   arquivo->addAction("Inserir &imagem de fundo…", this, [this] { escolherImagem(); });
   arquivo->addAction("Importar &GIS (Shapefile, GeoJSON, KML)…", this, [this] { escolherGis(); });
   arquivo->addAction("Exportar GIS (Shapefile, GeoJSON, KML)…", this, [this] { escolherExportarGis(); });
@@ -148,7 +150,8 @@ void Janela::depoisDoComando() {
       case cmd::Pedido::ZoomMais: planta_->aproximar(2); break;
       case cmd::Pedido::ZoomMenos: planta_->aproximar(0.5); break;
       case cmd::Pedido::Abrir: abrir(); break;
-      case cmd::Pedido::Salvar: salvarComo(); break;
+      case cmd::Pedido::Salvar: salvar(); break;
+      case cmd::Pedido::SalvarComo: salvarComo(); break;
       case cmd::Pedido::Exportar: exportar(); break;
       case cmd::Pedido::InserirImagem: escolherImagem(); break;
       case cmd::Pedido::Importar: escolherGis(); break;
@@ -189,7 +192,7 @@ bool Janela::confirmarDescarte() {
   if (doc_.revisao() == revisaoSalva_) return true;
   const auto r = QMessageBox::question(this, "ALVS CAD", "O desenho tem alterações não salvas. Salvar antes?",
                                        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
-  if (r == QMessageBox::Save) return salvarComo();
+  if (r == QMessageBox::Save) return salvar();
   return r == QMessageBox::Discard;
 }
 
@@ -212,7 +215,7 @@ void Janela::novo() {
 
 void Janela::abrir() {
   if (!confirmarDescarte()) return;
-  const QString c = QFileDialog::getOpenFileName(this, "Abrir desenho", QString(), "Desenhos DXF (*.dxf);;Todos os arquivos (*)");
+  const QString c = QFileDialog::getOpenFileName(this, "Abrir desenho", QString(), "Desenhos (*.alvs *.dxf);;Projeto ALVS (*.alvs);;DXF (*.dxf);;Todos os arquivos (*)");
   if (!c.isEmpty()) abrirArquivo(c);
 }
 
@@ -220,38 +223,89 @@ void Janela::abrirArquivo(const QString& caminho) {
   sessao_.cancelar();
   sessao_.limparSelecao();
   sessao_.consumirMensagens();
+  const bool projeto = QFileInfo(caminho).suffix().toLower() == "alvs";
   QApplication::setOverrideCursor(Qt::WaitCursor);
-  const auto r = dxf::lerArquivo(caminho.toStdString(), doc_);
+  bool ok = false;
+  QString erro, resumo;
+  QStringList avisos;
+  if (projeto) {
+    projeto::Extras x;
+    const auto r = projeto::lerArquivo(caminho.toStdString(), doc_, x);
+    ok = r.ok;
+    erro = QString::fromStdString(r.erro);
+    if (ok) {
+      sessao_.fuso = x.fuso;
+      sessao_.hemisferio = x.hemisferio;
+      resumo = QString("projeto, %1 objetos, %2 imagens de fundo").arg(r.objetos).arg(r.imagens);
+      for (const auto& a : r.avisos) avisos << QString::fromStdString(a);
+      for (const auto& im : doc_.imagens())
+        if (CacheImagens::global().obter(im.caminho).niveis.empty())
+          avisos << "Imagem de fundo não encontrada: " + QString::fromStdString(im.caminho);
+    }
+  } else {
+    const auto r = dxf::lerArquivo(caminho.toStdString(), doc_);
+    ok = r.ok;
+    erro = QString::fromStdString(r.erro);
+    if (ok) {
+      resumo = QString("%1, %2 objetos").arg(QString::fromStdString(r.versao)).arg(r.lidas);
+      for (const auto& [tipo, n] : r.ignorados) avisos << QString("Ainda não lido nesta versão: %1 × %2").arg(QString::fromStdString(tipo)).arg(n);
+    }
+  }
   QApplication::restoreOverrideCursor();
-  if (!r.ok) {
-    QMessageBox::warning(this, "ALVS CAD", QString::fromStdString(r.erro));
-    escrever("Não foi possível abrir: " + QString::fromStdString(r.erro));
+  if (!ok) {
+    QMessageBox::warning(this, "ALVS CAD", erro);
+    escrever("Não foi possível abrir: " + erro);
     doc_.limpar();
   } else {
     arquivo_ = caminho;
-    escrever(QString("Aberto %1 (%2): %3 objetos.").arg(QFileInfo(caminho).fileName(), QString::fromStdString(r.versao)).arg(r.lidas));
-    for (const auto& [tipo, n] : r.ignorados)
-      escrever(QString("  Ainda não lido nesta versão: %1 × %2").arg(QString::fromStdString(tipo)).arg(n));
+    escrever(QString("Aberto %1 (%2).").arg(QFileInfo(caminho).fileName(), resumo));
+    for (const auto& a : avisos) escrever("  " + a);
   }
   revisaoSalva_ = doc_.revisao();
   planta_->enquadrar();
   depoisDoComando();
 }
 
-bool Janela::salvarComo() {
-  QString c = QFileDialog::getSaveFileName(this, "Salvar desenho", arquivo_, "DXF R12 (*.dxf)");
-  if (c.isEmpty()) return false;
-  if (!c.endsWith(".dxf", Qt::CaseInsensitive)) c += ".dxf";
+bool Janela::salvar() {
+  if (arquivo_.isEmpty()) return salvarComo();
+  return gravarEm(arquivo_);
+}
+
+bool Janela::gravarEm(const QString& c) {
   std::string erro;
-  if (!dxf::gravarArquivo(c.toStdString(), doc_, &erro)) {
+  const bool projeto = QFileInfo(c).suffix().toLower() == "alvs";
+  bool ok;
+  if (projeto) {
+    ok = projeto::gravarArquivo(c.toStdString(), doc_, {sessao_.fuso, sessao_.hemisferio}, &erro);
+  } else {
+    ok = dxf::gravarArquivo(c.toStdString(), doc_, &erro);
+  }
+  if (!ok) {
     QMessageBox::warning(this, "ALVS CAD", QString::fromStdString(erro));
     return false;
   }
   arquivo_ = c;
   revisaoSalva_ = doc_.revisao();
   escrever("Salvo em " + c);
+  if (!projeto) {
+    bool atributos = false;
+    for (const auto& e : doc_.entidades())
+      if (!e.atributos.empty()) { atributos = true; break; }
+    if (atributos || !doc_.imagens().empty())
+      escrever("Aviso: o DXF não guarda imagens de fundo, atributos nem o fuso. Para guardar tudo, salve também como projeto (.alvs).");
+  }
   atualizarTitulo();
   return true;
+}
+
+bool Janela::salvarComo() {
+  QString filtro = QFileInfo(arquivo_).suffix().toLower() == "dxf" ? "DXF R12 (*.dxf)" : "Projeto ALVS (*.alvs)";
+  QString c = QFileDialog::getSaveFileName(this, "Salvar desenho", arquivo_, "Projeto ALVS (*.alvs);;DXF R12 (*.dxf)", &filtro);
+  if (c.isEmpty()) return false;
+  const QString ext = filtro.startsWith("DXF") ? "dxf" : "alvs";
+  const QString atual = QFileInfo(c).suffix().toLower();
+  if (atual != "dxf" && atual != "alvs") c += "." + ext;
+  return gravarEm(c);
 }
 
 void Janela::exportar() {
