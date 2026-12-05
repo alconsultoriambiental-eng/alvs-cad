@@ -112,6 +112,8 @@ jobs:
           # Curvas de nível de um terreno com 400 pontos (TIN de Delaunay).
           "$APP" --importar tests/dados/terreno.csv --executar "CURVAS 1 5|T|" --salvar curvas.alvs
           grep -q 'CURVAS MESTRAS' curvas.alvs
+          # Corte e aterro até a cota 65 do mesmo terreno.
+          "$APP" --importar tests/dados/terreno.csv --executar "VOLUME 65|T|" --salvar volume.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

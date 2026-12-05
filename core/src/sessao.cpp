@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <cstdio>
 
 #include "alvs/comandos/entrada.hpp"
@@ -387,7 +388,7 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   }
   canto_.reset();
   if (id == "hachura" && !ajustarHachura(args)) return;
-  if ((id == "tin" || id == "curvas") && !ajustarSuperficie(id, args)) return;
+  if ((id == "tin" || id == "curvas" || id == "volume") && !ajustarSuperficie(id, args)) return;
   if (ehEdicao(id)) {
     atual_ = id;
     filtrarSelecao();
@@ -539,7 +540,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas";
+         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -610,7 +611,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "unir") { unirSelecao(); return; }
   if (atual_ == "hachura") { hachurarSelecao(); return; }
   if (atual_ == "memorial") { gerarMemorial(); return; }
-  if (atual_ == "tin" || atual_ == "curvas") { gerarSuperficie(); return; }
+  if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume") { gerarSuperficie(); return; }
   if (atual_ == "matriz") {
     etapa_ = Etapa::Matriz;
     matriz_.passo = 0;
@@ -1262,8 +1263,21 @@ void Sessao::gerarMemorial() {
 }
 
 bool Sessao::ajustarSuperficie(const std::string& id, const std::vector<std::string>& args) {
-  // TIN [aresta máxima] · CURVAS [intervalo] [mestra a cada] [aresta máxima]
+  // TIN [aresta máxima] · CURVAS [intervalo] [mestra a cada] [aresta máxima] · VOLUME [cota] [aresta máxima]
   std::vector<double> v;
+  if (id == "volume") {
+    volumeCota = std::numeric_limits<double>::quiet_NaN();
+    for (size_t i = 0; i < args.size(); ++i) {
+      const double d = numeroDigitado(args[i]);
+      if (!std::isfinite(d) || (i > 0 && d < 0) || i > 1) {
+        escrever("Use VOLUME [cota de referência] [aresta máxima]. Ex.: VOLUME 65,5 (sem cota, calcula a de equilíbrio).");
+        return false;
+      }
+      if (i == 0) volumeCota = d;
+      else tinArestaMaxima = d;
+    }
+    return true;
+  }
   for (const auto& a : args) {
     const double d = numeroDigitado(a);
     if (!std::isfinite(d) || d < 0) {
@@ -1308,6 +1322,20 @@ void Sessao::gerarSuperficie() {
     doc_.confirmar();
     escrever("TIN com " + std::to_string(tin.t.size()) + " triângulos e " + std::to_string(as.size()) + " arestas na camada TIN, de " +
              std::to_string(tin.p.size()) + " pontos" + limite + ".");
+    encerrar();
+    return;
+  }
+  if (atual_ == "volume") {
+    const auto eq = superficie::cotaDeEquilibrio(tin);
+    const double cota = std::isfinite(volumeCota) ? volumeCota : eq.value_or(0);
+    const auto v = superficie::volumeAoPlano(tin, cota);
+    escrever("Superfície de " + std::to_string(tin.p.size()) + " pontos" + limite + ": área " + nf(v.area, 2) + " m², cotas de " +
+             nf(v.minima, 3) + " a " + nf(v.maxima, 3) + ".");
+    escrever("Até a cota " + nf(cota, 3) + (std::isfinite(volumeCota) ? "" : " (equilíbrio)") + ": corte " + nf(v.corte, 2) +
+             " m³, aterro " + nf(v.aterro, 2) + " m³, saldo " + nf(v.corte - v.aterro, 2) + " m³ (" +
+             (v.corte >= v.aterro ? "sobra" : "falta") + " material).");
+    if (eq && std::isfinite(volumeCota)) escrever("Cota de equilíbrio (corte = aterro): " + nf(*eq, 3) + ".");
+    escrever("Volumes geométricos, sem empolamento nem contração do solo.");
     encerrar();
     return;
   }

@@ -81,6 +81,7 @@ const std::vector<Comando>& comandos() {
       {"memorial", {"MEMORIAL", "MD", "QUADRO", "MEMORIALDESCRITIVO"}, "Memorial descritivo e quadro de vértices da polilinha fechada selecionada (MEMORIAL nome)"},
       {"tin", {"TIN", "SUPERFICIE", "TRIANGULAR"}, "Superfície TIN (Delaunay) dos pontos selecionados, como linhas na camada TIN (TIN aresta máxima)"},
       {"curvas", {"CURVAS", "CN", "CURVASDENIVEL", "CONTOUR"}, "Curvas de nível dos pontos selecionados (CURVAS intervalo mestra-a-cada aresta-máxima)"},
+      {"volume", {"VOLUME", "VOL", "CORTEATERRO", "TERRAPLENAGEM"}, "Corte e aterro dos pontos selecionados até uma cota (VOLUME cota aresta-máxima; sem cota, a de equilíbrio)"},
       {"zoom", {"Z", "ZOOM"}, "Z E enquadra tudo; Z + aproxima; Z - afasta"},
       {"desfazer", {"U", "UNDO", "DESFAZER"}, "Desfazer a última alteração (Ctrl+Z)"},
       {"refazer", {"REDO", "REFAZER"}, "Refazer o que foi desfeito (Ctrl+Y)"},

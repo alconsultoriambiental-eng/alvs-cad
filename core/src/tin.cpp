@@ -401,4 +401,59 @@ std::vector<Curva> curvasDeNivel(const Tin& tin, double intervalo, int mestraCad
   return out;
 }
 
+VolumePlano volumeAoPlano(const Tin& tin, double cota) {
+  VolumePlano r;
+  if (tin.t.empty()) return r;
+  r.minima = std::numeric_limits<double>::infinity();
+  r.maxima = -r.minima;
+  for (const auto& t : tin.t) {
+    const Vec2 a = tin.p[size_t(t[0])], b = tin.p[size_t(t[1])], c = tin.p[size_t(t[2])];
+    const double area = std::abs(geo::vetorial(b - a, c - a)) / 2;
+    std::array<double, 3> h{};
+    for (size_t k = 0; k < 3; ++k) {
+      const double z = tin.z[size_t(t[k])];
+      h[k] = z - cota;
+      r.minima = std::min(r.minima, z);
+      r.maxima = std::max(r.maxima, z);
+    }
+    r.area += area;
+    // Integral de (z − cota) no triângulo: área × média das três alturas.
+    const double integral = area * (h[0] + h[1] + h[2]) / 3;
+    const int pos = (h[0] > 0) + (h[1] > 0) + (h[2] > 0);
+    const int neg = (h[0] < 0) + (h[1] < 0) + (h[2] < 0);
+    if (neg == 0) { r.corte += integral; continue; }
+    if (pos == 0) { r.aterro -= integral; continue; }
+    // Um vértice isolado de um lado do plano: o pedaço do lado dele é um triângulo semelhante,
+    // com área × t1 × t2 (frações das arestas até a passagem) e volume área' × h / 3.
+    const bool sozinhoAcima = pos == 1;
+    size_t i = 0;
+    for (size_t k = 0; k < 3; ++k)
+      if (sozinhoAcima ? h[k] > 0 : h[k] < 0) i = k;
+    const double hi = h[i], hj = h[(i + 1) % 3], hk = h[(i + 2) % 3];
+    const double t1 = hi / (hi - hj), t2 = hi / (hi - hk);
+    const double pedaco = area * t1 * t2 * hi / 3;  // com sinal de hi
+    if (sozinhoAcima) {
+      r.corte += pedaco;
+      r.aterro += pedaco - integral;
+    } else {
+      r.aterro -= pedaco;
+      r.corte += integral - pedaco;
+    }
+  }
+  return r;
+}
+
+std::optional<double> cotaDeEquilibrio(const Tin& tin) {
+  // corte − aterro = ∫(z − c) dA = ∫z dA − c·A: zero na cota média ponderada pela área.
+  double area = 0, integral = 0;
+  for (const auto& t : tin.t) {
+    const Vec2 a = tin.p[size_t(t[0])], b = tin.p[size_t(t[1])], c = tin.p[size_t(t[2])];
+    const double ar = std::abs(geo::vetorial(b - a, c - a)) / 2;
+    area += ar;
+    integral += ar * (tin.z[size_t(t[0])] + tin.z[size_t(t[1])] + tin.z[size_t(t[2])]) / 3;
+  }
+  if (!(area > 0)) return std::nullopt;
+  return integral / area;
+}
+
 }  // namespace alvs::superficie

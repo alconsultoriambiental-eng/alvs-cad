@@ -83,6 +83,8 @@ class Sessao {
   /// Superfície: aresta máxima da TIN (0 = sem limite), intervalo das curvas e de quantas em quantas é mestra.
   double tinArestaMaxima = 0, curvasIntervalo = 1;
   int curvasMestra = 5;
+  /// Cota de referência do comando VOLUME (NaN = cota de equilíbrio, em que corte = aterro).
+  double volumeCota = 0;
   /// Prévia da cota com o cursor na posição da linha de cota (depois das duas origens).
   std::vector<doc::Geometria> previaCota(geo::Vec2 cursor) const;
   /// Camada e cor dos objetos novos (comandos LA A nome e COR n).

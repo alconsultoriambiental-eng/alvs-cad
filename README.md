@@ -34,6 +34,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Superfície TIN e curvas de nível dos pontos selecionados: TIN [aresta máxima] desenha os triângulos de Delaunay
     (camada TIN); CURVAS [intervalo] [mestra a cada] [aresta máxima] (ex.: CURVAS 1 5) traça as curvas como polilinhas
     com a cota, nas camadas CURVAS e CURVAS MESTRAS.
+  - Corte e aterro (VOLUME cota): volumes exatos entre a TIN dos pontos selecionados e um plano horizontal,
+    com saldo e a cota de equilíbrio (corte = aterro); VOLUME sem cota usa a de equilíbrio.
   - Hachura (H/HATCH): linhas paralelas recortadas pelos contornos fechados selecionados, com ilhas vazias; H ângulo espaçamento X (cruzada) ou S (simples).
   - Camadas (LA): criar, tornar atual, cor, desligar, travar e mover os selecionados; COR para a cor dos
     objetos novos ou dos selecionados. Nomes com acento, sem diferenciar maiúsculas.
