@@ -326,6 +326,9 @@ jobs:
           "$APP" --executar "C|0 0|5|C|20 0|5|L|0 20|10 20||SS|5 0|E" --salvar ss.alvs
           test "$(grep -c '^CIRC' ss.alvs)" = 0
           test "$(grep -c '^LINHA' ss.alvs)" = 1
+          # Contar mantém a seleção: em seguida E apaga os dois objetos contados.
+          "$APP" --executar "C|0 0|1|L|0 5|5 5||CONTAR|T||E" --salvar cont.alvs
+          test "$(grep -cE '^(CIRC|LINHA)' cont.alvs)" = 0
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

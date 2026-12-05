@@ -1506,7 +1506,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1606,6 +1606,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "duplicados") { apagarDuplicados(); return; }
   if (atual_ == "alturatexto") { mudarAlturaTextos(); return; }
   if (atual_ == "isolar") { isolarCamadas(); return; }
+  if (atual_ == "contar") { contarSelecao(); return; }
   if (atual_ == "elevacao") { mudarElevacao(); return; }
   if (atual_ == "quebrartodos") { quebrarNasIntersecoes(); return; }
   if (atual_ == "angulos") { rotularAngulosInternos(); return; }
@@ -2675,6 +2676,31 @@ void Sessao::mudarElevacao() {
            (outros ? " " + std::to_string(outros) + " objeto(s) sem cota (c\xC3\xADrculo, arco, texto...) ficaram como estavam." : ""));
   selecao_.clear();
   encerrar();
+}
+
+void Sessao::contarSelecao() {
+  // camada → (tipo → quantidade), em ordem alfabética.
+  std::map<std::string, std::map<std::string, size_t>> por;
+  size_t total = 0;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id)) {
+      ++por[e->camada][doc::nomeTipo(e->g)];
+      ++total;
+    }
+  escrever(std::to_string(total) + (total == 1 ? " objeto selecionado:" : " objetos selecionados:"));
+  for (const auto& [camada, tipos] : por) {
+    size_t n = 0;
+    std::string partes;
+    for (const auto& [tipo, q] : tipos) {
+      n += q;
+      partes += (partes.empty() ? "" : ", ") + tipo + ": " + std::to_string(q);
+    }
+    escrever("  " + camada + ": " + std::to_string(n) + " (" + partes + ")");
+  }
+  // A seleção fica: dá para contar e em seguida mover, apagar ou mudar a camada.
+  const auto manter = selecao_;
+  encerrar();
+  selecao_ = manter;
 }
 
 void Sessao::isolarCamadas() {

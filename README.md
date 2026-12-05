@@ -152,6 +152,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     visíveis só as camadas dos objetos selecionados; DESISOLAR religa as que ele desligou.
   - Selecionar semelhantes (SS/SELECTSIMILAR): clique num objeto e ficam selecionados todos do mesmo tipo e da
     mesma camada (por exemplo todas as árvores), prontos para o próximo comando (apagar, mover, mudar a cor...).
+  - Contar (CONTAR/COUNT): quantos objetos selecionados há em cada camada, por tipo (quantas árvores, quantos
+    postes); a seleção continua valendo para o próximo comando.
   - Alças (grips) nos objetos selecionados: esticar extremos e vértices, mudar o raio, refazer o arco pelos
     três pontos, ou mover pelo meio ou pelo centro.
   - DXF: leitura de R12 a 2018 (LINE, POINT, CIRCLE, ARC, LWPOLYLINE, POLYLINE, TEXT, MTEXT, IMAGE, camadas e

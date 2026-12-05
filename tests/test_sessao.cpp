@@ -483,6 +483,21 @@ TESTE("Sess\xC3\xA3o: SS seleciona os do mesmo tipo e camada, e o pr\xC3\xB3ximo
   VERIFICA(circulos == 1 && linhas == 1);
 }
 
+TESTE("Sess\xC3\xA3o: CONTAR mostra quantos objetos h\xC3\xA1 por camada e tipo, e a sele\xC3\xA7\xC3\xA3o fica") {
+  doc::Documento d;
+  Sessao s(d);
+  for (const char* c : {"LA N ARVORES", "LA A ARVORES", "C", "0 0", "1", "C", "10 0", "1", "C", "20 0", "1", "LA A 0", "L", "0 20", "10 20", ""}) s.texto(c);
+  s.consumirMensagens();
+  s.texto("CONTAR");
+  s.texto("T");
+  s.texto("");
+  const auto m = s.consumirMensagens();
+  VERIFICA(contem(m, "4 objetos selecionados"));
+  VERIFICA(contem(m, "ARVORES: 3 (C\xC3\xADrculo: 3)"));
+  VERIFICA(contem(m, "0: 1 (Linha: 1)"));
+  VERIFICA(s.selecao().size() == 4);
+}
+
 TESTE("Sess\xC3\xA3o: NUVEM desenha nuvem de revis\xC3\xA3o com arcos para fora, e aceita o comprimento do arco") {
   doc::Documento d;
   Sessao s(d);
