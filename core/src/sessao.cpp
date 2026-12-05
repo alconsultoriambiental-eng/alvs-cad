@@ -1200,7 +1200,7 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     for (const auto& e : doc_.entidades())
       if (e.g.index() == tipo && e.camada == camada && editavel(e)) ids.push_back(e.id);
     selecao_.clear();
-    acrescentar(ids, "semelhan\xC3\xA7a");
+    acrescentar(ids, "semelhan\xC3\xA7" "a");
     encerrar();  // a seleção fica, pronta para o próximo comando
     return;
   }

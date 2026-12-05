@@ -471,7 +471,7 @@ TESTE("Sess\xC3\xA3o: SS seleciona os do mesmo tipo e camada, e o pr\xC3\xB3ximo
   s.consumirMensagens();
   s.texto("SS");
   s.ponto({5, 0});  // círculo da camada 0
-  VERIFICA(contem(s.consumirMensagens(), "2 objetos por semelhan\xC3\xA7a"));
+  VERIFICA(contem(s.consumirMensagens(), "2 objetos por semelhan\xC3\xA7" "a"));
   VERIFICA(s.selecao().size() == 2);
   s.texto("E");  // apaga a seleção que já existe
   VERIFICA(d.entidades().size() == 2);
