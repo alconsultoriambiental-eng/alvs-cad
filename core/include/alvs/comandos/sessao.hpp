@@ -165,6 +165,8 @@ class Sessao {
   void simplificarSelecao();
   void mudarAlturaTextos();
   void quebrarNasIntersecoes();
+  /// ANGULOS: escreve o ângulo interno de cada vértice das polilinhas fechadas selecionadas.
+  void rotularAngulosInternos();
   /// CHAMADA (LEADER): seta em pts_[0], cotovelo em pts_[1] e o texto digitado.
   void criarChamada(const std::string& conteudo);
   /// INCLUIRVERTICE / TIRARVERTICE: um clique inclui ou tira um vértice da polilinha mais perto.

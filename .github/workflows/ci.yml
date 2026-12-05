@@ -260,6 +260,9 @@ jobs:
           "$APP" --executar "LE|0 0|10 10|Marco M1" --salvar le.alvs
           test "$(grep -c '^POLI' le.alvs)" = 2
           grep -q 'Marco M1' le.alvs
+          # Ângulos internos: o quadrado ganha quatro textos de 90° na camada ANGULOS.
+          "$APP" --executar "REC|0 0|10 10|ANGULOS|T|" --salvar ang.alvs
+          test "$(grep -c '^TEXTO	ANGULOS	256	.*	90°00' ang.alvs)" = 4
           # Quebrar nas interseções: duas linhas em cruz viram quatro.
           "$APP" --executar "L|0 5|10 5||L|5 0|5 10||QT|T|" --salvar qt.alvs
           test "$(grep -c '^LINHA' qt.alvs)" = 4

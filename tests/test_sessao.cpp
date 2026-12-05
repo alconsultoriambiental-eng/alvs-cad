@@ -1518,3 +1518,27 @@ TESTE("Sessão: CHAMADA (LEADER) faz seta, linha com patamar e texto, do lado ce
   s.texto("U");
   VERIFICA(d.entidades().size() == 3);
 }
+
+TESTE("Sessão: ANGULOS escreve o ângulo interno de cada vértice (por dentro) e confere a soma") {
+  doc::Documento d;
+  Sessao s(d);
+  // Trapézio no sentido horário: ângulos 45°, 135°, 135°, 45°... na ordem dos vértices.
+  d.adicionar({0, "0", 256, doc::Polilinha{{{0, 0}, {2, 2}, {8, 2}, {10, 0}}, {}, true, 0}});
+  s.textoAltura = 0.2;
+  s.texto("ANGULOS");
+  s.texto("T");
+  s.texto("");
+  const auto m = s.consumirMensagens();
+  VERIFICA(contem(m, "soma dos \xC3\xA2ngulos internos 360\xC2\xB0" "00'00\" (devia ser 360\xC2\xB0" "00'00\")."));
+  VERIFICA(contem(m, "4 \xC3\xA2ngulos escritos na camada ANGULOS."));
+  VERIFICA(d.entidades().size() == 5);
+  VERIFICA(d.camada("ANGULOS") != nullptr);
+  const auto& t0 = std::get<doc::Texto>(d.entidades()[1].g);
+  VERIFICA(t0.conteudo == "45\xC2\xB0" "00'00\"");
+  VERIFICA(std::get<doc::Texto>(d.entidades()[2].g).conteudo == "135\xC2\xB0" "00'00\"");
+  // O rótulo fica dentro do trapézio.
+  const double cx = t0.p.x + 0.3 * 0.2 * 9, cy = t0.p.y + 0.1;
+  VERIFICA(cy > 0 && cx > cy);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 1);
+}

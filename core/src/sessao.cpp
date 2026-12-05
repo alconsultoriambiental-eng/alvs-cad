@@ -1172,7 +1172,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1271,6 +1271,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "duplicados") { apagarDuplicados(); return; }
   if (atual_ == "alturatexto") { mudarAlturaTextos(); return; }
   if (atual_ == "quebrartodos") { quebrarNasIntersecoes(); return; }
+  if (atual_ == "angulos") { rotularAngulosInternos(); return; }
   if (atual_ == "faixa") { desenharFaixa(); return; }
   if (atual_ == "buffer") { desenharBuffer(); return; }
   if (atual_ == "grade") { gradeCoordenadas(); return; }
@@ -2170,6 +2171,68 @@ void Sessao::criarChamada(const std::string& conteudo) {
   adicionar(doc::Texto{insercao, h, 0, conteudo});
   doc_.confirmar();
   escrever("Chamada criada: " + conteudo);
+}
+
+void Sessao::rotularAngulosInternos() {
+  // Ângulo interno em cada vértice das polilinhas fechadas (só trechos retos), escrito por dentro, na bissetriz,
+  // na camada ANGULOS. Confere a soma com (n − 2) × 180°.
+  const double h = textoAltura;
+  size_t poligonos = 0, comArco = 0, rotulos = 0;
+  std::vector<std::pair<doc::Id, doc::Polilinha>> alvos;
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    const auto* p = e ? std::get_if<doc::Polilinha>(&e->g) : nullptr;
+    if (!p || !p->fechada || p->v.size() < 3) continue;
+    if (std::any_of(p->bulge.begin(), p->bulge.end(), [](double b) { return b != 0; })) { ++comArco; continue; }
+    alvos.emplace_back(id, *p);
+  }
+  if (alvos.empty()) {
+    escrever(std::string("Selecione pol\xC3\xADgonos fechados (polilinhas fechadas de trechos retos).") +
+             (comArco ? " " + std::to_string(comArco) + " com arcos ficaram de fora." : ""));
+    selecao_.clear();
+    encerrar();
+    return;
+  }
+  if (!doc_.camada("ANGULOS")) doc_.definirCamada(doc::Camada{"ANGULOS", 3});
+  doc_.iniciar("\xC3\x82ngulos internos");
+  for (const auto& [id, p] : alvos) {
+    const size_t n = p.v.size();
+    const bool antiHorario = geo::areaAssinada(p.v) > 0;
+    double soma = 0;
+    for (size_t i = 0; i < n; ++i) {
+      const geo::Vec2 v = p.v[i], u = p.v[(i + n - 1) % n] - v, w = p.v[(i + 1) % n] - v;
+      if (geo::norma(u) == 0 || geo::norma(w) == 0) continue;
+      // No sentido anti-horário o interior fica à esquerda: o ângulo vai de w (próximo) até u (anterior).
+      const geo::Vec2 de = antiHorario ? w : u, ate = antiHorario ? u : w;
+      double ang = std::atan2(geo::vetorial(de, ate), geo::escalar(de, ate));
+      if (ang < 0) ang += 2 * geo::PI;
+      soma += geo::graus(ang);
+      const geo::Vec2 bissetriz = geo::girar(geo::unitario(de), ang / 2);
+      const std::string txt = geo::gms(geo::graus(ang));
+      // Centro do texto na bissetriz, por dentro, longe o bastante para a caixa do texto não tocar os lados
+      // (raio da caixa ÷ seno da metade do ângulo), sem passar de 45% do lado mais curto.
+      size_t letras = 0;
+      for (unsigned char c : txt) letras += (c & 0xC0) != 0x80;
+      const double raio = std::hypot(0.3 * h * double(letras), 0.5 * h) + 0.2 * h;
+      const double dist = std::min(std::max(2 * h, raio / std::max(std::sin(ang / 2), 0.05)), 0.45 * std::min(geo::norma(u), geo::norma(w)));
+      const geo::Vec2 centro = v + bissetriz * dist;
+      doc::Entidade e = novaEntidade();
+      e.camada = "ANGULOS";
+      e.cor = doc::COR_DA_CAMADA;
+      e.g = doc::Texto{centro - geo::Vec2{0.3 * h * double(letras), 0.5 * h}, h, 0, txt};
+      ultimaCriada_ = doc_.adicionar(std::move(e));
+      ++rotulos;
+    }
+    ++poligonos;
+    const double esperado = (double(n) - 2) * 180;
+    escrever("Pol\xC3\xADgono de " + std::to_string(n) + " v\xC3\xA9rtices: soma dos \xC3\xA2ngulos internos " + geo::gms(soma) + " (devia ser " +
+             geo::gms(esperado) + ")" + (std::abs(soma - esperado) > 1e-6 ? " \xE2\x80\x94 confira: o contorno se cruza." : "."));
+  }
+  doc_.confirmar();
+  escrever(std::to_string(rotulos) + " \xC3\xA2ngulos escritos na camada ANGULOS" +
+           (comArco ? "; " + std::to_string(comArco) + " pol\xC3\xADgono(s) com arcos ficaram de fora." : "."));
+  selecao_.clear();
+  encerrar();
 }
 
 void Sessao::quebrarNasIntersecoes() {
