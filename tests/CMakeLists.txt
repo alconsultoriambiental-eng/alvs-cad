@@ -30,6 +30,7 @@ add_executable(alvs_testes
   test_memorial.cpp
   test_pontos.cpp
   test_tin.cpp
+  test_recorte.cpp
   test_landxml.cpp
   test_dxf_hachura.cpp
 )
