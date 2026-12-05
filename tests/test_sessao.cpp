@@ -1457,3 +1457,34 @@ TESTE("Sessão: IV inclui e TV tira vértices da polilinha clicada, um por cliqu
   s.texto("U");
   VERIFICA(std::get<doc::Polilinha>(d.entidades()[0].g).v.size() == 5);
 }
+
+TESTE("Sessão: BREAKALL quebra nas interseções (cruzamento e T), mantém camada; círculo fica inteiro; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "RUAS", 3, doc::Linha{{0, 5}, {10, 5}, 0, 0}});
+  d.adicionar({0, "RUAS", 3, doc::Linha{{5, 0}, {5, 10}, 0, 0}});
+  d.adicionar({0, "RUAS", 3, doc::Linha{{10, 0}, {10, 10}, 0, 0}});  // a primeira termina nela (T)
+  d.adicionar({0, "0", 256, doc::Circulo{{5, 5}, 20}});              // longe das linhas: nada
+  s.texto("BREAKALL");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "3 objetos quebrados nas interse\xC3\xA7\xC3\xB5" "es; 3 peda\xC3\xA7o(s) novo(s)."));
+  VERIFICA(d.entidades().size() == 7);
+  double soma = 0;
+  for (const auto& e : d.entidades())
+    if (const auto* l = std::get_if<doc::Linha>(&e.g)) {
+      VERIFICA(e.camada == "RUAS" && e.cor == 3);
+      soma += geo::distancia(l->a, l->b);
+      VERIFICA(geo::distancia(l->a, l->b) <= 5 + 1e-9);
+    }
+  PERTO(soma, 30.0, 1e-9);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 4);
+  s.texto("BREAKALL");
+  s.texto("T");
+  s.texto("");
+  s.texto("BREAKALL");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "nada foi quebrado"));
+}
