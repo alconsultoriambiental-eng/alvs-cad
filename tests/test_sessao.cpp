@@ -778,3 +778,49 @@ TESTE("Sessão: RCO rotula E e N de vários pontos com linha de chamada; U desfa
   s.texto("U");
   VERIFICA(d.entidades().size() == 5);
 }
+
+TESTE("Sessão: QAREAS monta o quadro com o nome do texto de dentro, área, hectares, perímetro e total") {
+  doc::Documento d;
+  Sessao s(d);
+  // Dois lotes lado a lado; só o primeiro tem nome escrito dentro.
+  d.adicionar({0, "LOTES", 256, doc::Polilinha{{{0, 0}, {100, 0}, {100, 50}, {0, 50}}, {0, 0, 0, 0}, true, 0}});
+  d.adicionar({0, "LOTES", 256, doc::Polilinha{{{100, 0}, {200, 0}, {200, 100}, {100, 100}}, {0, 0, 0, 0}, true, 0}});
+  d.adicionar({0, "TEXTOS", 256, doc::Texto{{40, 20}, 2, 0, "Lote 1"}});
+  s.texto("QAREAS");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(!s.emComando());
+  VERIFICA(contem(s.consumirMensagens(), "Quadro com 2 áreas; total 15.000,00 m² (1,5000 ha)"));
+  std::vector<std::string> textos;
+  for (const auto& e : d.entidades())
+    if (const auto* t = std::get_if<doc::Texto>(&e.g); t && e.camada == "QUADRO AREAS") textos.push_back(t->conteudo);
+  auto tem = [&](const std::string& x) { return std::find(textos.begin(), textos.end(), x) != textos.end(); };
+  VERIFICA(tem("QUADRO DE \xC3\x81REAS (2)"));
+  VERIFICA(tem("Lote 1") && tem("\xC3\x81rea 1"));  // o lote mais alto vem primeiro e não tem nome
+  VERIFICA(tem("10.000,00") && tem("1,0000") && tem("400,00"));
+  VERIFICA(tem("5.000,00") && tem("300,00") && tem("TOTAL") && tem("15.000,00"));
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 3);
+}
+
+TESTE("Sessão: TABELAPONTOS continua igual depois de usar a tabela compartilhada") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("PONTO 10");
+  s.texto("0 0");
+  s.texto("10 10");
+  s.texto("");
+  s.texto("TABELAPONTOS 1");
+  s.texto("T");
+  s.texto("");
+  size_t textos = 0;
+  bool titulo = false;
+  for (const auto& e : d.entidades())
+    if (const auto* t = std::get_if<doc::Texto>(&e.g); t && e.camada == "TABELA PONTOS") {
+      ++textos;
+      titulo = titulo || t->conteudo == "TABELA DE PONTOS (2)";
+      PERTO(t->altura, 1.0, 0);
+    }
+  VERIFICA(titulo);
+  VERIFICA(textos >= 1 + 5 + 2 * 4);  // título, cabeçalho e as células com conteúdo
+}

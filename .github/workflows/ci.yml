@@ -201,6 +201,10 @@ jobs:
           # Rótulo de coordenadas.
           "$APP" --executar "RCO|500000 9400000|499990 9400010|" --salvar rco.alvs
           grep -q 'N 9.400.000,000' rco.alvs
+          # Quadro de áreas com o nome escrito dentro do lote.
+          "$APP" --executar "PL|0 0|100 0|100 50|0 50|F|TEXTO 4|40 20|Lote 1||QAREAS|T|" --salvar qareas.alvs
+          grep -q 'TOTAL' qareas.alvs
+          grep -q '0,5000' qareas.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
