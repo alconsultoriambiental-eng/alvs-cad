@@ -79,6 +79,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     nova (também combina com R).
   - Cópia paralela passando por um ponto (O, depois P): a distância sai do ponto clicado, como o "Through" do
     AutoCAD; coordenadas digitadas também escolhem o objeto.
+  - Cópia paralela que apaga o original (O, depois A): a cópia fica no lugar do original (mesma camada e cor); a
+    opção vale para os próximos O até digitar A de novo, como o OFFSETERASE do AutoCAD.
   - Alinhar (AL): selecione, Enter, e dê dois pares de pontos (origem e destino); o desenho é movido e girado para
     encaixar, e com S também escalado. Útil para levar um croqui ou planta para as coordenadas certas.
   - Copiar propriedades (MA): selecione os objetos que vão mudar, Enter, e clique no modelo; eles passam para a

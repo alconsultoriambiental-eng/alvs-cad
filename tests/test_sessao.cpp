@@ -1605,3 +1605,32 @@ TESTE("Sessão: C 2P (diâmetro) e C 3P (três pontos); a opção não fica para
   s.texto("3");
   VERIFICA(std::get<doc::Circulo>(d.entidades()[2].g).r == 3);
 }
+
+TESTE("Sessão: O com a opção A apaga o original (e a opção fica valendo); U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "DIVISA", 5, doc::Linha{{0, 0}, {10, 0}, 0, 0}});
+  s.texto("O");
+  s.texto("A");
+  VERIFICA(contem(s.consumirMensagens(), "O original ser\xC3\xA1 apagado"));
+  VERIFICA(contem({s.aviso()}, "apagar o original: Sim"));
+  s.texto("2");
+  s.texto("5 0");
+  s.texto("5 5");
+  s.texto("");
+  VERIFICA(d.entidades().size() == 1);
+  const auto& e = d.entidades()[0];
+  VERIFICA(e.camada == "DIVISA" && e.cor == 5 && std::get<doc::Linha>(e.g).a.y == 2);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 1 && std::get<doc::Linha>(d.entidades()[0].g).a.y == 0);
+  // Fica valendo no próximo O; A de novo desliga.
+  s.texto("O");
+  VERIFICA(contem({s.aviso()}, "apagar o original: Sim"));
+  s.texto("A");
+  VERIFICA(contem({s.aviso()}, "apagar o original: N\xC3\xA3o"));
+  s.texto("2");
+  s.texto("5 0");
+  s.texto("5 5");
+  s.texto("");
+  VERIFICA(d.entidades().size() == 2);
+}

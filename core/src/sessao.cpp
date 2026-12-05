@@ -48,9 +48,11 @@ std::string Sessao::aviso() const {
   if (etapa_ == Etapa::Selecionar) return "Selecione objetos (clique ou janela; T = todos; Enter conclui):";
   if (atual_ == "deslocar") {
     if (etapa_ == Etapa::Distancia)
-      return deslocarPassante_ ? "Dist\xC3\xA2ncia de deslocamento ou [P = passando por um ponto] <passando por um ponto>:"
-             : distDeslocar_ > 0 ? "Dist\xC3\xA2ncia de deslocamento ou [P = passando por um ponto] <" + nf(distDeslocar_, 3) + ">:"
-                                 : "Dist\xC3\xA2ncia de deslocamento ou [P = passando por um ponto]:";
+    {
+      const std::string opcoes = std::string("Dist\xC3\xA2ncia de deslocamento ou [P = passando por um ponto, A = apagar o original: ") +
+                                 (deslocarApaga_ ? "Sim" : "N\xC3\xA3o") + "]";
+      return deslocarPassante_ ? opcoes + " <passando por um ponto>:" : distDeslocar_ > 0 ? opcoes + " <" + nf(distDeslocar_, 3) + ">:" : opcoes + ":";
+    }
     if (etapa_ == Etapa::Objeto) return "Objeto a deslocar (Enter conclui):";
     return deslocarPassante_ ? "Ponto por onde a c\xC3\xB3pia deve passar:" : "Clique do lado para onde deslocar:";
   }
@@ -258,6 +260,12 @@ void Sessao::texto(const std::string& entrada) {
     if (opc == "P" || opc == "PASSANTE" || opc == "T" || opc == "THROUGH") {
       deslocarPassante_ = true;
       etapa_ = Etapa::Objeto;
+      return;
+    }
+    if (opc == "A" || opc == "APAGAR" || opc == "E" || opc == "ERASE") {
+      // Liga e desliga; fica valendo para os próximos O (como o OFFSETERASE do AutoCAD).
+      deslocarApaga_ = !deslocarApaga_;
+      escrever(deslocarApaga_ ? "O original ser\xC3\xA1 apagado (a c\xC3\xB3pia fica no lugar dele)." : "O original fica.");
       return;
     }
     const double d = numeroDigitado(s);
@@ -1453,6 +1461,10 @@ void Sessao::pontoEdicao(geo::Vec2 p) {
       doc::Entidade c = *e;
       c.g = *g;
       doc_.iniciar("Deslocar");
+      if (deslocarApaga_) {
+        doc_.remover(e->id);  // e deixa de valer aqui: a cópia já está em c
+        objDeslocar_.reset();
+      }
       ultimaCriada_ = doc_.adicionar(std::move(c));
       doc_.confirmar();
     }

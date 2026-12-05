@@ -148,7 +148,7 @@ TESTE("Deslocar (offset): distância, objeto e lado, repetindo até Enter; lembr
   s.tolerancia = 0.5;
   d.adicionar({0, "EIXO", 3, doc::Linha{{0, 0}, {10, 0}}});
   s.texto("O");
-  VERIFICA(s.aviso() == "Distância de deslocamento ou [P = passando por um ponto]:");
+  VERIFICA(s.aviso() == "Distância de deslocamento ou [P = passando por um ponto, A = apagar o original: Não]:");
   s.texto("3,5");
   VERIFICA(s.aviso() == "Objeto a deslocar (Enter conclui):");
   s.ponto({5, 0.1});
@@ -166,7 +166,7 @@ TESTE("Deslocar (offset): distância, objeto e lado, repetindo até Enter; lembr
   }
   VERIFICA(achouCima && achouBaixo);
   s.texto("O");
-  VERIFICA(s.aviso() == "Distância de deslocamento ou [P = passando por um ponto] <3,500>:");
+  VERIFICA(s.aviso() == "Distância de deslocamento ou [P = passando por um ponto, A = apagar o original: Não] <3,500>:");
   s.texto("");
   VERIFICA(s.aviso() == "Objeto a deslocar (Enter conclui):");
   s.cancelar();
