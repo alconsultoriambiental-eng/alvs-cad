@@ -2541,3 +2541,32 @@ TESTE("Sess\xC3\xA3o: P na sele\xC3\xA7\xC3\xA3o pega de novo os objetos do \xC3
   s.texto("");
   VERIFICA(d.entidades().empty());
 }
+
+TESTE("Sess\xC3\xA3o: R na sele\xC3\xA7\xC3\xA3o retira objetos, e A volta a acrescentar") {
+  doc::Documento d;
+  Sessao s(d);
+  for (double y : {0.0, 10.0, 20.0}) {
+    s.texto("L");
+    s.ponto({0, y});
+    s.ponto({10, y});
+    s.texto("");
+  }
+  VERIFICA(d.entidades().size() == 3);
+  s.texto("E");
+  s.texto("T");
+  s.texto("R");
+  s.ponto({5, 10});  // tira a do meio
+  VERIFICA(s.selecao().size() == 2);
+  s.ponto({5, 10});  // já fora: nada muda
+  VERIFICA(s.selecao().size() == 2);
+  s.texto("A");
+  s.ponto({5, 0});  // já estava: continua 2
+  VERIFICA(s.selecao().size() == 2);
+  s.texto("");
+  VERIFICA(d.entidades().size() == 1);
+  if (const auto* l = std::get_if<doc::Linha>(&d.entidades()[0].g)) VERIFICA(l->a.y == 10.0);
+  // O próximo comando começa acrescentando de novo
+  s.texto("E");
+  s.ponto({5, 10});
+  VERIFICA(s.selecao().size() == 1);
+}

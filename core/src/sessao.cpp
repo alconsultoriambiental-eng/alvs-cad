@@ -211,6 +211,7 @@ void Sessao::encerrar() {
   pts_.clear();
   etapa_ = Etapa::Pontos;
   canto_.reset();
+  removendo_ = false;
   objDeslocar_.reset();
   objCanto_.reset();
   alca_.reset();
@@ -263,6 +264,16 @@ void Sessao::texto(const std::string& entrada) {
       else escrever("Não há último objeto desenhado.");
       return;
     }
+    if (opc == "R" || opc == "REMOVER" || opc == "REMOVE") {
+      removendo_ = true;
+      escrever("Clique (ou abra uma janela) nos objetos a retirar da sele\xC3\xA7\xC3\xA3o; A volta a acrescentar; Enter conclui.");
+      return;
+    }
+    if (opc == "A" || opc == "ADICIONAR" || opc == "ADD") {
+      removendo_ = false;
+      escrever("Clique nos objetos a acrescentar; Enter conclui.");
+      return;
+    }
     if (opc == "P" || opc == "ANTERIOR" || opc == "PREVIOUS") {
       // A seleção usada pelo último comando de edição (só os objetos que ainda existem e podem ser editados).
       std::vector<doc::Id> ids;
@@ -272,7 +283,7 @@ void Sessao::texto(const std::string& entrada) {
       else acrescentar(ids, "sele\xC3\xA7\xC3\xA3o anterior");
       return;
     }
-    escrever("Clique nos objetos ou abra uma janela; T seleciona todos, U o \xC3\xBAltimo, P a sele\xC3\xA7\xC3\xA3o anterior; Enter conclui.");
+    escrever("Clique nos objetos ou abra uma janela; T seleciona todos, U o \xC3\xBAltimo, P a sele\xC3\xA7\xC3\xA3o anterior, R retira objetos; Enter conclui.");
     return;
   }
   if (etapa_ == Etapa::Matriz) {
@@ -1824,6 +1835,17 @@ void Sessao::selecionarTodos() {
   acrescentar(ids, "seleção total");
 }
 
+void Sessao::retirar(const std::vector<doc::Id>& ids) {
+  size_t n = 0;
+  for (doc::Id id : ids) {
+    const auto it = std::find(selecao_.begin(), selecao_.end(), id);
+    if (it == selecao_.end()) continue;
+    selecao_.erase(it);
+    ++n;
+  }
+  escrever(std::to_string(n) + (n == 1 ? " objeto retirado; " : " objetos retirados; ") + std::to_string(selecao_.size()) + " na sele\xC3\xA7\xC3\xA3o.");
+}
+
 void Sessao::selecionarEm(geo::Vec2 p) {
   if (canto_) {
     // Da esquerda para a direita: janela (só o que está inteiro dentro). Da direita para a esquerda: cruzamento.
@@ -1837,11 +1859,13 @@ void Sessao::selecionarEm(geo::Vec2 p) {
       if (!editavel(e)) return;
       if (cruzando ? doc::tocaJanela(e.g, j) : doc::dentroDaJanela(e.g, j)) ids.push_back(e.id);
     });
-    acrescentar(ids, cruzando ? "cruzamento" : "janela");
+    if (removendo_ && etapa_ == Etapa::Selecionar) retirar(ids);
+    else acrescentar(ids, cruzando ? "cruzamento" : "janela");
     return;
   }
   if (auto id = objetoEm(p)) {
-    acrescentar({*id}, "clique");
+    if (removendo_ && etapa_ == Etapa::Selecionar) retirar({*id});
+    else acrescentar({*id}, "clique");
     return;
   }
   canto_ = p;
