@@ -143,6 +143,9 @@ std::string Sessao::aviso() const {
     if (alongarDelta == 0) return "Quanto alongar (número; negativo encurta):";
     return "Clique perto da ponta a " + std::string(alongarDelta > 0 ? "alongar " : "encurtar ") + nf(std::abs(alongarDelta), 3) + " (Enter conclui):";
   }
+  if (atual_ == "textolinha")
+    return textoLinhaAngulo_ ? "Clique nos textos a girar (" + nf(*textoLinhaAngulo_, 2) + "\xC2\xB0; Enter conclui):"
+                             : "Clique na linha, polilinha ou arco que o texto deve acompanhar:";
   if (atual_ == "substituir")
     return substProcurar_ ? "Trocar \"" + *substProcurar_ + "\" por (Enter cancela):" : "Trecho a procurar nos textos (Enter conclui):";
   if (atual_ == "editartexto") {
@@ -209,6 +212,7 @@ void Sessao::encerrar() {
   alca_.reset();
   textoEditado_.reset();
   substProcurar_.reset();
+  textoLinhaAngulo_.reset();
   rampa_.clear();
   cotaCirculo_.reset();
   lotesSobrepor_.clear();
@@ -320,6 +324,13 @@ void Sessao::texto(const std::string& entrada) {
     const auto p = interpretarPonto(s, std::nullopt);  // coordenada digitada vale como clique
     if (p.ok) aceitarPonto(p.p);
     else escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if (atual_ == "textolinha") {
+    if (s.empty()) { encerrar(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever(p.erro);
     return;
   }
   if (atual_ == "rampa") {
@@ -1221,6 +1232,40 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     doc_.confirmar();
     if (const auto* t = std::get_if<doc::Texto>(&partes.back())) escrever("Cota: " + t->conteudo);
     encerrar();
+    return;
+  }
+  if (atual_ == "textolinha") {
+    const auto id = objetoEm(p);
+    const auto* e = id ? doc_.procurar(*id) : nullptr;
+    if (!textoLinhaAngulo_) {
+      // Direção da linha no ponto clicado: o segmento mais perto (polilinha) ou a tangente (arco, círculo).
+      std::optional<geo::Vec2> d;
+      if (const auto* l = e ? std::get_if<doc::Linha>(&e->g) : nullptr) d = l->b - l->a;
+      else if (const auto* pl = e ? std::get_if<doc::Polilinha>(&e->g) : nullptr) {
+        double menor = std::numeric_limits<double>::infinity();
+        const size_t n = pl->v.size(), segs = pl->fechada ? n : n - 1;
+        for (size_t i = 0; i < segs; ++i) {
+          const geo::Segmento sg{pl->v[i], pl->v[(i + 1) % n]};
+          if (const double dist = geo::distancia(p, sg); dist < menor) { menor = dist; d = sg.b - sg.a; }
+        }
+      } else if (const auto* a = e ? std::get_if<doc::Arco>(&e->g) : nullptr) d = geo::perpendicular(p - a->c);
+      else if (const auto* c = e ? std::get_if<doc::Circulo>(&e->g) : nullptr) d = geo::perpendicular(p - c->c);
+      if (!d || geo::norma(*d) < 1e-12) { escrever("A\xC3\xAD n\xC3\xA3o h\xC3\xA1 linha, polilinha nem arco: clique em cima de um."); return; }
+      // Sempre legível: o ângulo fica entre -90° e 90°.
+      double ang = geo::graus(std::atan2(d->y, d->x));
+      if (ang > 90 + 1e-9) ang -= 180;
+      if (ang <= -90 + 1e-9) ang += 180;
+      textoLinhaAngulo_ = ang;
+      return;
+    }
+    const auto* t = e ? std::get_if<doc::Texto>(&e->g) : nullptr;
+    if (!t) { escrever("A\xC3\xAD n\xC3\xA3o h\xC3\xA1 texto: clique em cima de um (Enter conclui)."); return; }
+    doc::Texto novo = *t;
+    novo.rotacao = *textoLinhaAngulo_;
+    doc_.iniciar("Girar texto");
+    doc_.substituir(*id, novo);
+    doc_.confirmar();
+    escrever("Texto girado para " + nf(novo.rotacao, 2) + "\xC2\xB0.");
     return;
   }
   if (atual_ == "rampa") {
