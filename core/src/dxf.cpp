@@ -353,6 +353,8 @@ struct Leitor {
       else if (tipo == "MTEXT") mtext();
       else if (tipo == "IMAGE") imagem();
       else if (tipo == "INSERT") insert();
+      else if (tipo == "ELLIPSE") elipse();
+      else if (tipo == "SPLINE") spline();
       else if (tipo == "ATTRIB") atributo();
       else if (tipo == "ATTDEF" || tipo == "SEQEND") pularAteZero();  // ATTDEF é só o molde do atributo
       else { rel.ignorados[std::string(tipo)]++; pularAteZero(); }
@@ -545,6 +547,124 @@ struct Leitor {
       d.adicionarImagem(std::move(im));
       ++rel.imagens;
     }
+  }
+
+  /// ELLIPSE vira polilinha (o documento ainda não tem elipse): 128 lados na volta inteira, proporcional no arco.
+  void elipse() {
+    geo::Vec2 c, eixo;
+    double razao = 1, t0 = 0, t1 = 2 * geo::PI, nz = 1;
+    auto e = lerCampos([&](int k, std::string_view v) {
+      switch (k) {
+        case 10: c.x = num(v); break;
+        case 20: c.y = num(v); break;
+        case 11: eixo.x = num(v); break;
+        case 21: eixo.y = num(v); break;
+        case 40: razao = num(v); break;
+        case 41: t0 = num(v); break;
+        case 42: t1 = num(v); break;
+        case 230: nz = num(v); break;
+      }
+    });
+    const double a = geo::norma(eixo);
+    if (a < 1e-12 || !(razao > 0)) { rel.ignorados["ELLIPSE (degenerada)"]++; return; }
+    // Centro e eixo vêm no sistema do mundo; a extrusão (0,0,-1) só inverte o sentido do eixo menor.
+    const geo::Vec2 u = eixo, w = geo::perpendicular(eixo) * (razao * (nz < 0 ? -1.0 : 1.0));
+    double varre = t1 - t0;
+    while (varre <= 1e-12) varre += 2 * geo::PI;
+    const bool inteira = std::abs(varre - 2 * geo::PI) < 1e-9;
+    const int n = std::max(8, int(std::ceil(128 * varre / (2 * geo::PI))));
+    doc::Polilinha pl;
+    for (int k = 0; k <= (inteira ? n - 1 : n); ++k) {
+      const double t = t0 + varre * k / n;
+      pl.v.push_back(c + u * std::cos(t) + w * std::sin(t));
+    }
+    pl.bulge.assign(pl.v.size(), 0.0);
+    pl.fechada = inteira;
+    e.g = std::move(pl);
+    guardar(std::move(e));
+  }
+
+  /// SPLINE vira polilinha: NURBS avaliada pelos pontos de controle, nós e pesos (de Boor);
+  /// sem pontos de controle, liga os pontos de ajuste.
+  void spline() {
+    int grau = 3, flags = 0;
+    std::vector<double> nos, pesos;
+    std::vector<geo::Vec2> ctrl, ajuste;
+    auto e = lerCampos([&](int k, std::string_view v) {
+      switch (k) {
+        case 70: flags = inteiro(v); break;
+        case 71: grau = inteiro(v); break;
+        case 40: nos.push_back(num(v)); break;
+        case 41: pesos.push_back(num(v)); break;
+        case 10: ctrl.push_back({num(v), 0}); break;
+        case 20: if (!ctrl.empty()) ctrl.back().y = num(v); break;
+        case 11: ajuste.push_back({num(v), 0}); break;
+        case 21: if (!ajuste.empty()) ajuste.back().y = num(v); break;
+      }
+    });
+    doc::Polilinha pl;
+    const size_t n = ctrl.size();
+    if (grau >= 1 && n > size_t(grau) && nos.size() == n + size_t(grau) + 1) {
+      if (pesos.size() != n) pesos.assign(n, 1.0);
+      const size_t p = size_t(grau);
+      const double u0 = nos[p], u1 = nos[n];
+      const int amostras = int(std::min<size_t>(8000, std::max<size_t>(64, (n - p) * 64)));
+      for (int k = 0; k <= amostras; ++k) {
+        const double u = k == amostras ? u1 : u0 + (u1 - u0) * k / amostras;
+        // Intervalo do nó: nos[s] <= u < nos[s+1] (no fim, o último intervalo não vazio).
+        size_t sIdx = p;
+        while (sIdx + 1 < n && nos[sIdx + 1] <= u) ++sIdx;
+        // de Boor em coordenadas homogêneas.
+        std::vector<double> X(p + 1), Y(p + 1), W(p + 1);
+        for (size_t j = 0; j <= p; ++j) {
+          const size_t i2 = sIdx - p + j;
+          W[j] = pesos[i2];
+          X[j] = ctrl[i2].x * W[j];
+          Y[j] = ctrl[i2].y * W[j];
+        }
+        for (size_t r = 1; r <= p; ++r)
+          for (size_t j = p; j >= r; --j) {
+            const size_t i2 = sIdx - p + j;
+            const double den = nos[i2 + p + 1 - r] - nos[i2];
+            const double alfa = den > 0 ? (u - nos[i2]) / den : 0;
+            X[j] = (1 - alfa) * X[j - 1] + alfa * X[j];
+            Y[j] = (1 - alfa) * Y[j - 1] + alfa * Y[j];
+            W[j] = (1 - alfa) * W[j - 1] + alfa * W[j];
+          }
+        if (W[p] == 0) continue;
+        const geo::Vec2 q{X[p] / W[p], Y[p] / W[p]};
+        if (pl.v.empty() || !geo::quase(pl.v.back(), q, 1e-12)) pl.v.push_back(q);
+      }
+    } else if (ajuste.size() >= 2) {
+      // Só pontos de ajuste: curva de Catmull-Rom centrípeta passando por eles (aproxima a interpolação do CAD).
+      const size_t m = ajuste.size();
+      auto P = [&](long k) { return ajuste[size_t(std::clamp<long>(k, 0, long(m) - 1))]; };
+      pl.v.push_back(ajuste[0]);
+      for (size_t k = 0; k + 1 < m; ++k) {
+        const geo::Vec2 p0 = P(long(k) - 1), p1 = P(long(k)), p2 = P(long(k) + 1), p3 = P(long(k) + 2);
+        auto passo = [](geo::Vec2 a, geo::Vec2 b) { return std::max(1e-12, std::sqrt(geo::distancia(a, b))); };
+        const double t0 = 0, t1 = t0 + passo(p0, p1), t2 = t1 + passo(p1, p2), t3 = t2 + passo(p2, p3);
+        for (int j = 1; j <= 16; ++j) {
+          const double t = t1 + (t2 - t1) * j / 16.0;
+          const geo::Vec2 a1 = p0 * ((t1 - t) / (t1 - t0)) + p1 * ((t - t0) / (t1 - t0));
+          const geo::Vec2 a2 = p1 * ((t2 - t) / (t2 - t1)) + p2 * ((t - t1) / (t2 - t1));
+          const geo::Vec2 a3 = p2 * ((t3 - t) / (t3 - t2)) + p3 * ((t - t2) / (t3 - t2));
+          const geo::Vec2 b1 = a1 * ((t2 - t) / (t2 - t0)) + a2 * ((t - t0) / (t2 - t0));
+          const geo::Vec2 b2 = a2 * ((t3 - t) / (t3 - t1)) + a3 * ((t - t1) / (t3 - t1));
+          pl.v.push_back(b1 * ((t2 - t) / (t2 - t1)) + b2 * ((t - t1) / (t2 - t1)));
+        }
+      }
+    } else {
+      rel.ignorados["SPLINE (sem pontos)"]++;
+      return;
+    }
+    if ((flags & 1) && pl.v.size() > 2 && geo::quase(pl.v.front(), pl.v.back(), 1e-9)) {
+      pl.v.pop_back();
+      pl.fechada = true;
+    }
+    pl.bulge.assign(pl.v.size(), 0.0);
+    e.g = std::move(pl);
+    guardar(std::move(e));
   }
 
   /// ATTRIB: o valor de um atributo de bloco, já na posição final; os invisíveis (70 & 1) ficam de fora.
