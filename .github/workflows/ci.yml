@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# Um envio novo para o mesmo PR cancela a execução antiga (os minutos do Actions são pagos).
+# Na main não cancela: cada merge é testado até o fim.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   compilar:
     name: ${{ matrix.nome }}
