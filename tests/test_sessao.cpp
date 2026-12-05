@@ -1488,3 +1488,33 @@ TESTE("Sessão: BREAKALL quebra nas interseções (cruzamento e T), mantém cama
   s.texto("");
   VERIFICA(contem(s.consumirMensagens(), "nada foi quebrado"));
 }
+
+TESTE("Sessão: CHAMADA (LEADER) faz seta, linha com patamar e texto, do lado certo; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("TEXTO 2");
+  s.cancelar();
+  s.texto("LEADER");
+  VERIFICA(s.comandoAtual() == "chamada");
+  s.texto("0 0");
+  s.texto("10 10");
+  VERIFICA(contem({s.aviso()}, "Texto da chamada (altura 2,00)"));
+  s.texto("Marco M1");
+  VERIFICA(!s.emComando());
+  VERIFICA(d.entidades().size() == 3);
+  const auto& seta = std::get<doc::Polilinha>(d.entidades()[0].g);
+  VERIFICA(seta.fechada && seta.v[0].x == 0 && seta.v[0].y == 0);
+  const auto& linha = std::get<doc::Polilinha>(d.entidades()[1].g);
+  VERIFICA(!linha.fechada && linha.v[1].x == 10 && linha.v[2].x == 12 && linha.v[2].y == 10);  // patamar para a direita
+  const auto& t = std::get<doc::Texto>(d.entidades()[2].g);
+  VERIFICA(t.conteudo == "Marco M1" && t.altura == 2 && t.p.x == 13 && t.p.y == 9);
+  // Texto à esquerda da seta: patamar para a esquerda e o texto termina perto dele.
+  s.texto("CHAMADA");
+  s.texto("0 0");
+  s.texto("-10 5");
+  s.texto("AB");
+  const auto& t2 = std::get<doc::Texto>(d.entidades()[5].g);
+  PERTO(t2.p.x, -12 - 1 - 2.4, 1e-9);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 3);
+}
