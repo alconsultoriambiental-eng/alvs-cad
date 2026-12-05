@@ -2313,3 +2313,28 @@ TESTE("Sess\xC3\xA3o: LIGARCAMADAS e DESTRAVARCAMADAS desfazem de uma vez o que 
   s.texto("DESTRAVARCAMADAS");
   VERIFICA(!d.camada("A")->travada);
 }
+
+TESTE("Sess\xC3\xA3o: LIMPARCAMADAS apaga s\xC3\xB3 as camadas vazias, e desfazer traz a camada de volta") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("LA N VAZIA");
+  s.texto("LA S ATUAL");  // vazia, mas é a atual
+  s.texto("LA S LOTES");
+  s.texto("L");
+  s.ponto({0, 0});
+  s.ponto({10, 0});
+  s.texto("");
+  s.texto("E");
+  s.texto("T");
+  s.texto("");  // apaga a linha: LOTES fica vazia
+  VERIFICA(d.entidades().empty());
+  s.texto("LA S ATUAL");
+  s.texto("LIMPARCAMADAS");
+  VERIFICA(!d.camada("VAZIA"));
+  VERIFICA(!d.camada("LOTES"));
+  VERIFICA(d.camada("ATUAL"));
+  VERIFICA(d.camada("0"));
+  s.texto("U");  // desfaz o apagar: a linha volta e a camada dela também
+  VERIFICA(d.entidades().size() == 1);
+  VERIFICA(d.camada("LOTES"));
+}

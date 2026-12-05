@@ -361,6 +361,10 @@ jobs:
           # Ligar e destravar todas: a camada A, desligada e travada, volta ligada e destravada.
           "$APP" --executar "LA N A|LA DESL A|LA TRAVA A|LIGARCAMADAS|DESTRAVARCAMADAS" --salvar lon.alvs
           grep -q "$(printf 'CAMADA\tA\t7\t1\t0')" lon.alvs
+          # Limpar camadas: VAZIA some, LOTES (com uma linha) fica.
+          "$APP" --executar "LA N VAZIA|LA S LOTES|L|0 0|10 0||LA S 0|PURGE" --salvar pu.alvs
+          if grep -q "$(printf 'CAMADA\tVAZIA')" pu.alvs; then exit 1; fi
+          grep -q "$(printf 'CAMADA\tLOTES')" pu.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

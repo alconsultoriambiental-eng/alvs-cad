@@ -129,6 +129,8 @@ class Documento {
   bool mudarPropriedades(Id id, const std::string& camada, int cor);
   /// Cria ou altera uma camada (nome, cor, visível, travada). Não entra no desfazer, mas conta como alteração.
   void definirCamada(const Camada& c);
+  /// Apaga uma camada vazia (sem objetos). A camada 0 nunca sai. Não entra no desfazer.
+  bool removerCamada(const std::string& nome);
   /// Esvazia o documento e o histórico (ao abrir outro arquivo).
   void limpar();
 

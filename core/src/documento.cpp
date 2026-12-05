@@ -173,6 +173,8 @@ void Documento::aplicar(Id id, const std::optional<Entidade>& estado) {
     if (estado) espacial_.inserir(id, caixa(estado->g));  // inserir já tira a posição antiga
     else espacial_.remover(id);
   }
+  // Desfazer pode trazer de volta um objeto de uma camada que foi limpa (LIMPARCAMADAS): ela volta a existir.
+  if (estado && !camadas_.count(estado->camada)) camadas_[estado->camada] = Camada{estado->camada, 7, true, false};
   auto it = indice_.find(id);
   if (estado) {
     if (it != indice_.end()) {
@@ -258,6 +260,15 @@ bool Documento::mudarPropriedades(Id id, const std::string& camada, int cor) {
 void Documento::definirCamada(const Camada& c) {
   camadas_[c.nome] = c;
   ++revisao_;
+}
+
+bool Documento::removerCamada(const std::string& nome) {
+  if (nome == "0" || !camadas_.count(nome)) return false;
+  for (const auto& e : ents_)
+    if (e.camada == nome) return false;
+  camadas_.erase(nome);
+  ++revisao_;
+  return true;
 }
 
 void Documento::limpar() {

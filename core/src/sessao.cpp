@@ -713,6 +713,21 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     ultimo_ = id;
     return;
   }
+  if (id == "limparcamadas") {
+    // Como o PURGE do AutoCAD para camadas: apaga as camadas sem nenhum objeto (menos a 0 e a atual).
+    std::vector<std::string> vazias;
+    for (const auto& [nome, c] : doc_.camadas())
+      if (nome != "0" && nome != camadaAtual) vazias.push_back(nome);
+    std::vector<std::string> removidas;
+    for (const auto& nome : vazias)
+      if (doc_.removerCamada(nome)) removidas.push_back(nome);
+    std::erase_if(camadasIsoladas_, [&](const std::string& n) { return !doc_.camada(n); });
+    if (removidas.empty()) { escrever("Nenhuma camada vazia para limpar."); return; }
+    std::string lista;
+    for (const auto& n : removidas) lista += (lista.empty() ? "" : ", ") + n;
+    escrever(std::to_string(removidas.size()) + (removidas.size() == 1 ? " camada vazia apagada: " : " camadas vazias apagadas: ") + lista + ".");
+    return;
+  }
   if (id == "ligarcamadas" || id == "destravarcamadas") {
     // LAYON / destravar tudo: liga (ou destrava) todas as camadas de uma vez.
     const bool ligar = id == "ligarcamadas";
