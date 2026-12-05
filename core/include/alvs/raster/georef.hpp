@@ -41,7 +41,7 @@ struct CabecalhoTiff {
 /// Lê `n` bytes a partir de `posicao` para `destino`; devolve false se o arquivo acabar antes.
 using LeitorBytes = std::function<bool(std::uint64_t posicao, std::size_t n, unsigned char* destino)>;
 
-/// Cabeçalho de um TIFF clássico (II ou MM). BigTIFF ainda não é aceito e volta com erro explicativo.
+/// Cabeçalho de um TIFF clássico ou BigTIFF (II ou MM).
 CabecalhoTiff lerCabecalhoTiff(const LeitorBytes& ler);
 CabecalhoTiff lerCabecalhoTiff(std::string_view bytes);
 CabecalhoTiff lerCabecalhoTiffArquivo(const std::string& caminho);

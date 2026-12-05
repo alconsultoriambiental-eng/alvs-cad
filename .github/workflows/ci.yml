@@ -75,6 +75,8 @@ jobs:
           # Imagem de fundo GeoTIFF (precisa do plugin TIFF do Qt) exportada junto com o desenho.
           "$APP" --imagem tests/dados/geo_area.tif --exportar folha-imagem.pdf
           test -s folha-imagem.pdf
+          "$APP" --imagem tests/dados/geo_big.tif --exportar folha-bigtiff.pdf
+          test -s folha-bigtiff.pdf
           # Importação de GIS (Shapefile em graus convertido para UTM) e listagem dos atributos.
           "$APP" --importar tests/dados/gis/lotes_geo.shp --executar "LI|T|" --exportar folha-gis.pdf
           test -s folha-gis.pdf
