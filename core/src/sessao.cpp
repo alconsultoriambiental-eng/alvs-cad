@@ -82,6 +82,11 @@ std::string Sessao::aviso() const {
   if (atual_ == "ponto") return "Ponto (clique, x y ou x y z; cota " + nf(pontoCota, 3) + "; Enter conclui):";
   if (atual_ == "norte") return "Ponto da seta do norte (escala 1:" + nf(folhaEscala, 0) + "):";
   if (atual_ == "escalagrafica") return "Canto inferior esquerdo da escala gráfica (1:" + nf(folhaEscala, 0) + "):";
+  if (atual_ == "editartexto") {
+    const auto* e = textoEditado_ ? doc_.procurar(*textoEditado_) : nullptr;
+    const auto* t = e ? std::get_if<doc::Texto>(&e->g) : nullptr;
+    return t ? "Novo texto (atual: " + t->conteudo + "; Enter mantém):" : "Clique no texto a editar (Enter conclui):";
+  }
   if (atual_ == "retangulo") return n == 0 ? "Primeiro canto:" : "Canto oposto (ou @largura altura):";
   if (atual_ == "texto") return n == 0 ? "Ponto de inserção do texto (altura " + nf(textoAltura, 2) + "):" : "Texto (Enter conclui; clique para mudar o ponto):";
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
@@ -122,6 +127,7 @@ void Sessao::encerrar() {
   objDeslocar_.reset();
   objCanto_.reset();
   alca_.reset();
+  textoEditado_.reset();
 }
 
 void Sessao::texto(const std::string& entrada) {
@@ -189,6 +195,28 @@ void Sessao::texto(const std::string& entrada) {
   if (atual_ == "deslocar" && etapa_ == Etapa::Objeto) {
     if (s.empty()) { encerrar(); return; }
     escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if (atual_ == "editartexto") {
+    if (!textoEditado_) {
+      if (s.empty()) { encerrar(); return; }
+      // Coordenada digitada vale como clique.
+      const auto p = interpretarPonto(s, std::nullopt);
+      if (p.ok) { aceitarPonto(p.p); return; }
+      escrever("Clique no texto a editar (Enter conclui).");
+      return;
+    }
+    const auto* e = doc_.procurar(*textoEditado_);
+    const auto* t = e ? std::get_if<doc::Texto>(&e->g) : nullptr;
+    if (t && !s.empty() && s != t->conteudo) {
+      doc::Texto novo = *t;
+      novo.conteudo = s;
+      doc_.iniciar("Editar texto");
+      doc_.substituir(*textoEditado_, novo);
+      doc_.confirmar();
+      escrever("Texto trocado.");
+    }
+    textoEditado_.reset();  // pode clicar no próximo
     return;
   }
   if (atual_ == "ponto") {
@@ -674,6 +702,13 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   }
   if (atual_ == "ponto") {
     criarPonto(p, pontoCota);
+    return;
+  }
+  if (atual_ == "editartexto") {
+    const auto id = objetoEm(p);
+    const auto* e = id ? doc_.procurar(*id) : nullptr;
+    if (!e || !std::holds_alternative<doc::Texto>(e->g)) { escrever("Aí não há texto: clique em cima de um texto."); return; }
+    textoEditado_ = *id;
     return;
   }
   if (atual_ == "norte") { desenharNorte(p); encerrar(); return; }

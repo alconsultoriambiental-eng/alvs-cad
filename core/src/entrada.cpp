@@ -61,6 +61,7 @@ const std::vector<Comando>& comandos() {
       {"ponto", {"PO", "POINT", "PONTO"}, "Ponto de levantamento clicado ou digitado (x y ou x y z), numerado P1, P2... (PONTO cota)"},
       {"norte", {"NORTE", "NM", "NQ", "NORTH", "ROSA"}, "Seta do norte da quadrícula no ponto clicado, no tamanho da escala da folha (NORTE escala)"},
       {"escalagrafica", {"ESCALAGRAFICA", "EG", "BARRAESCALA", "SCALEBAR"}, "Escala gráfica (barra de 10 cm no papel) no ponto clicado (ESCALAGRAFICA escala)"},
+      {"editartexto", {"ED", "DDEDIT", "TEXTEDIT", "EDITARTEXTO"}, "Trocar o conteúdo de um texto: clique nele e digite o novo"},
       {"retangulo", {"REC", "RECTANG", "RECTANGLE", "RETANGULO", "RET"}, "Retângulo por dois cantos opostos (polilinha fechada)"},
       {"texto", {"T", "TEXT", "TEXTO", "DT", "DTEXT", "MT", "MTEXT"}, "Texto de uma ou mais linhas no ponto clicado (TEXTO altura rotação)"},
       {"distancia", {"DI", "DIST", "DISTANCIA"}, "Medir distância, azimute, rumo, Δx e Δy entre dois pontos"},
