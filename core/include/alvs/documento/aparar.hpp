@@ -40,6 +40,25 @@ std::optional<Canto> concordarLinhas(const Linha& a, geo::Vec2 cliqueA, const Li
 /// Chanfro (CHAMFER) entre duas linhas: recua d1 na primeira e d2 na segunda a partir do vértice e liga os pontos.
 std::optional<Canto> chanfrarLinhas(const Linha& a, geo::Vec2 cliqueA, const Linha& b, geo::Vec2 cliqueB, double d1, double d2);
 
+// ------------------------------------------------------------------ quebrar e unir
+
+/// Quebra (BREAK): tira o trecho entre os pontos do objeto mais próximos de p1 e p2.
+/// p1 = p2 quebra no ponto (dois pedaços; não vale para o círculo). No círculo sai o trecho anti-horário de p1 a p2;
+/// na polilinha fechada, o trecho de p1 a p2 no sentido dos vértices, e ela vira aberta.
+/// `mudou` falso = nada a quebrar (objeto sem traçado, ou pontos que caem na mesma ponta).
+ResultadoAparar quebrar(const Geometria& alvo, geo::Vec2 p1, geo::Vec2 p2);
+
+/// Resultado de unir: o objeto novo e os índices (na lista dada) dos objetos que entraram nele.
+struct ResultadoUnir {
+  Geometria g;
+  std::vector<size_t> usados;
+};
+
+/// Une (JOIN) linhas, arcos e polilinhas abertas que se tocam pelas pontas (folga `tol`), a partir do primeiro.
+/// Linhas todas colineares e encostadas viram uma linha só; o resto vira uma polilinha (fechada se a cadeia fechar).
+/// nullopt se nada se liga ao primeiro objeto.
+std::optional<ResultadoUnir> unir(const std::vector<Geometria>& objetos, double tol = 1e-6);
+
 // ------------------------------------------------------------------ geometria exata (base da aderência)
 
 /// Pontos em que os traçados de dois objetos se cruzam (curvas exatas, não amostradas).

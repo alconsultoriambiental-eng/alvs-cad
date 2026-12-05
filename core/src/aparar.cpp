@@ -249,6 +249,216 @@ ResultadoAparar aparar(const Geometria& alvo, Vec2 clique, const std::vector<con
   return r;
 }
 
+ResultadoAparar quebrar(const Geometria& alvo, Vec2 p1, Vec2 p2) {
+  ResultadoAparar r;
+  bool ciclico = false;
+  const auto ps = primitivas(alvo, ciclico);
+  if (ps.empty()) return r;
+  const double L = double(ps.size());
+  double s1 = parametroDoClique(ps, p1), s2 = parametroDoClique(ps, p2);
+  const bool noPonto = std::abs(s1 - s2) <= 1e-9;
+
+  if (!ciclico) {
+    if (s1 > s2) std::swap(s1, s2);
+    auto a = trecho(alvo, ps, 0, s1);
+    auto b = trecho(alvo, ps, s2, L);
+    if (noPonto && (!a || !b)) return r;  // quebrar numa ponta não muda nada
+    if (!a && !b && !noPonto) {           // os dois pontos cobrem o objeto inteiro: ele sai
+      r.mudou = true;
+      return r;
+    }
+    r.mudou = true;
+    if (a) r.pedacos.push_back(*a);
+    if (b) r.pedacos.push_back(*b);
+    return r;
+  }
+
+  // Cíclico: fica o trecho de s2 até s1 dando a volta.
+  if (noPonto) {
+    if (!std::holds_alternative<Polilinha>(alvo)) return r;  // círculo não se quebra num ponto só
+    if (auto t = trecho(alvo, ps, s1, s1 + L)) {
+      r.mudou = true;
+      r.pedacos.push_back(*t);
+    }
+    return r;
+  }
+  double fim = s1;
+  if (fim <= s2) fim += L;
+  if (auto t = trecho(alvo, ps, s2, fim)) {
+    r.mudou = true;
+    r.pedacos.push_back(*t);
+  }
+  return r;
+}
+
+namespace {
+
+/// Objeto como cadeia de vértices com bulge (o último bulge é sempre 0).
+struct Cadeia {
+  std::vector<Vec2> v;
+  std::vector<double> bulge;
+  double elevacao = 0;
+  Vec2 ini() const { return v.front(); }
+  Vec2 fim() const { return v.back(); }
+  void inverter() {
+    const size_t n = v.size();
+    std::vector<Vec2> nv(v.rbegin(), v.rend());
+    std::vector<double> nb(n, 0.0);
+    for (size_t k = 0; k + 1 < n; ++k) nb[k] = -bulge[n - 2 - k];
+    v = std::move(nv);
+    bulge = std::move(nb);
+  }
+};
+
+std::optional<Cadeia> comoCadeia(const Geometria& g) {
+  Cadeia c;
+  if (const auto* l = std::get_if<Linha>(&g)) {
+    if (geo::quase(l->a, l->b)) return std::nullopt;
+    c.v = {l->a, l->b};
+    c.bulge = {0, 0};
+    c.elevacao = l->za;
+    return c;
+  }
+  if (const auto* a = std::get_if<Arco>(&g)) {
+    const double varre = varreduraArco(*a);
+    if (varre >= DOIS_PI - 1e-12) return std::nullopt;
+    const Vec2 p0 = a->c + Vec2{std::cos(geo::rad(a->anguloInicial)), std::sin(geo::rad(a->anguloInicial))} * a->r;
+    const Vec2 p1 = a->c + Vec2{std::cos(geo::rad(a->anguloFinal)), std::sin(geo::rad(a->anguloFinal))} * a->r;
+    c.v = {p0, p1};
+    c.bulge = {std::tan(varre / 4), 0};
+    return c;
+  }
+  if (const auto* p = std::get_if<Polilinha>(&g)) {
+    if (p->fechada || p->v.size() < 2) return std::nullopt;
+    c.v = p->v;
+    c.bulge.assign(p->v.size(), 0.0);
+    for (size_t i = 0; i + 1 < p->v.size() && i < p->bulge.size(); ++i) c.bulge[i] = p->bulge[i];
+    c.elevacao = p->elevacao;
+    return c;
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
+std::optional<ResultadoUnir> unir(const std::vector<Geometria>& objetos, double tol) {
+  if (objetos.size() < 2) return std::nullopt;
+
+  // Caso 1: todas linhas, colineares e encostadas ou sobrepostas: uma linha só, de ponta a ponta.
+  bool todasLinhas = true;
+  for (const auto& g : objetos) todasLinhas = todasLinhas && std::holds_alternative<Linha>(g);
+  if (todasLinhas) {
+    const auto& l0 = std::get<Linha>(objetos[0]);
+    const double comp = geo::distancia(l0.a, l0.b);
+    if (comp > tol) {
+      const Vec2 u = (l0.b - l0.a) / comp;
+      const Vec2 n = geo::perpendicular(u);
+      bool colineares = true;
+      std::vector<std::pair<double, double>> faixas;
+      for (const auto& g : objetos) {
+        const auto& l = std::get<Linha>(g);
+        colineares = colineares && std::abs(geo::escalar(l.a - l0.a, n)) <= tol && std::abs(geo::escalar(l.b - l0.a, n)) <= tol;
+        double t0 = geo::escalar(l.a - l0.a, u), t1 = geo::escalar(l.b - l0.a, u);
+        if (t0 > t1) std::swap(t0, t1);
+        faixas.push_back({t0, t1});
+      }
+      if (colineares) {
+        std::sort(faixas.begin(), faixas.end());
+        bool continuo = true;
+        double alcance = faixas[0].second;
+        for (size_t i = 1; i < faixas.size(); ++i) {
+          if (faixas[i].first > alcance + tol) continuo = false;
+          alcance = std::max(alcance, faixas[i].second);
+        }
+        if (continuo) {
+          ResultadoUnir r;
+          Linha l = l0;
+          l.a = l0.a + u * faixas.front().first;
+          l.b = l0.a + u * alcance;
+          l.zb = l.za;
+          r.g = l;
+          for (size_t i = 0; i < objetos.size(); ++i) r.usados.push_back(i);
+          return r;
+        }
+      }
+    }
+  }
+
+  // Caso 2: cadeia pelas pontas, crescendo para os dois lados a partir do primeiro objeto.
+  std::vector<std::optional<Cadeia>> cs;
+  for (const auto& g : objetos) cs.push_back(comoCadeia(g));
+  if (!cs[0]) return std::nullopt;
+  Cadeia cad = *cs[0];
+  std::vector<bool> usado(objetos.size(), false);
+  usado[0] = true;
+  std::vector<size_t> ordem{0};
+  auto fechada = [&] { return cad.v.size() > 2 && geo::distancia(cad.ini(), cad.fim()) <= tol; };
+  bool cresceu = true;
+  while (cresceu && !fechada()) {
+    cresceu = false;
+    for (size_t i = 1; i < cs.size() && !fechada(); ++i) {
+      if (usado[i] || !cs[i]) continue;
+      Cadeia c = *cs[i];
+      if (geo::distancia(cad.fim(), c.ini()) <= tol || geo::distancia(cad.fim(), c.fim()) <= tol) {
+        if (geo::distancia(cad.fim(), c.ini()) > tol) c.inverter();
+        cad.bulge.back() = c.bulge.front();
+        for (size_t k = 1; k < c.v.size(); ++k) {
+          cad.v.push_back(c.v[k]);
+          cad.bulge.push_back(c.bulge[k]);
+        }
+      } else if (geo::distancia(cad.ini(), c.fim()) <= tol || geo::distancia(cad.ini(), c.ini()) <= tol) {
+        if (geo::distancia(cad.ini(), c.fim()) > tol) c.inverter();
+        c.bulge.back() = cad.bulge.front();
+        for (size_t k = 1; k < cad.v.size(); ++k) {
+          c.v.push_back(cad.v[k]);
+          c.bulge.push_back(cad.bulge[k]);
+        }
+        cad = std::move(c);
+      } else {
+        continue;
+      }
+      usado[i] = true;
+      ordem.push_back(i);
+      cresceu = true;
+    }
+  }
+  if (ordem.size() < 2) return std::nullopt;
+  // Vértices no meio de trechos retos e colineares somem (duas linhas em sequência viram um trecho só).
+  for (size_t i = 1; i + 1 < cad.v.size();) {
+    const Vec2 a = cad.v[i - 1], b = cad.v[i], c = cad.v[i + 1];
+    const double ab = geo::distancia(a, b), bc = geo::distancia(b, c);
+    const bool retos = cad.bulge[i - 1] == 0 && cad.bulge[i] == 0;
+    if (retos && ab > tol && bc > tol && std::abs(geo::vetorial(b - a, c - b)) <= tol * (ab + bc) && geo::escalar(b - a, c - b) > 0) {
+      cad.v.erase(cad.v.begin() + long(i));
+      cad.bulge.erase(cad.bulge.begin() + long(i));
+    } else {
+      ++i;
+    }
+  }
+  if (cad.v.size() == 2 && cad.bulge[0] == 0) {
+    ResultadoUnir r;
+    r.g = Linha{cad.v[0], cad.v[1], cad.elevacao, cad.elevacao};
+    r.usados = ordem;
+    std::sort(r.usados.begin(), r.usados.end());
+    return r;
+  }
+  Polilinha p;
+  p.elevacao = cad.elevacao;
+  p.v = cad.v;
+  p.bulge = cad.bulge;
+  if (fechada()) {
+    // O último vértice repete o primeiro: some, e o bulge do trecho que fecha fica no penúltimo.
+    p.v.pop_back();
+    p.bulge.pop_back();
+    p.fechada = true;
+  }
+  ResultadoUnir r;
+  r.g = p;
+  r.usados = ordem;
+  std::sort(r.usados.begin(), r.usados.end());
+  return r;
+}
+
 std::optional<Geometria> estender(const Geometria& alvo, Vec2 clique, const std::vector<const Geometria*>& limites) {
   if (!std::holds_alternative<Linha>(alvo) && !std::holds_alternative<Arco>(alvo) && !std::holds_alternative<Polilinha>(alvo))
     return std::nullopt;

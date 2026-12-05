@@ -68,6 +68,8 @@ std::string Sessao::aviso() const {
   if (atual_ == "cotalinear" || atual_ == "cotaalinhada")
     return n == 0 ? "Origem da primeira linha de chamada:" : n == 1 ? "Origem da segunda linha de chamada:" : "Posição da linha de cota:";
   if (atual_ == "aparar") return "Clique no trecho a aparar (Enter conclui):";
+  if (atual_ == "quebrar") return objCanto_ ? "Segundo ponto da quebra (@ = no mesmo ponto):" : "Clique no objeto, no primeiro ponto da quebra:";
+  if (atual_ == "quebrarponto") return "Clique no ponto do objeto onde quebrar:";
   if (atual_ == "estender") return "Clique perto da ponta a estender (Enter conclui):";
   if (atual_ == "concordar") {
     if (etapa_ == Etapa::Distancia) return "Raio da concordância <" + nf(raioConcordar_, 3) + ">:";
@@ -549,7 +551,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz";
+         id == "matriz" || id == "unir";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -617,6 +619,7 @@ void Sessao::selecionarEm(geo::Vec2 p) {
 }
 
 void Sessao::comecarEdicao() {
+  if (atual_ == "unir") { unirSelecao(); return; }
   if (atual_ == "matriz") {
     etapa_ = Etapa::Matriz;
     matriz_.passo = 0;
@@ -976,7 +979,7 @@ std::optional<doc::Geometria> Sessao::previaAlca(geo::Vec2 cursor) const {
 // ------------------------------------------------------------------ aparar, estender, concordar, chanfrar
 
 bool Sessao::ehCanto(const std::string& id) const {
-  return id == "aparar" || id == "estender" || id == "concordar" || id == "chanfrar";
+  return id == "aparar" || id == "estender" || id == "concordar" || id == "chanfrar" || id == "quebrar" || id == "quebrarponto";
 }
 
 void Sessao::textoCanto(const std::string& s, const std::string& opc) {
@@ -1007,13 +1010,27 @@ void Sessao::textoCanto(const std::string& s, const std::string& opc) {
   if (s.empty()) { encerrar(); return; }
   if (atual_ == "concordar" && (opc == "R" || opc == "RAIO" || opc == "RADIUS")) { etapa_ = Etapa::Distancia; return; }
   if (atual_ == "chanfrar" && (opc == "D" || opc == "DISTANCIA" || opc == "DISTANCIAS" || opc == "DISTANCE")) { etapa_ = Etapa::Distancia; return; }
+  if (atual_ == "quebrar" && objCanto_ && s == "@") { pontoCanto(cliqueCanto_); return; }
   // Um ponto digitado vale como clique (útil em roteiros e para quem prefere coordenadas).
   const auto pt = interpretarPonto(s, std::nullopt);
   if (pt.ok) { pontoCanto(pt.p); return; }
-  escrever(atual_ == "aparar" || atual_ == "estender" ? "Clique no objeto (Enter conclui)." : "Clique nas duas linhas.");
+  escrever(atual_ == "aparar" || atual_ == "estender" || atual_ == "quebrar" || atual_ == "quebrarponto" ? "Clique no objeto (Enter conclui)."
+                                                                                                         : "Clique nas duas linhas.");
 }
 
 void Sessao::pontoCanto(geo::Vec2 p) {
+  if (atual_ == "quebrar" || atual_ == "quebrarponto") {
+    if (atual_ == "quebrar" && objCanto_) {
+      quebrarObjeto(*objCanto_, cliqueCanto_, p);
+      return;
+    }
+    const auto alvo = objetoEm(p);
+    if (!alvo) { escrever("Nenhum objeto neste ponto."); return; }
+    if (atual_ == "quebrarponto") { quebrarObjeto(*alvo, p, p); return; }
+    objCanto_ = alvo;
+    cliqueCanto_ = p;
+    return;
+  }
   const auto id = objetoEm(p);
   if (!id) { escrever("Nenhum objeto neste ponto."); return; }
   const doc::Entidade alvo = *doc_.procurar(*id);  // cópia: o documento muda logo abaixo
@@ -1091,6 +1108,65 @@ void Sessao::pontoCanto(geo::Vec2 p) {
     ultimaCriada_ = doc_.adicionar(std::move(lig));
   }
   doc_.confirmar();
+  encerrar();
+}
+
+void Sessao::quebrarObjeto(doc::Id id, geo::Vec2 p1, geo::Vec2 p2) {
+  const doc::Entidade* e = doc_.procurar(id);
+  if (!e) { encerrar(); return; }
+  const doc::Entidade alvo = *e;
+  const auto r = doc::quebrar(alvo.g, p1, p2);
+  if (!r.mudou) {
+    escrever(std::holds_alternative<doc::Circulo>(alvo.g) && geo::quase(p1, p2)
+                 ? "O círculo não se quebra num ponto só: dê dois pontos."
+                 : "Nada a quebrar aqui (ponto na ponta do objeto, ou objeto sem traçado).");
+    encerrar();
+    return;
+  }
+  doc_.iniciar("Quebrar");
+  if (r.pedacos.empty()) {
+    doc_.remover(id);
+  } else {
+    doc_.substituir(id, r.pedacos[0]);
+    for (size_t i = 1; i < r.pedacos.size(); ++i) {
+      doc::Entidade c = alvo;
+      c.g = r.pedacos[i];
+      ultimaCriada_ = doc_.adicionar(std::move(c));
+    }
+  }
+  doc_.confirmar();
+  escrever(r.pedacos.size() == 2 ? "Objeto quebrado em dois." : r.pedacos.empty() ? "O objeto saiu inteiro." : "Trecho retirado.");
+  encerrar();
+}
+
+void Sessao::unirSelecao() {
+  std::vector<doc::Id> ids;
+  std::vector<doc::Geometria> gs;
+  for (doc::Id id : selecao_)
+    if (const auto* e = doc_.procurar(id)) { ids.push_back(id); gs.push_back(e->g); }
+  if (gs.size() < 2) { escrever("Selecione dois ou mais objetos para unir."); encerrar(); return; }
+  // Tenta começar por cada objeto e fica com a cadeia que junta mais objetos.
+  std::optional<doc::ResultadoUnir> melhor;
+  size_t inicio = 0;
+  for (size_t k = 0; k < gs.size(); ++k) {
+    std::vector<doc::Geometria> girada(gs.begin() + long(k), gs.end());
+    girada.insert(girada.end(), gs.begin(), gs.begin() + long(k));
+    auto r = doc::unir(girada);
+    if (r && (!melhor || r->usados.size() > melhor->usados.size())) { melhor = std::move(r); inicio = k; }
+    if (melhor && melhor->usados.size() == gs.size()) break;
+  }
+  if (!melhor) { escrever("Nada a unir: as pontas não se tocam (linhas, arcos e polilinhas abertas)."); encerrar(); return; }
+  std::vector<doc::Id> usados;
+  for (size_t i : melhor->usados) usados.push_back(ids[(i + inicio) % ids.size()]);
+  const doc::Id base = ids[inicio];
+  doc_.iniciar("Unir");
+  doc_.substituir(base, melhor->g);
+  for (doc::Id id : usados)
+    if (id != base) doc_.remover(id);
+  doc_.confirmar();
+  escrever(std::to_string(usados.size()) + " objetos unidos em " + (std::holds_alternative<doc::Linha>(melhor->g) ? "uma linha." : "uma polilinha.") +
+           (usados.size() + 1 == gs.size() ? " 1 ficou de fora (não se liga)."
+            : usados.size() < gs.size() ? " " + std::to_string(gs.size() - usados.size()) + " ficaram de fora (não se ligam)." : ""));
   encerrar();
 }
 
