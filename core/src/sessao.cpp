@@ -34,6 +34,9 @@ std::vector<Pedido> Sessao::consumirPedidos() {
 std::string Sessao::aviso() const {
   const size_t n = pts_.size();
   if (canto_) return "Outro canto da janela:";
+  if (atual_ == "sobreposicao" && etapa_ == Etapa::Objeto)
+    return "Clique no contorno de refer\xC3\xAAncia (APP, reserva...): " + std::to_string(referencias_.size()) + " escolhido(s); Enter calcula:";
+  if (atual_ == "sobreposicao" && etapa_ == Etapa::Selecionar) return "Selecione as áreas a conferir (lotes; T = todos; Enter conclui):";
   if (etapa_ == Etapa::Selecionar) return "Selecione objetos (clique ou janela; T = todos; Enter conclui):";
   if (atual_ == "deslocar") {
     if (etapa_ == Etapa::Distancia) return distDeslocar_ > 0 ? "Distância de deslocamento <" + nf(distDeslocar_, 3) + ">:" : "Distância de deslocamento:";
@@ -140,6 +143,8 @@ void Sessao::encerrar() {
   alca_.reset();
   textoEditado_.reset();
   cotaCirculo_.reset();
+  lotesSobrepor_.clear();
+  referencias_.clear();
 }
 
 void Sessao::texto(const std::string& entrada) {
@@ -202,6 +207,13 @@ void Sessao::texto(const std::string& entrada) {
     if (!(d > 0)) { escrever("A distância precisa ser um número maior que zero."); return; }
     distDeslocar_ = d;
     etapa_ = Etapa::Objeto;
+    return;
+  }
+  if (atual_ == "sobreposicao" && etapa_ == Etapa::Objeto) {
+    if (s.empty()) { sobrepor(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever("Clique no contorno de referência ou Enter para calcular.");
     return;
   }
   if (atual_ == "deslocar" && etapa_ == Etapa::Objeto) {
@@ -959,7 +971,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1027,6 +1039,13 @@ void Sessao::selecionarEm(geo::Vec2 p) {
 }
 
 void Sessao::comecarEdicao() {
+  if (atual_ == "sobreposicao") {
+    lotesSobrepor_.assign(selecao_.begin(), selecao_.end());
+    referencias_.clear();
+    selecao_.clear();
+    etapa_ = Etapa::Objeto;
+    return;
+  }
   if (atual_ == "unir") { unirSelecao(); return; }
   if (atual_ == "explodir") { explodirSelecao(); return; }
   if (atual_ == "inverter") { inverterSelecao(); return; }
@@ -1108,6 +1127,28 @@ void Sessao::aplicarEdicao(const doc::Afim& t, bool copiar, const char* nome) {
 }
 
 void Sessao::pontoEdicao(geo::Vec2 p) {
+  if (atual_ == "sobreposicao") {
+    auto id = objetoEm(p);
+    const auto* e = id ? doc_.procurar(*id) : nullptr;
+    if (!e || !doc::contornoFechado(e->g)) {
+      // Clique dentro da área também vale: o menor contorno fechado que contém o ponto, de preferência um que
+      // não seja lote (com T, a referência também está entre os lotes).
+      id.reset();
+      double menor = 1e300;
+      bool achouForaDosLotes = false;
+      for (const auto& x : doc_.entidades()) {
+        if (!doc::contornoFechado(x.g) || x.camada == "SOBREPOSICAO" || !geo::dentro(doc::poligonoDe(x.g), p)) continue;
+        const bool lote = std::find(lotesSobrepor_.begin(), lotesSobrepor_.end(), x.id) != lotesSobrepor_.end();
+        if (achouForaDosLotes && lote) continue;
+        const double a = doc::areaDe(x.g);
+        if ((!lote && !achouForaDosLotes) || a < menor) { menor = a; id = x.id; }
+        if (!lote) achouForaDosLotes = true;
+      }
+    }
+    if (!id) { escrever("Aí não há contorno fechado (polilinha fechada ou círculo)."); return; }
+    if (std::find(referencias_.begin(), referencias_.end(), *id) == referencias_.end()) referencias_.push_back(*id);
+    return;
+  }
   if (atual_ == "deslocar") {
     if (etapa_ == Etapa::Objeto) {
       const auto id = objetoEm(p);
@@ -2304,6 +2345,90 @@ void Sessao::tabelaPontos() {
   encerrar();
 }
 
+std::string Sessao::nomeDoContorno(const std::vector<geo::Vec2>& poli, geo::Vec2 centro, size_t n) const {
+  // Um texto do desenho dentro do contorno (fora das camadas geradas), o mais perto do centro; senão "Área n".
+  std::string nome;
+  double menor = 1e300;
+  for (const auto& e : doc_.entidades()) {
+    const auto* t = std::get_if<doc::Texto>(&e.g);
+    if (!t || e.camada == "AREAS" || e.camada == "QUADRO AREAS" || e.camada == "SOBREPOSICAO" || t->conteudo.empty() ||
+        !geo::dentro(poli, t->p))
+      continue;
+    const double d = geo::distancia(t->p, centro);
+    if (d < menor) { menor = d; nome = t->conteudo; }
+  }
+  return nome.empty() ? "\xC3\x81rea " + std::to_string(n) : nome;
+}
+
+namespace {
+/// União de contornos que podem se sobrepor: um de cada vez (cada contorno sozinho é par-ímpar, então
+/// juntar todos de uma vez apagaria a parte em que dois se cobrem).
+geo::Aneis unirUmAUm(const geo::Aneis& contornos) {
+  geo::Aneis r;
+  for (const auto& c : contornos) r = geo::uniao(r, {c});
+  return r;
+}
+}  // namespace
+
+void Sessao::sobrepor() {
+  if (referencias_.empty()) { escrever("Nenhum contorno de referência escolhido."); encerrar(); return; }
+  geo::Aneis ref;
+  geo::Caixa cx;  // lotes e referências juntos: o quadro fica ao lado de tudo
+  for (doc::Id id : referencias_)
+    if (const auto* e = doc_.procurar(id)) { ref.push_back(doc::poligonoDe(e->g)); cx.incluir(doc::caixa(e->g)); }
+  ref = unirUmAUm(ref);
+  struct Lote { std::string nome; double area, dentro; geo::Vec2 c; std::vector<geo::Vec2> poli; geo::Aneis comum; };
+  std::vector<Lote> lotes;
+  for (doc::Id id : lotesSobrepor_) {
+    // A própria referência não entra como lote (com T, ela também foi selecionada).
+    if (std::find(referencias_.begin(), referencias_.end(), id) != referencias_.end()) continue;
+    const auto* e = doc_.procurar(id);
+    if (!e || !doc::contornoFechado(e->g)) continue;
+    cx.incluir(doc::caixa(e->g));
+    auto poli = doc::poligonoDe(e->g);
+    auto comum = geo::intersecao({poli}, ref);
+    const double dentro = geo::areaAneis(comum);
+    lotes.push_back({"", doc::areaDe(e->g), dentro, geo::centroide(poli), std::move(poli), std::move(comum)});
+  }
+  if (lotes.empty()) { escrever("Nenhum contorno fechado na primeira seleção."); encerrar(); return; }
+  std::sort(lotes.begin(), lotes.end(), [](const Lote& a, const Lote& b) {
+    return std::abs(a.c.y - b.c.y) > 1e-9 ? a.c.y > b.c.y : a.c.x < b.c.x;
+  });
+  for (size_t i = 0; i < lotes.size(); ++i) lotes[i].nome = nomeDoContorno(lotes[i].poli, lotes[i].c, i + 1);
+  if (!doc_.camada("SOBREPOSICAO")) doc_.definirCamada(doc::Camada{"SOBREPOSICAO", 6});
+  doc_.iniciar("Sobreposição");
+  double soma = 0, somaDentro = 0;
+  std::vector<std::vector<std::string>> linhas;
+  for (const auto& l : lotes) {
+    for (const auto& anel : l.comum) {
+      doc::Entidade x;
+      x.camada = "SOBREPOSICAO";
+      doc::Polilinha pl;
+      pl.v = anel;
+      pl.bulge.assign(anel.size(), 0.0);
+      pl.fechada = true;
+      x.g = std::move(pl);
+      ultimaCriada_ = doc_.adicionar(std::move(x));
+    }
+    const double pct = l.area > 0 ? 100 * l.dentro / l.area : 0;
+    linhas.push_back({l.nome, nf(l.area, 2), nf(l.dentro, 2), nf(l.area - l.dentro, 2), nf(pct, 2)});
+    escrever(l.nome + ": " + nf(l.dentro, 2) + " m\xC2\xB2 dentro (" + nf(pct, 2) + "%), " + nf(l.area - l.dentro, 2) + " m\xC2\xB2 fora.");
+    soma += l.area;
+    somaDentro += l.dentro;
+  }
+  linhas.push_back({"TOTAL", nf(soma, 2), nf(somaDentro, 2), nf(soma - somaDentro, 2), nf(soma > 0 ? 100 * somaDentro / soma : 0, 2)});
+  const double h = std::max(std::max(cx.max.x - cx.min.x, cx.max.y - cx.min.y) / 150, 0.1);
+  const double folga = 0.1 * std::max(cx.max.x - cx.min.x, cx.max.y - cx.min.y) + 10;
+  desenharTabela("SOBREPOSI\xC3\x87\xC3\x83O (" + std::to_string(lotes.size()) + ")", "SOBREPOSICAO",
+                 {"NOME", "\xC3\x81REA (m\xC2\xB2)", "DENTRO (m\xC2\xB2)", "FORA (m\xC2\xB2)", "DENTRO (%)"}, linhas, h,
+                 {cx.max.x + folga, cx.min.y - folga});
+  doc_.confirmar();
+  escrever("Total: " + nf(somaDentro, 2) + " m\xC2\xB2 (" + nf(somaDentro / 10000, 4) + " ha) dentro da refer\xC3\xAAncia, em " +
+           std::to_string(lotes.size()) + (lotes.size() == 1 ? " área" : " áreas") + " (camada SOBREPOSICAO).");
+  selecao_.clear();
+  encerrar();
+}
+
 void Sessao::quadroAreas() {
   // Contornos fechados da seleção, de cima para baixo e da esquerda para a direita (pelo centroide).
   struct Lote { std::string nome; double area, perimetro; geo::Vec2 c; std::vector<geo::Vec2> poli; };
@@ -2321,18 +2446,7 @@ void Sessao::quadroAreas() {
   std::sort(lotes.begin(), lotes.end(), [](const Lote& a, const Lote& b) {
     return std::abs(a.c.y - b.c.y) > 1e-9 ? a.c.y > b.c.y : a.c.x < b.c.x;
   });
-  // Nome: um texto do desenho dentro do contorno (fora das camadas geradas), senão "Área n".
-  for (size_t i = 0; i < lotes.size(); ++i) {
-    auto& l = lotes[i];
-    double menor = 1e300;
-    for (const auto& e : doc_.entidades()) {
-      const auto* t = std::get_if<doc::Texto>(&e.g);
-      if (!t || e.camada == "AREAS" || e.camada == "QUADRO AREAS" || t->conteudo.empty() || !geo::dentro(l.poli, t->p)) continue;
-      const double d = geo::distancia(t->p, l.c);
-      if (d < menor) { menor = d; l.nome = t->conteudo; }
-    }
-    if (l.nome.empty()) l.nome = "\xC3\x81rea " + std::to_string(i + 1);
-  }
+  for (size_t i = 0; i < lotes.size(); ++i) lotes[i].nome = nomeDoContorno(lotes[i].poli, lotes[i].c, i + 1);
   double soma = 0;
   std::vector<std::vector<std::string>> linhas;
   for (const auto& l : lotes) {

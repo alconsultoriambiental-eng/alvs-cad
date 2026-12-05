@@ -920,3 +920,63 @@ TESTE("Sessão: BUFFER une as áreas em volta de rio e nascente e informa a áre
   s.texto("U");
   VERIFICA(d.entidades().size() == 3);
 }
+
+TESTE("Sessão: SOBREPOSICAO mede quanto de cada lote cai dentro da referência") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "LOTES", 256, doc::Polilinha{{{0, 0}, {100, 0}, {100, 50}, {0, 50}}, {0, 0, 0, 0}, true, 0}});
+  d.adicionar({0, "LOTES", 256, doc::Polilinha{{{0, 100}, {100, 100}, {100, 150}, {0, 150}}, {0, 0, 0, 0}, true, 0}});
+  d.adicionar({0, "TEXTOS", 2, doc::Texto{{20, 25}, 2.5, 0, "Lote A"}});
+  // Referência (APP): cobre de x = 75 em diante nos dois lotes; um círculo também conta.
+  d.adicionar({0, "APP", 256, doc::Polilinha{{{75, -10}, {200, -10}, {200, 200}, {75, 200}}, {0, 0, 0, 0}, true, 0}});
+  const size_t antes = d.entidades().size();
+  s.texto("SOBREPOSICAO");
+  VERIFICA(s.emComando());
+  s.ponto({50, 0});
+  s.ponto({50, 150});
+  s.texto("");
+  s.ponto({200, 50});
+  s.texto("");
+  VERIFICA(!s.emComando());
+  const auto msgs = s.consumirMensagens();
+  VERIFICA(contem(msgs, "Lote A: 1.250,00 m\xC2\xB2 dentro (25,00%), 3.750,00 m\xC2\xB2 fora."));
+  VERIFICA(contem(msgs, "\xC3\x81rea 1: 1.250,00 m\xC2\xB2 dentro (25,00%)"));
+  VERIFICA(contem(msgs, "Total: 2.500,00 m\xC2\xB2 (0,2500 ha)"));
+  double area = 0;
+  size_t n = 0;
+  bool total = false;
+  for (const auto& e : d.entidades()) {
+    if (e.camada != "SOBREPOSICAO") continue;
+    if (const auto* p = std::get_if<doc::Polilinha>(&e.g); p && p->fechada && doc::caixa(e.g).max.x <= 100 + 1e-6) { area += geo::area(p->v); ++n; }
+    if (const auto* t = std::get_if<doc::Texto>(&e.g); t && t->conteudo == "TOTAL") total = true;
+  }
+  VERIFICA(n >= 2);
+  PERTO(area, 2500.0, 1e-3);
+  VERIFICA(total);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == antes);
+  // Com T a referência também é selecionada; um clique dentro dela a escolhe e ela não entra como lote.
+  s.texto("SOBREPOSICAO");
+  s.texto("T");
+  s.texto("");
+  s.ponto({150, 120});
+  s.texto("");
+  const auto msgs2 = s.consumirMensagens();
+  VERIFICA(contem(msgs2, "Lote A: 1.250,00 m\xC2\xB2 dentro"));
+  VERIFICA(contem(msgs2, "em 2 \xC3\xA1reas"));
+}
+
+TESTE("Sessão: SOBREPOSICAO com referências que se cobrem não conta a parte comum duas vezes") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "LOTES", 256, doc::Polilinha{{{0, 0}, {100, 0}, {100, 50}, {0, 50}}, {0, 0, 0, 0}, true, 0}});
+  d.adicionar({0, "APP", 256, doc::Polilinha{{{50, -10}, {120, -10}, {120, 60}, {50, 60}}, {0, 0, 0, 0}, true, 0}});
+  d.adicionar({0, "RL", 256, doc::Polilinha{{{75, -10}, {130, -10}, {130, 60}, {75, 60}}, {0, 0, 0, 0}, true, 0}});
+  s.texto("SOBREPOSICAO");
+  s.ponto({30, 0});
+  s.texto("");
+  s.ponto({52, 55});
+  s.ponto({125, 20});
+  s.texto("");
+  VERIFICA(contem(s.consumirMensagens(), "\xC3\x81rea 1: 2.500,00 m\xC2\xB2 dentro (50,00%)"));
+}
