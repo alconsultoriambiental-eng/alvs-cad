@@ -384,3 +384,40 @@ TESTE("Sessão: DIVIDIR e MEDIR marcam pontos ao longo dos objetos selecionados"
   VERIFICA(contem(s.consumirMensagens(), "Use MEDIR"));
   VERIFICA(d.entidades().size() == 2);
 }
+
+TESTE("Sessão: AZDIST escreve azimute (ou rumo) e distância em cada lado reto, legível e paralelo") {
+  doc::Documento d;
+  Sessao s(d);
+  doc::Polilinha pl;
+  pl.v = {{0, 0}, {30, 40}, {0, 40}};  // lado 1: 50 m a 36°52'12"; lado 2: 30 m para oeste; fechamento: 40 m para o sul
+  pl.bulge = {0, 0, 0};
+  pl.fechada = true;
+  d.adicionar({0, "0", 256, pl});
+  s.selecionarTudo();
+  s.texto("AZDIST 1");
+  std::vector<const doc::Texto*> ts;
+  for (const auto& e : d.entidades())
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) { ts.push_back(t); VERIFICA(e.camada == "AZIMUTES DISTANCIAS"); }
+  VERIFICA(ts.size() == 6);
+  if (ts.size() == 6) {
+    VERIFICA(ts[0]->conteudo == "Az 36°52'12\"");
+    VERIFICA(ts[1]->conteudo == "50,00 m");
+    PERTO(ts[0]->rotacao, 53.130102354156, 1e-9);
+    VERIFICA(ts[2]->conteudo == "Az 270°00'00\"");
+    PERTO(ts[2]->rotacao, 0.0, 1e-9);  // para oeste, mas o texto fica de pé
+    VERIFICA(ts[4]->conteudo == "Az 180°00'00\"");
+    PERTO(ts[4]->rotacao, 90.0, 1e-9);
+    // Ângulo acima do lado, distância abaixo (lado 2 em y = 40, texto horizontal).
+    VERIFICA(ts[2]->p.y > 40 && ts[3]->p.y < 40);
+  }
+  s.texto("U");
+  s.selecionarTudo();
+  s.texto("AZDIST R");
+  bool rumo = false;
+  for (const auto& e : d.entidades())
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) rumo |= t->conteudo == "36°52'12\" NE";
+  VERIFICA(rumo);
+  s.consumirMensagens();
+  s.texto("AZDIST -2");
+  VERIFICA(contem(s.consumirMensagens(), "Use AZDIST"));
+}

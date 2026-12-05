@@ -98,6 +98,9 @@ class Sessao {
   /// DIVIDIR: em quantas partes; MEDIR: distância entre os pontos.
   int dividirPartes = 0;
   double medirDistancia = 0;
+  /// AZDIST: altura do texto (0 = automática) e rumo (NE/SE/SO/NO) em vez de azimute.
+  double azdistAltura = 0;
+  bool azdistRumo = false;
   /// TABELAPONTOS: altura do texto da tabela (0 = automática).
   double tabelaAltura = 0;
   /// GRADE: intervalo (0 = automático) e se desenha linhas inteiras em vez de cruzetas.
@@ -129,6 +132,7 @@ class Sessao {
   void unirSelecao();
   void explodirSelecao();
   void marcarAoLongo();
+  void rotularSegmentos();
   void hachurarSelecao();
   void gerarMemorial();
   bool ajustarSuperficie(const std::string& id, const std::vector<std::string>& args);
