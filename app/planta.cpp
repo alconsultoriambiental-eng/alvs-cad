@@ -281,6 +281,13 @@ void Planta::paintEvent(QPaintEvent*) {
       const double r = geo::distancia(pts[0], *cursor_) * escala_;
       g.drawEllipse(paraTela(pts[0]), r, r);
       g.drawLine(paraTela(pts[0]), paraTela(*cursor_));
+    } else if (const auto pl = sessao_.previaPolilinha(*cursor_)) {
+      // Polilinha: os trechos já marcados e o que vai até o cursor, com os arcos (opção A) curvos.
+      for (const auto& trecho : doc::tracado(*pl)) {
+        QPolygonF poli;
+        for (const auto& q : trecho) poli << paraTela(q);
+        g.drawPolyline(poli);
+      }
     } else {
       for (size_t i = 1; i < pts.size(); ++i)
         if (sessao_.comandoAtual() != "linha") g.drawLine(paraTela(pts[i - 1]), paraTela(pts[i]));
