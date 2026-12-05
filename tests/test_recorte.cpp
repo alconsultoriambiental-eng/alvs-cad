@@ -50,3 +50,42 @@ TESTE("Recorte: faixa fechada de linha (pontas redondas), de ponto (círculo) e 
   PERTO(geo::areaAneis(geo::faixaEmVolta(Aneis{quadrado(0, 0, 10)}, 1, true)), 140 + geo::PI, 1e-2);
   VERIFICA(geo::faixaEmVolta(Aneis{{{0, 0}, {1, 0}}}, 0).empty());
 }
+
+TESTE("Recorte: região fechada por linhas em volta de um ponto (contorno), com ilha e ponta solta") {
+  // Quadrado 10 × 10 feito de quatro linhas que se tocam pelas pontas.
+  geo::Aneis linhas{{{0, 0}, {10, 0}}, {{10, 0}, {10, 10}}, {{10, 10}, {0, 10}}, {{0, 10}, {0, 0}}};
+  auto r = geo::regiaoFechadaEm(linhas, {5, 5});
+  VERIFICA(r.size() == 1);
+  VERIFICA(r[0].size() == 4);
+  PERTO(geo::areaAssinada(r[0]), 100.0, 1e-9);  // vértices exatos, sentido anti-horário
+  // Fora do quadrado não há região.
+  VERIFICA(geo::regiaoFechadaEm(linhas, {20, 5}).empty());
+  // Ponta solta para dentro não muda o contorno.
+  linhas.push_back({{5, 0}, {5, 4}});
+  r = geo::regiaoFechadaEm(linhas, {2, 8});
+  VERIFICA(r.size() == 1);
+  PERTO(geo::area(r[0]), 100.0, 1e-3);
+  // Uma ilha (quadradinho 2 × 2) vira um anel horário.
+  linhas.push_back({{6, 6}, {8, 6}, {8, 8}, {6, 8}, {6, 6}});
+  r = geo::regiaoFechadaEm(linhas, {2, 8});
+  VERIFICA(r.size() == 2);
+  VERIFICA(geo::areaAssinada(r[1]) < 0);
+  PERTO(geo::areaAneis(r), 96.0, 1e-3);
+  // Clicando dentro da ilha, a região é a própria ilha.
+  r = geo::regiaoFechadaEm(linhas, {7, 7});
+  VERIFICA(r.size() == 1);
+  PERTO(geo::areaAneis(r), 4.0, 1e-9);
+  // Linhas que se cruzam (jogo da velha): a casa do meio sai com os cantos nos cruzamentos.
+  geo::Aneis velha{{{-1, 3}, {10, 3}}, {{-1, 6}, {10, 6}}, {{3, -1}, {3, 10}}, {{6, -1}, {6, 10}}};
+  r = geo::regiaoFechadaEm(velha, {4.5, 4.5});
+  VERIFICA(r.size() == 1);
+  PERTO(geo::areaAneis(r), 9.0, 1e-3);
+  // Abertura de 1 m: não fecha.
+  geo::Aneis aberto{{{0, 0}, {10, 0}, {10, 10}, {0, 10}, {0, 1}}};
+  VERIFICA(geo::regiaoFechadaEm(aberto, {5, 5}).empty());
+  // Coordenadas UTM grandes.
+  geo::Aneis utm{{{500000, 7500000}, {500030, 7500000}, {500030, 7500020}, {500000, 7500020}, {500000, 7500000}}};
+  r = geo::regiaoFechadaEm(utm, {500010, 7500010});
+  VERIFICA(r.size() == 1 && r[0].size() == 4);
+  PERTO(geo::areaAneis(r), 600.0, 1e-6);
+}

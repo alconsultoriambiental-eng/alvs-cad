@@ -220,6 +220,9 @@ jobs:
           # Operações com áreas: dois quadrados 10 x 10 que se cobrem viram um contorno só (UNIAO).
           "$APP" --executar "PL|0 0|10 0|10 10|0 10|F|PL|5 5|15 5|15 15|5 15|F|UNIAO|T|" --salvar uniao.alvs
           test "$(grep -c '^POLI' uniao.alvs)" = 1
+          # Contorno: o lote da direita, cercado por linhas soltas, vira uma polilinha fechada.
+          "$APP" --executar "L|0 0|40 0|40 25|0 25|0 0||L|20 0|20 25||CONTORNO|30 5|" --salvar contorno.alvs
+          test "$(grep -c '^POLI' contorno.alvs)" = 1
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

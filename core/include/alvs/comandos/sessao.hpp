@@ -149,6 +149,7 @@ class Sessao {
   void desenharFaixa();
   void desenharBuffer();
   void sobrepor();
+  void criarContorno(geo::Vec2 p);
   void operacaoAreas(const std::string& op);
   std::optional<doc::Id> contornoNoPonto(geo::Vec2 p, const std::vector<doc::Id>& evitar) const;
   std::string nomeDoContorno(const std::vector<geo::Vec2>& poli, geo::Vec2 centro, size_t n) const;

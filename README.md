@@ -44,6 +44,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     pontos, numa camada própria ("FAIXA 30,00 m"): APP de curso d'água e de nascente, faixa de domínio, servidão.
   - Buffer (BUFFER distância): área fechada em volta de linhas (pontas arredondadas), pontos e contornos, unindo o que se
     sobrepõe, com a área em m² e hectares (polígono da APP de rios e nascentes). Usa o Clipper (licença Boost).
+  - Contorno (CONTORNO): clique dentro de uma área cercada por linhas, arcos ou polilinhas e ele cria a polilinha
+    fechada dela (ilhas descontadas), com área e perímetro; serve para fechar lotes desenhados com linhas soltas.
   - Operações com áreas: UNIAO junta contornos fechados numa área só, INTERSECAO deixa só a parte comum e SUBTRAIR tira
     de uma área os contornos escolhidos (clique na borda ou dentro); o resultado fica na camada do primeiro contorno.
   - Sobreposição (SOBREPOSICAO): selecione os lotes, Enter, clique na referência (APP, reserva legal, faixa) e Enter;
