@@ -29,7 +29,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     retângulo (REC/RET) por dois cantos, também com @largura altura.
   - Círculo (C/CIRCLE) por centro e raio, ou pelas opções 2P (as duas pontas de um diâmetro) e 3P (três pontos).
   - Polilinha com arcos (PL, depois A): cada ponto faz um arco tangente ao trecho anterior (como o PLINE do
-    AutoCAD); L volta aos trechos retos. O trecho de fechamento é reto.
+    AutoCAD); L volta aos trechos retos. O trecho de fechamento é reto. Enquanto se desenha, a prévia já mostra o
+    arco até o cursor.
   - Arco (A/ARCO) por três pontos (início, ponto do arco, fim) ou, com a opção C, por centro, início e fim (sentido
     anti-horário), e polígono regular (POL/POLIGONO lados) inscrito,
     por centro e vértice ou raio digitado; com C, circunscrito (centro e meio de um lado), e com L, pelas duas

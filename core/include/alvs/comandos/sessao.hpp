@@ -121,6 +121,8 @@ class Sessao {
   /// GRADE: intervalo (0 = automático) e se desenha linhas inteiras em vez de cruzetas.
   double gradeIntervalo = 0;
   bool gradeLinhas = false;
+  /// Prévia da polilinha em desenho com o trecho até o cursor (curvo no modo arco); nullopt fora do PL.
+  std::optional<doc::Polilinha> previaPolilinha(geo::Vec2 cursor) const;
   /// Prévia da cota com o cursor na posição da linha de cota (depois das duas origens).
   std::vector<doc::Geometria> previaCota(geo::Vec2 cursor) const;
   /// Camada e cor dos objetos novos (comandos LA A nome e COR n).
@@ -166,6 +168,7 @@ class Sessao {
   void mudarAlturaTextos();
   void quebrarNasIntersecoes();
   std::vector<double> bulgesPolilinha() const;
+  std::optional<double> bulgeArcoAte(geo::Vec2 p) const;
   geo::Vec2 tangenteFinalPolilinha() const;
   /// ANGULOS: escreve o ângulo interno de cada vértice das polilinhas fechadas selecionadas.
   void rotularAngulosInternos();

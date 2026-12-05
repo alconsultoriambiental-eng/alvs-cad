@@ -1695,3 +1695,20 @@ TESTE("Sessão: PL com A desenha arcos tangentes (bulge) e L volta à linha; fec
   PERTO(q.bulge[1], -std::tan(geo::PI / 8), 1e-12);
   VERIFICA(q.bulge[2] == 0);
 }
+
+TESTE("Sessão: prévia da polilinha leva o trecho até o cursor, curvo no modo arco") {
+  doc::Documento d;
+  Sessao s(d);
+  VERIFICA(!s.previaPolilinha({1, 1}));
+  s.texto("PL");
+  s.texto("0 0");
+  s.texto("10 0");
+  auto p = s.previaPolilinha({10, 5});
+  VERIFICA(p && p->v.size() == 3 && p->bulge[1] == 0);
+  s.texto("A");
+  p = s.previaPolilinha({10, 20});
+  VERIFICA(p.has_value());
+  PERTO(p->bulge[1], 1.0, 1e-12);
+  VERIFICA(!s.previaPolilinha({10, 0}));  // cursor em cima do último ponto
+  s.cancelar();
+}

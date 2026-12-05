@@ -926,12 +926,9 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     if (atual_ == "polilinha" && !pts_.empty()) {
       double b = 0;
       if (plArco_) {
-        // Arco tangente ao trecho anterior (no primeiro trecho, tangente ao leste): o ângulo α entre a tangente
-        // e a corda dá o ângulo central 2α, e o bulge é tan(α/2).
-        const geo::Vec2 t = tangenteFinalPolilinha(), corda = p - pts_.back();
-        const double alfa = std::atan2(geo::vetorial(t, corda), geo::escalar(t, corda));
-        if (std::abs(alfa) > geo::PI - 1e-9) { escrever("O fim est\xC3\xA1 bem atr\xC3\xA1s da tangente: o arco n\xC3\xA3o fecha. Escolha outro ponto."); return; }
-        b = std::tan(alfa / 2);
+        const auto ba = bulgeArcoAte(p);
+        if (!ba) { escrever("O fim est\xC3\xA1 bem atr\xC3\xA1s da tangente: o arco n\xC3\xA3o fecha. Escolha outro ponto."); return; }
+        b = *ba;
       }
       plBulge_.resize(pts_.size(), 0.0);
       plBulge_.push_back(0.0);
@@ -1256,6 +1253,25 @@ std::vector<double> Sessao::bulgesPolilinha() const {
   b.resize(pts_.size(), 0.0);
   b.back() = 0;  // depois do último vértice não há trecho (na fechada, o de fechamento é reto)
   return b;
+}
+
+std::optional<double> Sessao::bulgeArcoAte(geo::Vec2 p) const {
+  // Arco tangente ao trecho anterior (no primeiro trecho, tangente ao leste): o ângulo α entre a tangente
+  // e a corda dá o ângulo central 2α, e o bulge é tan(α/2).
+  const geo::Vec2 t = tangenteFinalPolilinha(), corda = p - pts_.back();
+  const double alfa = std::atan2(geo::vetorial(t, corda), geo::escalar(t, corda));
+  if (std::abs(alfa) > geo::PI - 1e-9) return std::nullopt;
+  return std::tan(alfa / 2);
+}
+
+std::optional<doc::Polilinha> Sessao::previaPolilinha(geo::Vec2 cursor) const {
+  if (atual_ != "polilinha" || pts_.empty() || geo::quase(pts_.back(), cursor)) return std::nullopt;
+  doc::Polilinha pl{pts_, plBulge_, false, 0};
+  pl.bulge.resize(pts_.size(), 0.0);
+  pl.bulge.back() = plArco_ ? bulgeArcoAte(cursor).value_or(0) : 0;
+  pl.v.push_back(cursor);
+  pl.bulge.push_back(0);
+  return pl;
 }
 
 geo::Vec2 Sessao::tangenteFinalPolilinha() const {
