@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "alvs/documento/documento.hpp"
+#include "alvs/documento/aderencia.hpp"
 #include "alvs/documento/operacoes.hpp"
 #include "alvs/geodesia/utm.hpp"
 
@@ -56,6 +57,8 @@ class Sessao {
 
   bool orto = false;
   bool aderencia = true;
+  /// Quais aderências estão ligadas (comando OS com o nome do modo liga e desliga cada uma).
+  doc::ModosAderencia modos;
   /// Fuso UTM do desenho, quando ele é georreferenciado: o ID passa a mostrar latitude e longitude.
   std::optional<int> fuso;
   geodesia::Hemisferio hemisferio = geodesia::Hemisferio::Sul;

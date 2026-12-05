@@ -40,4 +40,11 @@ std::optional<Canto> concordarLinhas(const Linha& a, geo::Vec2 cliqueA, const Li
 /// Chanfro (CHAMFER) entre duas linhas: recua d1 na primeira e d2 na segunda a partir do vértice e liga os pontos.
 std::optional<Canto> chanfrarLinhas(const Linha& a, geo::Vec2 cliqueA, const Linha& b, geo::Vec2 cliqueB, double d1, double d2);
 
+// ------------------------------------------------------------------ geometria exata (base da aderência)
+
+/// Pontos em que os traçados de dois objetos se cruzam (curvas exatas, não amostradas).
+std::vector<geo::Vec2> intersecoes(const Geometria& a, const Geometria& b);
+/// Ponto do traçado do objeto mais próximo de p (linha, arco, círculo e polilinha; ponto e texto: o próprio ponto).
+std::optional<geo::Vec2> maisProximo(const Geometria& g, geo::Vec2 p);
+
 }  // namespace alvs::doc

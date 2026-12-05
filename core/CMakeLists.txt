@@ -13,6 +13,7 @@ add_library(alvs_core STATIC
   src/indice.cpp
   src/operacoes.cpp
   src/aparar.cpp
+  src/aderencia.cpp
   src/cores.cpp
   src/folha.cpp
   src/svg.cpp
