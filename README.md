@@ -30,7 +30,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Círculo (C/CIRCLE) por centro e raio, ou pelas opções 2P (as duas pontas de um diâmetro) e 3P (três pontos).
   - Arco (A/ARCO) por três pontos (início, ponto do arco, fim) ou, com a opção C, por centro, início e fim (sentido
     anti-horário), e polígono regular (POL/POLIGONO lados) inscrito,
-    por centro e vértice ou raio digitado.
+    por centro e vértice ou raio digitado; com C, circunscrito (centro e meio de um lado), e com L, pelas duas
+    pontas de um lado (o polígono fica à esquerda).
   - Elipse (EL/ELIPSE): centro, fim do primeiro eixo e o outro semieixo (digitado ou clicado); mostra área e perímetro.
   - Listar (LI/LIST): tipo, camada, medidas e atributos de cada objeto selecionado (polilinha com trechos curvos
     conta o arco, não a corda) e, com mais de um, o total: comprimentos e áreas somados.

@@ -264,6 +264,9 @@ jobs:
           "$APP" --executar "L|0 0|10 0||O|A|2|5 0|5 5|" --salvar oa.alvs
           test "$(grep -c '^LINHA' oa.alvs)" = 1
           grep -q "$(printf 'LINHA\t0\t256\t0\t2\t10\t2')" oa.alvs
+          # Polígono pelo lado: o quadrado de lado (0,0)-(10,0) fica para cima, com vértice em (10, 10).
+          "$APP" --executar "POL 4|L|0 0|10 0" --salvar pl.alvs
+          grep -q "$(printf '\t10\t10\t0\t')" pl.alvs
           # Círculo por dois pontos do diâmetro.
           "$APP" --executar "C|2P|0 0|10 0" --salvar c2p.alvs
           grep -q "$(printf 'CIRC\t0\t256\t5\t0\t5')" c2p.alvs
