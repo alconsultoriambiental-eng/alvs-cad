@@ -1433,3 +1433,27 @@ TESTE("Sessão: ALTURATEXTO muda só a altura dos textos selecionados; U desfaz"
   s.texto("U");
   VERIFICA(std::get<doc::Texto>(d.entidades()[1].g).altura == 1);
 }
+
+TESTE("Sessão: IV inclui e TV tira vértices da polilinha clicada, um por clique; U desfaz um por vez") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "0", 256, doc::Polilinha{{{0, 0}, {10, 0}, {10, 10}, {0, 10}}, {}, true, 0}});
+  s.tolerancia = 0.5;
+  s.texto("IV");
+  s.ponto({5, 0.2});
+  s.ponto({5, 9.9});
+  s.ponto({50, 50});
+  const auto m = s.consumirMensagens();
+  VERIFICA(contem(m, "a polilinha tem agora 6 v\xC3\xA9rtices e \xC3\xA1rea 100,000"));
+  VERIFICA(contem(m, "Nenhuma polilinha neste ponto."));
+  s.texto("");
+  VERIFICA(!s.emComando());
+  s.texto("TV");
+  s.ponto({10.1, 10});  // tira o canto (10,10): sobra um trapézio
+  VERIFICA(contem(s.consumirMensagens(), "a polilinha tem agora 5 v\xC3\xA9rtices e \xC3\xA1rea 75,000"));
+  s.texto("");
+  s.texto("U");
+  VERIFICA(std::get<doc::Polilinha>(d.entidades()[0].g).v.size() == 6);
+  s.texto("U");
+  VERIFICA(std::get<doc::Polilinha>(d.entidades()[0].g).v.size() == 5);
+}

@@ -34,6 +34,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     conta o arco, não a corda) e, com mais de um, o total: comprimentos e áreas somados.
   - Altura de texto (ALTURATEXTO altura, ou SCALETEXT): os textos selecionados passam à altura dada, sem sair do
     lugar e sem mudar a rotação; o que não é texto fica como estava.
+  - Incluir e tirar vértice (IV/INCLUIRVERTICE e TV/TIRARVERTICE): cada clique num trecho da polilinha inclui um
+    vértice ali, e cada clique num vértice o tira (o trecho que fica é reto); Enter conclui, U desfaz um por vez.
   - Matriz (AR/ARRAY): retangular (linhas, colunas e espaçamentos) e polar (centro, itens, ângulo).
   - Cotas (DLI/DIMLINEAR e DAL/DIMALIGNED) no estilo da NBR 10126: linhas de chamada afastadas, traços oblíquos e valor com vírgula decimal; DIMSCALE N ajusta à escala 1:N da folha e DIMDEC n às casas decimais.
   - Cota angular (DAN/DIMANGULAR): vértice, um ponto em cada lado e a posição do arco; cota o ângulo em que a posição está (até o replementar), em graus.

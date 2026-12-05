@@ -145,6 +145,8 @@ std::string Sessao::aviso() const {
   if (atual_ == "distancia") return n == 0 ? "Primeiro ponto:" : "Segundo ponto:";
   if (atual_ == "coordenada") return "Ponto:";
   if (atual_ == "contorno") return "Clique dentro da área fechada (Enter conclui):";
+  if (atual_ == "incluirvertice") return "Clique no trecho da polilinha onde entra o v\xC3\xA9rtice (Enter conclui):";
+  if (atual_ == "tirarvertice") return "Clique no v\xC3\xA9rtice a tirar (Enter conclui):";
   if (atual_ == "rotcoord") return n == 0 ? "Ponto a rotular (Enter conclui):" : "Posição do rótulo:";
   if (atual_ == "area") return n < 3 ? "Ponto do contorno:" : "Próximo ponto (Enter calcula):";
   return "Comando:";
@@ -1070,6 +1072,10 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   }
   if (atual_ == "contorno") {
     criarContorno(p);  // continua no comando: pode clicar em outra região
+    return;
+  }
+  if (atual_ == "incluirvertice" || atual_ == "tirarvertice") {
+    editarVertice(p, atual_ == "incluirvertice");  // continua no comando: pode clicar no próximo
     return;
   }
   if (atual_ == "coordenada") {
@@ -2082,6 +2088,46 @@ void Sessao::criarContorno(geo::Vec2 p) {
   escrever("Contorno com " + std::to_string(r[0].size()) + " v\xC3\xA9rtices: \xC3\xA1rea " + nf(geo::areaAneis(r), 2) + " m\xC2\xB2, per\xC3\xADmetro " +
            nf(perimetro, 2) + " m" +
            (r.size() > 1 ? " (" + std::to_string(r.size() - 1) + (r.size() == 2 ? " ilha descontada)." : " ilhas descontadas).") : "."));
+}
+
+void Sessao::editarVertice(geo::Vec2 p, bool incluir) {
+  // Polilinha editável mais perto do clique (dentro da tolerância); para tirar, o vértice mais perto.
+  geo::Caixa busca;
+  busca.incluir(p - geo::Vec2{tolerancia, tolerancia});
+  busca.incluir(p + geo::Vec2{tolerancia, tolerancia});
+  std::optional<doc::Id> alvo;
+  size_t indice = 0;
+  double dMelhor = tolerancia;
+  doc_.naRegiao(busca, [&](const doc::Entidade& e) {
+    const auto* pl = std::get_if<doc::Polilinha>(&e.g);
+    if (!pl || !editavel(e)) return;
+    if (incluir) {
+      const double d = doc::distancia(p, e.g);
+      if (d <= dMelhor) { dMelhor = d; alvo = e.id; }
+      return;
+    }
+    for (size_t i = 0; i < pl->v.size(); ++i) {
+      const double d = geo::distancia(p, pl->v[i]);
+      if (d <= dMelhor) { dMelhor = d; alvo = e.id; indice = i; }
+    }
+  });
+  if (!alvo) {
+    escrever(incluir ? "Nenhuma polilinha neste ponto." : "Nenhum v\xC3\xA9rtice de polilinha neste ponto.");
+    return;
+  }
+  const auto& pl = std::get<doc::Polilinha>(doc_.procurar(*alvo)->g);
+  const auto novo = incluir ? doc::incluirVertice(pl, p) : doc::tirarVertice(pl, indice);
+  if (!novo) {
+    escrever(incluir ? "Aqui n\xC3\xA3o d\xC3\xA1: o trecho \xC3\xA9 curvo ou o ponto cai num v\xC3\xA9rtice que j\xC3\xA1 existe."
+                     : (pl.fechada ? "A polilinha fechada precisa de pelo menos 3 v\xC3\xA9rtices." : "A polilinha precisa de pelo menos 2 v\xC3\xA9rtices."));
+    return;
+  }
+  doc_.iniciar(incluir ? "Incluir v\xC3\xA9rtice" : "Tirar v\xC3\xA9rtice");
+  doc_.substituir(*alvo, *novo);
+  doc_.confirmar();
+  escrever(std::string(incluir ? "V\xC3\xA9rtice inclu\xC3\xAD""do" : "V\xC3\xA9rtice tirado") + ": a polilinha tem agora " +
+           std::to_string(novo->v.size()) + " v\xC3\xA9rtices" +
+           (novo->fechada ? " e \xC3\xA1rea " + nf(std::abs(doc::areaDe(*novo)), 3) : "") + ".");
 }
 
 void Sessao::mudarAlturaTextos() {
