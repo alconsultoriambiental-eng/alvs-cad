@@ -313,6 +313,9 @@ jobs:
           # TIN a partir de duas curvas de nível com cota: 4 vértices viram 2 triângulos, 5 arestas.
           "$APP" --executar "PL|0 0|20 0||ELEVACAO 100|U||PL|0 10|20 10||ELEVACAO 110|U||TIN|T|" --salvar tinc.alvs
           test "$(grep -c '^LINHA	TIN' tinc.alvs)" = 5
+          # Círculo tangente a duas linhas em L com raio 3 (C TTR): centro em (3, 3).
+          "$APP" --executar "L|0 0|20 0||L|0 0|0 20||C|TTR|10 0|0 10|3" --salvar ttr.alvs
+          grep -q "$(printf 'CIRC\t0\t256\t3\t3\t3')" ttr.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

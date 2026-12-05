@@ -118,6 +118,9 @@ std::string Sessao::aviso() const {
   if (atual_ == "polilinha" && plArco_ && n > 0) return std::string("Fim do arco (tangente ao trecho anterior) ou [L = linha") + (n >= 2 ? ", Fechar" : "") + "] (Enter conclui):";
   if (atual_ == "polilinha") return n == 0 ? "Primeiro ponto:" : (n >= 2 ? "Próximo ponto ou [A = arco, Fechar] (Enter conclui):" : "Próximo ponto ou [A = arco]:");
   if (atual_ == "circulo" && circuloModo_ == 2) return n == 0 ? "Primeira ponta do di\xC3\xA2metro:" : "Segunda ponta do di\xC3\xA2metro:";
+  if (atual_ == "circulo" && circuloModo_ == 4)
+    return tangentes_.empty() ? "Primeiro objeto tangente (linha, c\xC3\xADrculo ou arco):"
+         : tangentes_.size() == 1 ? "Segundo objeto tangente:" : "Raio do c\xC3\xADrculo:";
   if (atual_ == "circulo" && circuloModo_ == 3) return n == 0 ? "Primeiro ponto do c\xC3\xADrculo:" : n == 1 ? "Segundo ponto:" : "Terceiro ponto:";
   if (atual_ == "circulo") return n == 0 ? "Centro ou [2P = dois pontos do di\xC3\xA2metro, 3P = tr\xC3\xAAs pontos]:" : "Raio (número ou ponto):";
   if (atual_ == "arco" && arcoCentro_) return n == 0 ? "Centro do arco:" : (n == 1 ? "In\xC3\xAD""cio do arco (d\xC3\xA1 o raio):" : "Fim do arco (sentido anti-hor\xC3\xA1rio; s\xC3\xB3 a dire\xC3\xA7\xC3\xA3o conta):");
@@ -169,7 +172,7 @@ std::string Sessao::aviso() const {
 bool Sessao::mostraElastico() const {
   if (pts_.empty()) return false;
   if (ehEdicao(atual_)) return etapa_ == Etapa::Pontos;
-  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || atual_ == "circulo" || atual_ == "retangulo" || atual_ == "nuvem" || atual_ == "arco" || atual_ == "poligono" || atual_ == "elipse" || atual_ == "rotcoord" || (atual_ == "cotaangular" && pts_.size() < 3) ||
+  return atual_ == "linha" || atual_ == "polilinha" || atual_ == "distancia" || atual_ == "area" || (atual_ == "circulo" && circuloModo_ != 4) || atual_ == "retangulo" || atual_ == "nuvem" || atual_ == "arco" || atual_ == "poligono" || atual_ == "elipse" || atual_ == "rotcoord" || (atual_ == "cotaangular" && pts_.size() < 3) ||
          atual_ == "esticar" || (atual_ == "chamada" && pts_.size() == 1) || (atual_ == "estirar" && pts_.size() != 2) || ((atual_ == "cotalinear" || atual_ == "cotaalinhada") && pts_.size() == 1);
 }
 
@@ -206,6 +209,7 @@ void Sessao::encerrar() {
   copiaEdicao_ = false;
   arcoCentro_ = false;
   circuloModo_ = 0;
+  tangentes_.clear();
   poligonoModo_ = 0;
   plArco_ = false;
   plBulge_.clear();
@@ -541,8 +545,22 @@ void Sessao::texto(const std::string& entrada) {
       return;
     }
   }
-  if (atual_ == "circulo" && pts_.empty() && (opc == "2P" || opc == "3P")) {
-    circuloModo_ = opc == "2P" ? 2 : 3;
+  if (atual_ == "circulo" && pts_.empty() && tangentes_.empty() && (opc == "2P" || opc == "3P" || opc == "TTR" || opc == "T")) {
+    circuloModo_ = opc == "2P" ? 2 : opc == "3P" ? 3 : 4;
+    return;
+  }
+  if (atual_ == "circulo" && circuloModo_ == 4 && tangentes_.size() == 2) {
+    const double r = numeroDigitado(s);
+    if (!(r > 0)) { escrever("Digite o raio (maior que zero)."); return; }
+    const auto c = centroTTR(r);
+    if (!c) { escrever("N\xC3\xA3o h\xC3\xA1 c\xC3\xADrculo com esse raio tangente aos dois objetos: tente outro raio."); return; }
+    doc::Entidade e = novaEntidade();
+    e.g = doc::Circulo{*c, r};
+    doc_.iniciar("C\xC3\xADrculo");
+    ultimaCriada_ = doc_.adicionar(e);
+    doc_.confirmar();
+    escrever("C\xC3\xADrculo tangente de centro " + nf(c->x, 3) + " " + nf(c->y, 3) + " e raio " + nf(r, 3) + ".");
+    encerrar();
     return;
   }
   if (atual_ == "circulo" && circuloModo_ == 0 && pts_.size() == 1 && s.find_first_of(" ;") == std::string::npos) {
@@ -1223,6 +1241,20 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     escrever("Retângulo de " + nf(std::abs(p.x - a.x), 3) + " × " + nf(std::abs(p.y - a.y), 3) + ", área " +
              nf(std::abs((p.x - a.x) * (p.y - a.y)), 3) + ".");
     encerrar();
+    return;
+  }
+  if (atual_ == "circulo" && circuloModo_ == 4) {
+    if (tangentes_.size() == 2) { escrever("Digite o raio do c\xC3\xADrculo."); return; }
+    const auto id = objetoEm(p);
+    const auto* e = id ? doc_.procurar(*id) : nullptr;
+    if (const auto* l = e ? std::get_if<doc::Linha>(&e->g) : nullptr; l && !geo::quase(l->a, l->b))
+      tangentes_.push_back({p, geo::Reta::porDoisPontos(l->a, l->b)});
+    else if (const auto* c = e ? std::get_if<doc::Circulo>(&e->g) : nullptr)
+      tangentes_.push_back({p, geo::Circulo{c->c, c->r}});
+    else if (const auto* a = e ? std::get_if<doc::Arco>(&e->g) : nullptr)
+      tangentes_.push_back({p, geo::Circulo{a->c, a->r}});
+    else
+      escrever("A\xC3\xAD n\xC3\xA3o h\xC3\xA1 linha, c\xC3\xADrculo nem arco: clique em cima de um.");
     return;
   }
   if (atual_ == "circulo" && circuloModo_ != 0) {
@@ -3022,6 +3054,54 @@ void Sessao::inverterSelecao() {
   else escrever(std::to_string(n) + (n == 1 ? " objeto invertido" : " objetos invertidos") + ": o fim agora é o início.");
   selecao_.clear();
   encerrar();
+}
+
+std::optional<geo::Vec2> Sessao::centroTTR(double r) const {
+  // O centro fica a r de cada objeto: numa das paralelas a ±r da reta, ou num dos círculos concêntricos de raio R ± r.
+  // Cruzando os lugares dos dois objetos, saem os candidatos; vale o que tem os pontos de tangência mais perto dos cliques.
+  if (tangentes_.size() != 2) return std::nullopt;
+  using Lugar = std::variant<geo::Reta, geo::Circulo>;
+  auto lugares = [&](const std::variant<geo::Reta, geo::Circulo>& o) {
+    std::vector<Lugar> v;
+    if (const auto* reta = std::get_if<geo::Reta>(&o)) {
+      const geo::Vec2 n = geo::perpendicular(reta->d) * (r / geo::norma(reta->d));
+      v.push_back(geo::Reta{reta->p + n, reta->d});
+      v.push_back(geo::Reta{reta->p - n, reta->d});
+    } else {
+      const auto& c = std::get<geo::Circulo>(o);
+      v.push_back(geo::Circulo{c.c, c.r + r});
+      if (std::abs(c.r - r) > 1e-12) v.push_back(geo::Circulo{c.c, std::abs(c.r - r)});
+    }
+    return v;
+  };
+  auto cruzar = [](const Lugar& a, const Lugar& b) -> std::vector<geo::Vec2> {
+    if (const auto* ra = std::get_if<geo::Reta>(&a)) {
+      if (const auto* rb = std::get_if<geo::Reta>(&b)) {
+        const auto x = geo::intersecao(*ra, *rb);
+        return x ? std::vector<geo::Vec2>{*x} : std::vector<geo::Vec2>{};
+      }
+      return geo::intersecao(*ra, std::get<geo::Circulo>(b));
+    }
+    if (const auto* rb = std::get_if<geo::Reta>(&b)) return geo::intersecao(*rb, std::get<geo::Circulo>(a));
+    return geo::intersecao(std::get<geo::Circulo>(a), std::get<geo::Circulo>(b));
+  };
+  auto tangencia = [&](geo::Vec2 centro, const std::variant<geo::Reta, geo::Circulo>& o) {
+    if (const auto* reta = std::get_if<geo::Reta>(&o)) return geo::projetar(centro, *reta);
+    const auto& c = std::get<geo::Circulo>(o);
+    const geo::Vec2 u = centro - c.c;
+    const double n = geo::norma(u);
+    return n > 1e-12 ? c.c + u * (c.r / n) : c.c + geo::Vec2{c.r, 0};
+  };
+  std::optional<geo::Vec2> melhor;
+  double menor = std::numeric_limits<double>::infinity();
+  for (const auto& a : lugares(tangentes_[0].second))
+    for (const auto& b : lugares(tangentes_[1].second))
+      for (const auto& c : cruzar(a, b)) {
+        const double d = geo::distancia(tangencia(c, tangentes_[0].second), tangentes_[0].first) +
+                         geo::distancia(tangencia(c, tangentes_[1].second), tangentes_[1].first);
+        if (d < menor) { menor = d; melhor = c; }
+      }
+  return melhor;
 }
 
 void Sessao::rotularAreas() {
