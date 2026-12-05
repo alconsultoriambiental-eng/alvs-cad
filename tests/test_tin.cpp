@@ -503,3 +503,55 @@ TESTE("GRADE: moldura arredondada ao intervalo, rótulos E/N, cruzetas ou linhas
   VERIFICA(uso);
   VERIFICA(d.entidades().size() == antes);
 }
+
+TESTE("Declividade: gradiente exato do plano e áreas por classe somam a área da TIN") {
+  // Plano z = 0,05 x + 0,12 y → declividade 13% em todos os triângulos.
+  std::vector<geo::Vec2> p;
+  std::vector<double> z;
+  for (int i = 0; i <= 4; ++i)
+    for (int j = 0; j <= 4; ++j) { p.push_back({i * 10.0, j * 10.0 + 0.01 * i}); z.push_back(0.05 * p.back().x + 0.12 * p.back().y); }
+  const auto tin = superficie::triangular(p, z);
+  for (double d : superficie::declividades(tin)) PERTO(d, 13.0, 1e-9);
+  const auto c = superficie::classificarDeclividade(tin);
+  VERIFICA(c.size() == 6);
+  if (c.size() == 6) {
+    VERIFICA(c[2].triangulos.size() == tin.t.size());  // 8–20%: ondulado
+    PERTO(c[2].area, 1600.0, 1e-6);
+    PERTO(c[2].de, 8.0, 0);
+    VERIFICA(std::isinf(c[5].ate));
+  }
+  // Telhado: metade a 2%, metade a 150% (acima de 45°).
+  std::vector<geo::Vec2> q{{0, 0}, {10, 0}, {0, 10}, {10, 10}, {20, 0}, {20, 10}};
+  std::vector<double> zq{0, 0.2, 0, 0.2, 15.2, 15.2};
+  const auto telhado = superficie::triangular(q, zq);
+  const auto ct = superficie::classificarDeclividade(telhado, {3, 100});
+  VERIFICA(ct.size() == 3);
+  if (ct.size() == 3) {
+    PERTO(ct[0].area, 100.0, 1e-9);
+    PERTO(ct[1].area, 0.0, 0);
+    PERTO(ct[2].area, 100.0, 1e-9);
+  }
+}
+
+TESTE("DECLIVIDADE pela linha de comando: triângulos nas camadas das classes, áreas e APP; U desfaz") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  levantamento::inserirPontos(d, {{"1", 0, 0, 0, ""}, {"2", 10, 0, 0.2, ""}, {"3", 0, 10, 0, ""}, {"4", 10, 10, 0.2, ""},
+                                  {"5", 20, 0, 15.2, ""}, {"6", 20, 10, 15.2, ""}});
+  const size_t antes = d.entidades().size();
+  s.selecionarTudo();
+  s.texto("DECLIVIDADE");
+  size_t plano = 0, escarpado = 0;
+  for (const auto& e : d.entidades()) {
+    plano += e.camada == "DECLIVIDADE 0-3% plano";
+    escarpado += e.camada == "DECLIVIDADE 75%+ escarpado";
+  }
+  VERIFICA(plano == 2);
+  VERIFICA(escarpado == 2);
+  VERIFICA(d.entidades().size() == antes + 4);
+  bool app = false;
+  for (const auto& m : s.consumirMensagens()) app |= m.find("Código Florestal: 0,0100 ha") != std::string::npos;
+  VERIFICA(app);
+  s.texto("U");
+  VERIFICA(d.entidades().size() == antes);
+}

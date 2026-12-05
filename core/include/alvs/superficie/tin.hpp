@@ -73,4 +73,17 @@ struct SecaoTransversal {
 std::vector<SecaoTransversal> secoesTransversais(const Tin& tin, const std::vector<geo::Vec2>& eixo, double intervalo,
                                                  double meiaLargura);
 
+/// Declividade de cada triângulo da TIN, em % (100 × módulo do gradiente do plano do triângulo).
+std::vector<double> declividades(const Tin& tin);
+
+struct ClasseDeclividade {
+  double de = 0, ate = 0;  ///< faixa em %, [de, ate); a última vai ao infinito
+  double area = 0;         ///< área em planta, m²
+  std::vector<int> triangulos;
+};
+
+/// Agrupa os triângulos por faixa de declividade. `limites` crescentes, em %; o padrão são as classes de relevo
+/// da Embrapa: 0–3 plano, 3–8 suave ondulado, 8–20 ondulado, 20–45 forte ondulado, 45–75 montanhoso, > 75 escarpado.
+std::vector<ClasseDeclividade> classificarDeclividade(const Tin& tin, const std::vector<double>& limites = {3, 8, 20, 45, 75});
+
 }  // namespace alvs::superficie

@@ -420,7 +420,7 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     }
     if (args.size() == 1) rotulosAltura = numeroDigitado(args[0]);
   }
-  if ((id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes") && !ajustarSuperficie(id, args)) return;
+  if ((id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade") && !ajustarSuperficie(id, args)) return;
   if (ehEdicao(id)) {
     atual_ = id;
     filtrarSelecao();
@@ -572,7 +572,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "rotulos" || id == "tabelapontos" || id == "grade";
+         id == "matriz" || id == "unir" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -646,7 +646,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "rotulos") { rotularPontos(); return; }
   if (atual_ == "tabelapontos") { tabelaPontos(); return; }
   if (atual_ == "grade") { gradeCoordenadas(); return; }
-  if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume" || atual_ == "perfil" || atual_ == "secoes") { gerarSuperficie(); return; }
+  if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume" || atual_ == "perfil" || atual_ == "secoes" || atual_ == "declividade") { gerarSuperficie(); return; }
   if (atual_ == "matriz") {
     etapa_ = Etapa::Matriz;
     matriz_.passo = 0;
@@ -1468,6 +1468,14 @@ void Sessao::rotularPontos() {
 bool Sessao::ajustarSuperficie(const std::string& id, const std::vector<std::string>& args) {
   // TIN [aresta máxima] · CURVAS [intervalo] [mestra a cada] [aresta máxima] · VOLUME [cota] [aresta máxima]
   std::vector<double> v;
+  if (id == "declividade") {
+    for (size_t i = 0; i < args.size(); ++i) {
+      const double d = numeroDigitado(args[i]);
+      if (!std::isfinite(d) || d < 0 || i > 0) { escrever("Use DECLIVIDADE [aresta máxima] (0 = sem limite)."); return false; }
+      tinArestaMaxima = d;
+    }
+    return true;
+  }
   if (id == "secoes") {
     double* alvo[] = {&secoesMeiaLargura, &secoesIntervalo, &secoesExagero, &tinArestaMaxima};
     for (size_t i = 0; i < args.size(); ++i) {
@@ -1557,6 +1565,49 @@ void Sessao::gerarSuperficie() {
   const auto tin = superficie::triangular(p, z, tinArestaMaxima);
   if (tin.t.empty()) { escrever("Não deu para formar triângulos: os pontos estão alinhados ou a aresta máxima é pequena demais."); encerrar(); return; }
   const std::string limite = tinArestaMaxima > 0 ? " (aresta máxima " + nf(tinArestaMaxima, 2) + ")" : "";
+  if (atual_ == "declividade") {
+    // Classes de relevo da Embrapa; a cor vai na camada, para ligar e desligar cada classe.
+    static const char* nomes[] = {"0-3% plano", "3-8% suave ondulado", "8-20% ondulado", "20-45% forte ondulado",
+                                  "45-75% montanhoso", "75%+ escarpado"};
+    static const int cores[] = {3, 4, 2, 30, 1, 6};
+    const auto classes = superficie::classificarDeclividade(tin);
+    double total = 0;
+    for (const auto& c : classes) total += c.area;
+    doc_.iniciar("Declividade");
+    for (size_t i = 0; i < classes.size(); ++i) {
+      if (classes[i].triangulos.empty()) continue;
+      const std::string camada = std::string("DECLIVIDADE ") + nomes[i];
+      if (!doc_.camada(camada)) doc_.definirCamada(doc::Camada{camada, cores[i]});
+      for (int k : classes[i].triangulos) {
+        const auto& t = tin.t[size_t(k)];
+        doc::Polilinha pl;
+        pl.v = {tin.p[size_t(t[0])], tin.p[size_t(t[1])], tin.p[size_t(t[2])]};
+        pl.bulge.assign(3, 0.0);
+        pl.fechada = true;
+        doc::Entidade e;
+        e.camada = camada;
+        e.g = std::move(pl);
+        ultimaCriada_ = doc_.adicionar(std::move(e));
+      }
+    }
+    doc_.confirmar();
+    escrever("Declividade de " + std::to_string(tin.t.size()) + " triângulos (" + nf(total / 10000, 4) + " ha" + limite +
+             "), por classe de relevo da Embrapa, nas camadas DECLIVIDADE:");
+    for (size_t i = 0; i < classes.size(); ++i)
+      escrever(std::string("  ") + nomes[i] + ": " + nf(classes[i].area / 10000, 4) + " ha (" +
+               nf(total > 0 ? 100 * classes[i].area / total : 0, 1) + "%)");
+    // Código Florestal (Lei 12.651/2012, art. 4º, V): encostas com mais de 45° (100%) são APP.
+    double app = 0;
+    const auto d = superficie::declividades(tin);
+    for (size_t k = 0; k < d.size(); ++k)
+      if (d[k] > 100) {
+        const auto& t = tin.t[k];
+        app += std::abs(geo::vetorial(tin.p[size_t(t[1])] - tin.p[size_t(t[0])], tin.p[size_t(t[2])] - tin.p[size_t(t[0])])) / 2;
+      }
+    escrever("Acima de 45° (100%), APP de encosta pelo Código Florestal: " + nf(app / 10000, 4) + " ha.");
+    encerrar();
+    return;
+  }
   if (atual_ == "tin") {
     const auto as = superficie::arestas(tin);
     doc_.iniciar("TIN");

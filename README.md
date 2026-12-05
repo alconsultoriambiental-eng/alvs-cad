@@ -42,6 +42,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     pela TIN com grade de cotas, estacas de 20 m e exagero vertical (padrão 10×), nas camadas PERFIL.
   - Seções transversais (SECOES meia-largura intervalo exagero): perpendiculares ao eixo a cada intervalo e no fim,
     marcadas em planta e desenhadas em quadros à direita do desenho, com a cota do eixo em cada estaca.
+  - Mapa de declividade (DECLIVIDADE aresta-máxima): triângulos da TIN nas camadas das classes de relevo da Embrapa
+    (0-3, 3-8, 8-20, 20-45, 45-75, 75%+), com a área de cada classe e a área acima de 45° (APP de encosta).
   - Rótulos de pontos (ROTULOS altura): número, cota e descrição ao lado de cada ponto selecionado, nas camadas
     PONTOS NUMERO, PONTOS COTA e PONTOS DESCRICAO (desligue uma para esconder aquele rótulo).
   - Tabela de pontos (TABELAPONTOS altura): quadro com número, E, N, cota e descrição dos pontos selecionados,

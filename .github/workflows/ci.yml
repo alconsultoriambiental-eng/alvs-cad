@@ -137,6 +137,9 @@ jobs:
           # Grade de coordenadas.
           "$APP" --importar tests/dados/terreno.csv --executar "GRADE 50|T|" --salvar grade.alvs
           grep -q 'GRADE COORDENADAS' grade.alvs
+          # Mapa de declividade.
+          "$APP" --importar tests/dados/terreno.csv --executar "DECLIVIDADE|T|" --salvar declividade.alvs
+          grep -q 'DECLIVIDADE 8-20% ondulado' declividade.alvs
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg
