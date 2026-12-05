@@ -16,7 +16,7 @@
 namespace alvs::cmd {
 
 /// Pedidos que só a interface sabe atender (diálogos de arquivo, enquadramento da vista).
-enum class Pedido { ZoomExtensao, ZoomMais, ZoomMenos, Abrir, Salvar, SalvarComo, Exportar, InserirImagem, Importar, ExportarGis };
+enum class Pedido { ZoomExtensao, ZoomMais, ZoomMenos, Abrir, Salvar, SalvarComo, Exportar, InserirImagem, Importar, ExportarGis, Aprender };
 
 class Sessao {
  public:
@@ -62,6 +62,8 @@ class Sessao {
   /// Fuso UTM do desenho, quando ele é georreferenciado: o ID passa a mostrar latitude e longitude.
   std::optional<int> fuso;
   geodesia::Hemisferio hemisferio = geodesia::Hemisferio::Sul;
+  /// Lição pedida no comando APRENDER (1 = primeira); 0 = a interface escolhe.
+  int licaoPedida = 0;
 
   /// Mensagens novas para o histórico (a interface as consome).
   std::vector<std::string> consumirMensagens();

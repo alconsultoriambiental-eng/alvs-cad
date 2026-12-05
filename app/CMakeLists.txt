@@ -12,6 +12,8 @@ qt_add_executable(alvs_cad
   dialogo_exportar.hpp
   imagens.cpp
   imagens.hpp
+  aprender.cpp
+  aprender.hpp
 )
 
 target_link_libraries(alvs_cad PRIVATE alvs_core Qt6::Widgets)

@@ -54,6 +54,11 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   georreferência, fuso UTM), em texto legível, com números gravados sem perda e gravação atômica
   (Salvar = Ctrl+S, Salvar como = Ctrl+Shift+S).
 
+- **Modo de aprendizado** (F1 ou APRENDER): 8 lições com teoria e prática, conferidas no próprio desenho
+  (o passo avança sozinho quando a tarefa está feita): linha de comando e coordenadas, mediatriz e bissetriz
+  com régua e compasso, concordância, azimute e rumo, UTM e fuso, escala e folhas da NBR 10068, e o ponto na
+  épura de Monge.
+
 ## Desempenho medido (Portão 1)
 
 `alvs_bench 1000000` gera um desenho de 1 milhão de entidades, grava e lê o DXF (187 MB):

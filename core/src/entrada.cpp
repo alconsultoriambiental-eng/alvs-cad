@@ -83,6 +83,7 @@ const std::vector<Comando>& comandos() {
       {"fuso", {"FUSO", "ZONA", "UTM"}, "Ver ou definir o fuso UTM do desenho (ex.: FUSO 23S)"},
       {"aderir", {"OS", "OSNAP", "ADERIR"}, "Ligar ou desligar a aderência (F3); OS PER, OS TAN, OS PRO... liga ou desliga cada modo"},
       {"orto", {"ORTHO", "ORTO"}, "Ligar ou desligar o modo ortogonal (F8)"},
+      {"aprender", {"APRENDER", "LICOES", "TUTORIAL"}, "Abrir as lições: uso do programa, desenho geométrico, topografia e mais (F1)"},
       {"ajuda", {"?", "HELP", "AJUDA"}, "Mostrar a lista de comandos"},
   };
   return tabela;
