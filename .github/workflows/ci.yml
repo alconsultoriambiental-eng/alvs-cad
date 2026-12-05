@@ -208,6 +208,9 @@ jobs:
           # Estaqueamento de um eixo de 105 m: a última estaca é 5 + 5,00.
           "$APP" --executar "PL|0 0|50 0|50 55||ESTACAS|T|" --salvar estacas.alvs
           grep -q '5 + 5,00' estacas.alvs
+          # Faixa de 30 m dos dois lados de um rio.
+          "$APP" --executar "PL|0 0|100 0|200 50||FAIXA 30|T|" --salvar faixa.alvs
+          test "$(grep -c '^POLI	FAIXA 30,00 m' faixa.alvs)" = 2
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

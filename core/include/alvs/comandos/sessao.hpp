@@ -102,6 +102,8 @@ class Sessao {
   double medirDistancia = 0;
   /// ESTACAS: distância entre estacas (20 m é o padrão das obras de estrada).
   double estacasIntervalo = 20;
+  /// FAIXA: distância para cada lado.
+  double faixaDistancia = 0;
   /// AZDIST: altura do texto (0 = automática) e rumo (NE/SE/SO/NO) em vez de azimute.
   double azdistAltura = 0;
   bool azdistRumo = false;
@@ -144,6 +146,7 @@ class Sessao {
   void rotularAreas();
   void quadroAreas();
   void estaquear();
+  void desenharFaixa();
   /// Tabela com título, cabeçalho e linhas; canto superior esquerdo em `o`, texto de altura `h`.
   void desenharTabela(const std::string& titulo, const std::string& camada, const std::vector<std::string>& cab,
                       const std::vector<std::vector<std::string>>& linhas, double h, geo::Vec2 o);
