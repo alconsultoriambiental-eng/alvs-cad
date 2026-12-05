@@ -114,7 +114,9 @@ std::string Sessao::aviso() const {
   }
   if (atual_ == "linha") return n == 0 ? "Primeiro ponto:" : (n >= 3 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto (Enter conclui):");
   if (atual_ == "polilinha") return n == 0 ? "Primeiro ponto:" : (n >= 2 ? "Próximo ponto ou [Fechar] (Enter conclui):" : "Próximo ponto:");
-  if (atual_ == "circulo") return n == 0 ? "Centro:" : "Raio (número ou ponto):";
+  if (atual_ == "circulo" && circuloModo_ == 2) return n == 0 ? "Primeira ponta do di\xC3\xA2metro:" : "Segunda ponta do di\xC3\xA2metro:";
+  if (atual_ == "circulo" && circuloModo_ == 3) return n == 0 ? "Primeiro ponto do c\xC3\xADrculo:" : n == 1 ? "Segundo ponto:" : "Terceiro ponto:";
+  if (atual_ == "circulo") return n == 0 ? "Centro ou [2P = dois pontos do di\xC3\xA2metro, 3P = tr\xC3\xAAs pontos]:" : "Raio (número ou ponto):";
   if (atual_ == "arco" && arcoCentro_) return n == 0 ? "Centro do arco:" : (n == 1 ? "In\xC3\xAD""cio do arco (d\xC3\xA1 o raio):" : "Fim do arco (sentido anti-hor\xC3\xA1rio; s\xC3\xB3 a dire\xC3\xA7\xC3\xA3o conta):");
   if (atual_ == "arco") return n == 0 ? "Início do arco ou [C = centro, início e fim]:" : (n == 1 ? "Ponto do arco:" : "Fim do arco:");
   if (atual_ == "elipse") return n == 0 ? "Centro da elipse:" : (n == 1 ? "Fim do primeiro eixo:" : "Outro semieixo (número ou ponto):");
@@ -194,6 +196,7 @@ void Sessao::encerrar() {
   escalaRef_ = 0;
   copiaEdicao_ = false;
   arcoCentro_ = false;
+  circuloModo_ = 0;
 }
 
 void Sessao::texto(const std::string& entrada) {
@@ -483,7 +486,11 @@ void Sessao::texto(const std::string& entrada) {
       return;
     }
   }
-  if (atual_ == "circulo" && pts_.size() == 1 && s.find_first_of(" ;") == std::string::npos) {
+  if (atual_ == "circulo" && pts_.empty() && (opc == "2P" || opc == "3P")) {
+    circuloModo_ = opc == "2P" ? 2 : 3;
+    return;
+  }
+  if (atual_ == "circulo" && circuloModo_ == 0 && pts_.size() == 1 && s.find_first_of(" ;") == std::string::npos) {
     const double r = numeroDigitado(s);
     if (std::isfinite(r)) {
       if (!(r > 0)) { escrever("O raio precisa ser maior que zero."); return; }
@@ -1081,6 +1088,29 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     doc_.confirmar();
     escrever("Retângulo de " + nf(std::abs(p.x - a.x), 3) + " × " + nf(std::abs(p.y - a.y), 3) + ", área " +
              nf(std::abs((p.x - a.x) * (p.y - a.y)), 3) + ".");
+    encerrar();
+    return;
+  }
+  if (atual_ == "circulo" && circuloModo_ != 0) {
+    if (!pts_.empty() && geo::quase(pts_.back(), p)) { escrever("O ponto coincide com o anterior."); return; }
+    if (pts_.size() + 1 < size_t(circuloModo_)) { pts_.push_back(p); return; }
+    geo::Vec2 c;
+    double r;
+    if (circuloModo_ == 2) {
+      c = (pts_[0] + p) * 0.5;
+      r = geo::distancia(pts_[0], p) / 2;
+    } else {
+      const auto k = geo::circuloPor3Pontos(pts_[0], pts_[1], p);
+      if (!k) { escrever("Os tr\xC3\xAAs pontos est\xC3\xA3o alinhados: escolha outro."); return; }
+      c = k->c;
+      r = k->r;
+    }
+    doc::Entidade e = novaEntidade();
+    e.g = doc::Circulo{c, r};
+    doc_.iniciar("C\xC3\xADrculo");
+    ultimaCriada_ = doc_.adicionar(e);
+    doc_.confirmar();
+    escrever("C\xC3\xADrculo de centro " + nf(c.x, 3) + " " + nf(c.y, 3) + " e raio " + nf(r, 3) + ", \xC3\xA1rea " + nf(geo::PI * r * r, 3) + ".");
     encerrar();
     return;
   }

@@ -27,6 +27,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Texto (T/TEXTO altura rotação): uma ou mais linhas no ponto clicado, cada Enter desce uma linha (como o DTEXT);
     editar texto (ED/DDEDIT): clique no texto e digite o novo conteúdo;
     retângulo (REC/RET) por dois cantos, também com @largura altura.
+  - Círculo (C/CIRCLE) por centro e raio, ou pelas opções 2P (as duas pontas de um diâmetro) e 3P (três pontos).
   - Arco (A/ARCO) por três pontos (início, ponto do arco, fim) ou, com a opção C, por centro, início e fim (sentido
     anti-horário), e polígono regular (POL/POLIGONO lados) inscrito,
     por centro e vértice ou raio digitado.

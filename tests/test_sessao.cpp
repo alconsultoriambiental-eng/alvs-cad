@@ -1573,3 +1573,35 @@ TESTE("Sessão: ARCO C faz o arco por centro, início e fim (anti-horário); sem
   s.texto("10 0");
   VERIFICA(d.entidades().size() == 3);
 }
+
+TESTE("Sessão: C 2P (diâmetro) e C 3P (três pontos); a opção não fica para o próximo círculo") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("C");
+  VERIFICA(contem({s.aviso()}, "2P = dois pontos"));
+  s.texto("2P");
+  s.texto("0 0");
+  s.texto("10 0");
+  const auto& c1 = std::get<doc::Circulo>(d.entidades()[0].g);
+  VERIFICA(c1.c.x == 5 && c1.c.y == 0 && c1.r == 5);
+  s.texto("C");
+  s.texto("3P");
+  s.texto("0 0");
+  s.texto("10 0");
+  s.texto("5 5");
+  const auto& c2 = std::get<doc::Circulo>(d.entidades()[1].g);
+  PERTO(c2.c.x, 5.0, 1e-9);
+  PERTO(c2.c.y, 0.0, 1e-9);
+  PERTO(c2.r, 5.0, 1e-9);
+  s.texto("C");
+  s.texto("3P");
+  s.texto("0 0");
+  s.texto("1 1");
+  s.texto("2 2");
+  VERIFICA(contem(s.consumirMensagens(), "alinhados"));
+  s.cancelar();
+  s.texto("C");
+  s.texto("0 0");
+  s.texto("3");
+  VERIFICA(std::get<doc::Circulo>(d.entidades()[2].g).r == 3);
+}
