@@ -1663,3 +1663,35 @@ TESTE("Sessão: POLIGONO circunscrito (C) e pelo lado (L); a opção não fica p
   s.texto("5");
   PERTO(std::abs(doc::areaDe(d.entidades()[2].g)), 50.0, 1e-9);
 }
+
+TESTE("Sessão: PL com A desenha arcos tangentes (bulge) e L volta à linha; fechar fica reto") {
+  doc::Documento d;
+  Sessao s(d);
+  s.texto("PL");
+  s.texto("0 0");
+  s.texto("10 0");
+  VERIFICA(contem({s.aviso()}, "A = arco"));
+  s.texto("A");
+  VERIFICA(contem({s.aviso()}, "Fim do arco"));
+  s.texto("10 20");  // meia-volta para a esquerda: semicírculo de raio 10
+  s.texto("L");
+  s.texto("0 20");
+  s.texto("");
+  const auto& p = std::get<doc::Polilinha>(d.entidades()[0].g);
+  VERIFICA(p.v.size() == 4 && p.bulge.size() == 4);
+  VERIFICA(p.bulge[0] == 0 && p.bulge[2] == 0 && p.bulge[3] == 0);
+  PERTO(p.bulge[1], 1.0, 1e-12);
+  PERTO(doc::comprimento(d.entidades()[0].g), 20 + geo::PI * 10, 1e-9);
+  // Dois arcos seguidos: o segundo continua tangente ao primeiro (S suave).
+  s.texto("PL");
+  s.texto("0 0");
+  s.texto("A");
+  s.texto("10 10");  // primeiro trecho: tangente ao leste, quarto de círculo para a esquerda
+  s.texto("20 20");  // tangente agora é norte: outro quarto para a direita
+  s.texto("F");
+  const auto& q = std::get<doc::Polilinha>(d.entidades()[1].g);
+  VERIFICA(q.fechada && q.v.size() == 3);
+  PERTO(q.bulge[0], std::tan(geo::PI / 8), 1e-12);
+  PERTO(q.bulge[1], -std::tan(geo::PI / 8), 1e-12);
+  VERIFICA(q.bulge[2] == 0);
+}

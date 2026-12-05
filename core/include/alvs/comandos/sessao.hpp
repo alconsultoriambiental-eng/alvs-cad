@@ -165,6 +165,8 @@ class Sessao {
   void simplificarSelecao();
   void mudarAlturaTextos();
   void quebrarNasIntersecoes();
+  std::vector<double> bulgesPolilinha() const;
+  geo::Vec2 tangenteFinalPolilinha() const;
   /// ANGULOS: escreve o ângulo interno de cada vértice das polilinhas fechadas selecionadas.
   void rotularAngulosInternos();
   /// CHAMADA (LEADER): seta em pts_[0], cotovelo em pts_[1] e o texto digitado.
@@ -222,6 +224,8 @@ class Sessao {
   bool deslocarPassante_ = false;  ///< DESLOCAR (O) pela opção P: a cópia passa pelo ponto clicado
   bool copiaEdicao_ = false;  ///< GIRAR ou ESCALA com a opção C: gira ou escala uma cópia e mantém os originais
   bool arcoCentro_ = false;   ///< ARCO com a opção C: centro, início e fim
+  bool plArco_ = false;             ///< POLILINHA no modo arco (opção A; L volta à linha)
+  std::vector<double> plBulge_;     ///< bulge de cada trecho da polilinha em desenho (pts_[i] → pts_[i+1])
   int poligonoModo_ = 0;      ///< POLÍGONO: 0 = inscrito (vértice), 1 = circunscrito (meio do lado), 2 = pelo lado
   int circuloModo_ = 0;       ///< CÍRCULO: 0 = centro e raio, 2 = dois pontos do diâmetro, 3 = três pontos
   int escalaRef_ = 0;  ///< ESCALA ou GIRAR por referência: 1 = pedindo o valor atual, 2 = o novo
