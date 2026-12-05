@@ -211,6 +211,9 @@ jobs:
           # Faixa de 30 m dos dois lados de um rio.
           "$APP" --executar "PL|0 0|100 0|200 50||FAIXA 30|T|" --salvar faixa.alvs
           test "$(grep -c '^POLI	FAIXA 30,00 m' faixa.alvs)" = 2
+          # Buffer (polígono da APP) de um rio e de uma nascente.
+          "$APP" --executar "L|0 0|100 0||PO|300 0||BUFFER 30|T|" --salvar buffer.alvs
+          test "$(grep -c '^POLI	BUFFER 30,00 m' buffer.alvs)" = 2
           # GeoPackage: lê o exemplo feito pelo GDAL (três camadas) e grava de volta.
           "$APP" --importar tests/dados/gis/exemplo.gpkg --exportar saida.gpkg
           test -s saida.gpkg

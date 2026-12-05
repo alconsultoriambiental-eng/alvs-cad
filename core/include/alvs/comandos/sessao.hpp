@@ -147,6 +147,7 @@ class Sessao {
   void quadroAreas();
   void estaquear();
   void desenharFaixa();
+  void desenharBuffer();
   /// Tabela com título, cabeçalho e linhas; canto superior esquerdo em `o`, texto de altura `h`.
   void desenharTabela(const std::string& titulo, const std::string& camada, const std::vector<std::string>& cab,
                       const std::vector<std::vector<std::string>>& linhas, double h, geo::Vec2 o);

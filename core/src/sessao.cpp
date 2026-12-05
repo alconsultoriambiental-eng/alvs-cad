@@ -12,6 +12,7 @@
 #include "alvs/levantamento/pontos.hpp"
 #include "alvs/superficie/tin.hpp"
 #include "alvs/geometria/poligono.hpp"
+#include "alvs/geometria/recorte.hpp"
 #include "alvs/texto/texto.hpp"
 
 namespace alvs::cmd {
@@ -537,6 +538,11 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     }
     dividirPartes = int(n);
   }
+  if (id == "buffer") {
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
+    if (!(d > 0)) { escrever("Use BUFFER distância. Ex.: BUFFER 30 (polígono da APP de um rio com até 10 m de largura)."); return; }
+    faixaDistancia = d;
+  }
   if (id == "faixa") {
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
     if (!(d > 0)) { escrever("Use FAIXA distância (para cada lado). Ex.: FAIXA 30 (APP de rio com até 10 m de largura)."); return; }
@@ -953,7 +959,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "grade";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "grade";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1034,6 +1040,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "quadroareas") { quadroAreas(); return; }
   if (atual_ == "estacas") { estaquear(); return; }
   if (atual_ == "faixa") { desenharFaixa(); return; }
+  if (atual_ == "buffer") { desenharBuffer(); return; }
   if (atual_ == "grade") { gradeCoordenadas(); return; }
   if (atual_ == "tin" || atual_ == "curvas" || atual_ == "volume" || atual_ == "perfil" || atual_ == "secoes" || atual_ == "declividade") { gerarSuperficie(); return; }
   if (atual_ == "matriz") {
@@ -1746,6 +1753,52 @@ void Sessao::rotularSegmentos() {
   doc_.confirmar();
   escrever(std::to_string(lados.size()) + (lados.size() == 1 ? " lado rotulado" : " lados rotulados") + " com " +
            (azdistRumo ? "rumo" : "azimute") + " e distância, na camada AZIMUTES DISTANCIAS (texto de " + nf(h, 2) + ").");
+  encerrar();
+}
+
+void Sessao::desenharBuffer() {
+  // Linhas abertas e pontos de um lado; contornos fechados (que crescem com o miolo) do outro.
+  geo::Aneis abertas, fechadas;
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e) continue;
+    if (const auto* pt = std::get_if<doc::Ponto>(&e->g)) {
+      abertas.push_back({pt->p});
+    } else if (doc::contornoFechado(e->g)) {
+      fechadas.push_back(doc::poligonoDe(e->g));
+    } else if (!std::holds_alternative<doc::Texto>(e->g)) {
+      for (auto& t : doc::tracado(e->g))
+        if (t.size() >= 2) abertas.push_back(std::move(t));
+    }
+  }
+  if (abertas.empty() && fechadas.empty()) {
+    escrever("Nada a fazer: selecione linhas, polilinhas, arcos, círculos ou pontos.");
+    encerrar();
+    return;
+  }
+  const auto area = geo::uniao(geo::faixaEmVolta(abertas, faixaDistancia), geo::faixaEmVolta(fechadas, faixaDistancia, true));
+  const std::string camada = "BUFFER " + nf(faixaDistancia, 2) + " m";
+  if (!doc_.camada(camada)) doc_.definirCamada(doc::Camada{camada, 3});
+  doc_.iniciar("Buffer");
+  size_t buracos = 0;
+  for (const auto& anel : area) {
+    if (geo::areaAssinada(anel) < 0) ++buracos;
+    doc::Entidade x = novaEntidade();
+    x.camada = camada;
+    x.cor = 256;
+    doc::Polilinha pl;
+    pl.v = anel;
+    pl.bulge.assign(anel.size(), 0.0);
+    pl.fechada = true;
+    x.g = std::move(pl);
+    ultimaCriada_ = doc_.adicionar(std::move(x));
+  }
+  doc_.confirmar();
+  const double a = geo::areaAneis(area);
+  escrever("Buffer de " + nf(faixaDistancia, 2) + " m: " + std::to_string(area.size() - buracos) + (area.size() - buracos == 1 ? " polígono" : " polígonos") +
+           (buracos ? " e " + std::to_string(buracos) + (buracos == 1 ? " buraco" : " buracos") : "") + ", área " + nf(a, 2) + " m² (" +
+           nf(a / 10000, 4) + " ha), na camada " + camada + ".");
+  selecao_.clear();
   encerrar();
 }
 
