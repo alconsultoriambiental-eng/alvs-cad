@@ -253,6 +253,9 @@ jobs:
           # Giro de uma cópia (RO, C): o original fica e a cópia sai a 90°.
           "$APP" --executar "L|0 0|10 0||RO|T||0 0|C|90" --salvar roc.alvs
           test "$(grep -c '^LINHA' roc.alvs)" = 2
+          # Altura de texto: o texto de altura 1 passa a 3, no mesmo lugar.
+          "$APP" --executar "TEXTO 1|0 0|Lote||ALTURATEXTO 3|T|" --salvar at.alvs
+          grep -q "$(printf 'TEXTO\t0\t256\t0\t0\t3\t0\tLote')" at.alvs
           # Cópia paralela passando por um ponto: a 7,5 da linha.
           "$APP" --executar "L|0 0|100 0||O|P|50 0|30 7.5|" --salvar op.alvs
           grep -q '^LINHA	0	256	0	7.5	100	7.5	' op.alvs
