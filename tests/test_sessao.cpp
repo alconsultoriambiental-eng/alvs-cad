@@ -519,3 +519,29 @@ TESTE("Sessão: NORTE e ESCALAGRAFICA no tamanho da escala da folha") {
   s.texto("NORTE x");
   VERIFICA(contem(s.consumirMensagens(), "Use NORTE"));
 }
+
+TESTE("Sessão: ED troca o conteúdo do texto clicado, mantendo posição e altura; U desfaz") {
+  doc::Documento d;
+  Sessao s(d);
+  d.adicionar({0, "TEXTOS", 2, doc::Texto{{10, 10}, 2.5, 30, "Lote 1"}});
+  d.adicionar({0, "0", 256, doc::Linha{{100, 100}, {200, 100}, 0, 0}});
+  s.texto("ED");
+  s.ponto({150, 100});  // linha não é texto
+  VERIFICA(contem(s.consumirMensagens(), "não há texto"));
+  s.ponto({10.2, 10.3});
+  VERIFICA(s.aviso().find("atual: Lote 1") != std::string::npos);
+  s.texto("Lote 1-A (desmembrado)");
+  VERIFICA(s.emComando());  // pode clicar no próximo
+  s.texto("10.1 10.2");  // coordenada digitada vale como clique
+  VERIFICA(s.aviso().find("atual: Lote 1-A") != std::string::npos);
+  s.texto("");  // Enter mantém
+  s.texto("");
+  VERIFICA(!s.emComando());
+  const auto* t = std::get_if<doc::Texto>(&d.entidades()[0].g);
+  VERIFICA(t && t->conteudo == "Lote 1-A (desmembrado)");
+  if (t) { PERTO(t->altura, 2.5, 0); PERTO(t->rotacao, 30.0, 0); PERTO(t->p.x, 10.0, 0); }
+  VERIFICA(d.entidades()[0].camada == "TEXTOS");
+  s.texto("U");
+  t = std::get_if<doc::Texto>(&d.entidades()[0].g);
+  VERIFICA(t && t->conteudo == "Lote 1");
+}

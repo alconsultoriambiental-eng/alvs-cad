@@ -25,6 +25,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Aparar (TRIM) linha, arco, círculo e polilinha, aberta ou fechada, com trechos curvos; estender (EXTEND)
     linha, arco e polilinha até o próximo objeto; concordar (FILLET) e chanfrar (CHAMFER) duas linhas, ou todos os vértices de uma polilinha (clique nela).
   - Texto (T/TEXTO altura rotação): uma ou mais linhas no ponto clicado, cada Enter desce uma linha (como o DTEXT);
+    editar texto (ED/DDEDIT): clique no texto e digite o novo conteúdo;
     retângulo (REC/RET) por dois cantos, também com @largura altura.
   - Arco (A/ARCO) por três pontos (início, ponto do arco, fim) e polígono regular (POL/POLIGONO lados) inscrito,
     por centro e vértice ou raio digitado.
