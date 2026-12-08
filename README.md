@@ -222,10 +222,13 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   da parede (camada JANELAS). Feito antes da PAREDE, as paredes já saem com os vãos.
 - **Cômodos** (COMODO nome, aba Edificação): clique dentro do cômodo e o nome e a área (A = 12,00 m²) são
   escritos no ponto, na camada COMODOS; a área é a da região fechada pelas paredes em volta do clique.
-- **Modelo 3D das paredes** (Arquivo > Exportar modelo 3D, ou `--exportar x.obj`): as paredes da camada PAREDES
-  são levantadas com pé-direito de 2,80 m e gravadas em OBJ (abre no SketchUp, Blender e similares).
+- **Modelo 3D** (Arquivo > Exportar modelo 3D, ou `--exportar x.obj`): as paredes da camada PAREDES
+  são levantadas com pé-direito de 2,80 m e, com lajes e telhados, gravadas em OBJ (abre no SketchUp, Blender e similares).
 - **Vista 3D** (VISTA3D ou 3D, aba Edificação): janela que mostra as paredes em 3D, sombreadas; arraste para
   girar, use a roda para aproximar e o duplo clique para voltar à vista de sudoeste. Atualiza sozinha ao editar.
+- **Lajes e telhados** (LAJE espessura e TELHADO inclinação em %, aba Edificação): selecione contornos fechados;
+  a laje fica sobre as paredes e o telhado sobre a laje, de quatro águas nos retângulos (cumeeira no lado maior)
+  e em pirâmide nos outros polígonos. Aparecem na VISTA3D e no OBJ.
 - **Imagens de fundo** (comando IMAGEM): TIFF, GeoTIFF e BigTIFF, PNG e JPG, georreferenciadas pelas tags GeoTIFF
   (lidas pelo núcleo, sem biblioteca externa: escala e amarração, matriz com giro, PixelIsPoint, EPSG) ou
   pelo arquivo de mundo (.tfw, .jgw, .pgw, .wld). Pirâmide de resoluções para navegar rápido; entram

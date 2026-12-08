@@ -1143,6 +1143,16 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!(d > 0)) { escrever("Use PAREDE [espessura]. Ex.: PAREDE 0,15 (sem n\xC3\xBAmero, 0,15) e selecione os eixos."); return; }
     paredeEspessura_ = d;
   }
+  if (id == "laje" || id == "telhado") {
+    const bool laje = id == "laje";
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : (args.empty() ? (laje ? 0.10 : 30.0) : std::numeric_limits<double>::quiet_NaN());
+    if (!(d > 0)) {
+      escrever(laje ? "Use LAJE [espessura]. Ex.: LAJE 0,12 (sem n\xC3\xBAmero, 0,10) e selecione os contornos fechados."
+                    : "Use TELHADO [inclina\xC3\xA7\xC3\xA3o em %]. Ex.: TELHADO 35 (sem n\xC3\xBAmero, 30 %) e selecione os contornos fechados.");
+      return;
+    }
+    coberturaValor_ = laje ? d : d / 100;
+  }
   if (id == "matrizcaminho") {
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
     if (!(d > 0)) { escrever("Use MATRIZCAMINHO dist\xC3\xA2ncia (uma c\xC3\xB3pia a cada tanto ao longo do caminho). Ex.: MATRIZCAMINHO 10 (postes a cada 10 m)."); return; }
@@ -1944,7 +1954,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto" || id == "somartextos" || id == "incrementar" || id == "alinhartextos" || id == "matrizcaminho" || id == "parede";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto" || id == "somartextos" || id == "incrementar" || id == "alinhartextos" || id == "matrizcaminho" || id == "parede" || id == "laje" || id == "telhado";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -2069,6 +2079,7 @@ void Sessao::comecarEdicao() {
     return;
   }
   if (atual_ == "parede") { criarParedes(); return; }
+  if (atual_ == "laje" || atual_ == "telhado") { criarCobertura(); return; }
   if (atual_ == "fecharpl") { fecharPolilinhas(); return; }
   if (atual_ == "abrirpl") { abrirPolilinhas(); return; }
   if (atual_ == "copiarcamada") { copiarParaCamada(); return; }
@@ -4864,6 +4875,40 @@ void Sessao::criarParedes() {
 }  // namespace alvs::cmd
 
 namespace alvs::cmd {
+
+void Sessao::criarCobertura() {
+  const bool laje = atual_ == "laje";
+  const std::string camada = laje ? "LAJES" : "TELHADOS";
+  std::vector<std::vector<geo::Vec2>> contornos;
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    const auto* p = e ? std::get_if<doc::Polilinha>(&e->g) : nullptr;
+    if (p && p->fechada && p->v.size() >= 3) contornos.push_back(p->v);
+  }
+  if (contornos.empty()) {
+    escrever("Nenhum contorno fechado: selecione polilinhas fechadas (REC, PL com F ou CONTORNO).");
+    encerrar();
+    return;
+  }
+  if (!doc_.camada(camada)) doc_.definirCamada(doc::Camada{camada, laje ? 8 : 1});
+  char valor[32];
+  std::snprintf(valor, sizeof valor, "%.4f", coberturaValor_);
+  doc_.iniciar(laje ? "Laje" : "Telhado");
+  for (const auto& c : contornos) {
+    doc::Polilinha pl;
+    pl.v = c;
+    pl.fechada = true;
+    doc::Entidade e{0, camada, doc::COR_DA_CAMADA, pl};
+    e.atributos.push_back({laje ? "espessura" : "inclinacao", valor});
+    doc_.adicionar(e);
+  }
+  doc_.confirmar();
+  const std::string n = std::to_string(contornos.size());
+  if (laje) escrever(n + (contornos.size() == 1 ? " laje" : " lajes") + " de espessura " + nf(coberturaValor_, 2) + " na camada LAJES (veja em VISTA3D).");
+  else escrever(n + (contornos.size() == 1 ? " telhado" : " telhados") + " com inclina\xC3\xA7\xC3\xA3o de " + nf(coberturaValor_ * 100, 0) + " % na camada TELHADOS (veja em VISTA3D).");
+  selecao_.clear();
+  encerrar();
+}
 
 void Sessao::abrirVao(geo::Vec2 p) {
   const bool porta = atual_ == "porta";

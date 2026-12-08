@@ -165,6 +165,8 @@ const std::vector<Comando>& comandos() {
       {"porta", {"PORTA", "DOOR"}, "Porta no eixo da parede: abre o v\xC3\xA3o no eixo e desenha a folha e o giro, na camada PORTAS"},
       {"janela", {"JANELA", "WINDOW", "JAN"}, "Janela no eixo da parede: abre o v\xC3\xA3o no eixo e desenha as linhas da janela, na camada JANELAS"},
       {"parede", {"PAREDE", "PAREDES", "WALL"}, "Paredes com espessura a partir do eixo (linhas e polilinhas selecionadas), na camada PAREDES"},
+      {"laje", {"LAJE", "LAJES", "SLAB"}, "Laje sobre as paredes a partir de contornos fechados selecionados (LAJE espessura), na camada LAJES"},
+      {"telhado", {"TELHADO", "COBERTURA", "ROOF"}, "Telhado de quatro \xC3\xA1guas a partir de contornos fechados selecionados (TELHADO inclina\xC3\xA7\xC3\xA3o em %), na camada TELHADOS"},
       {"fecharpl", {"FECHARPL", "FECHAR", "PLFECHAR", "CLOSEPL"}, "Fecha as polilinhas abertas selecionadas (liga o \xC3\xBAltimo v\xC3\xA9rtice ao primeiro), como o PEDIT Fechar"},
       {"contar", {"CONTAR", "COUNT", "QUANTOS"}, "Conta os objetos selecionados por camada e por tipo (ex.: quantas \xC3\xA1rvores, quantos postes)"},
       {"semelhantes", {"SEMELHANTES", "SELECTSIMILAR", "SELSEMELHANTES", "SS"}, "Clique num objeto: seleciona todos do mesmo tipo e da mesma camada"},

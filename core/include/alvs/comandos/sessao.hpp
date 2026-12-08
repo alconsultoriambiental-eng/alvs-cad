@@ -183,6 +183,7 @@ class Sessao {
   /// FECHARPL: fecha as polilinhas abertas da seleção.
   void fecharPolilinhas();
   void criarParedes();
+  void criarCobertura();  ///< LAJE e TELHADO: copia os contornos fechados selecionados para LAJES ou TELHADOS
   void abrirVao(geo::Vec2 p);
   void rotularComodo(geo::Vec2 p);
   geo::Aneis regiaoNoPonto(geo::Vec2 p) const;
@@ -285,6 +286,7 @@ class Sessao {
   double comodoAltura_ = 0.20;  ///< COMODO: altura do texto do nome
   double aberturaLargura_ = 0.80;  ///< PORTA e JANELA: largura do vão
   double paredeEspessura_ = 0.15;  ///< PAREDE: espessura da parede
+  double coberturaValor_ = 0.10;   ///< LAJE: espessura; TELHADO: inclinação (0,30 = 30 %)
   double caminhoDistancia_ = 10;  ///< MATRIZCAMINHO: espaçamento das cópias ao longo do caminho
   bool alinharTextosEmColuna_ = true;  ///< ALINHARTEXTOS: V (mesmo x) ou H (mesmo y)
   long long incrementarPor_ = 1;  ///< INCREMENTAR: quanto somar ao número dos textos
