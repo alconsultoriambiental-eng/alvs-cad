@@ -30,6 +30,7 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
     texto acompanhando a linha (TEXTOLINHA): clique numa linha, polilinha ou arco e depois nos textos, que giram
     para a mesma direção, sempre legíveis (nomes de rua, de rio);
     rotação dos textos selecionados (ROTACAOTEXTO ângulo; 0 deixa na horizontal), sem tirar do lugar;
+    renumerar (INCREMENTAR n): soma n ao número de cada texto selecionado, mantendo zeros (P-009 vira P-010);
     somar textos (SOMARTEXTOS): soma o último número de cada texto selecionado (áreas, volumes; aceita 1.234,56)
     e escreve o total onde se clica;
     maiúsculas e minúsculas (MAIUSCULAS/TCASE, MINUSCULAS): trocam a caixa dos textos selecionados, mantendo os acentos;

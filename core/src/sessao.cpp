@@ -1054,6 +1054,14 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!std::isfinite(d)) { escrever("Use ELEVACAO cota (o Z dos objetos selecionados). Ex.: ELEVACAO 845,5"); return; }
     elevacaoNova = d;
   }
+  if (id == "incrementar") {
+    long long n = 1;
+    if (!args.empty() && !(args.size() == 1 && texto::lerInt(args[0], n))) {
+      escrever("Use INCREMENTAR n (soma n ao n\xC3\xBAmero de cada texto selecionado; sem n soma 1; -1 diminui).");
+      return;
+    }
+    incrementarPor_ = n;
+  }
   if (id == "rotacaotexto") {
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
     if (!std::isfinite(d)) { escrever("Use ROTACAOTEXTO \xC3\xA2ngulo (graus, anti-hor\xC3\xA1rio a partir do eixo x; 0 deixa na horizontal). Ex.: ROTACAOTEXTO 0"); return; }
@@ -1808,7 +1816,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto" || id == "somartextos";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto" || id == "somartextos" || id == "incrementar";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1926,6 +1934,7 @@ void Sessao::comecarEdicao() {
   if (atual_ == "isolar") { isolarCamadas(); return; }
   if (atual_ == "contar") { contarSelecao(); return; }
   if (atual_ == "somartextos") { somarTextos(); return; }
+  if (atual_ == "incrementar") { incrementarTextos(); return; }
   if (atual_ == "fecharpl") { fecharPolilinhas(); return; }
   if (atual_ == "abrirpl") { abrirPolilinhas(); return; }
   if (atual_ == "copiarcamada") { copiarParaCamada(); return; }
@@ -3143,6 +3152,26 @@ void Sessao::fecharPolilinhas() {
   escrever(n == 0 ? "Nenhuma polilinha aberta com 3 v\xC3\xA9rtices ou mais na sele\xC3\xA7\xC3\xA3o."
                   : std::to_string(n) + (n == 1 ? " polilinha fechada" : " polilinhas fechadas") + "." +
                         (outros ? " " + std::to_string(outros) + " objeto(s) ficaram como estavam." : ""));
+  selecao_.clear();
+  encerrar();
+}
+
+void Sessao::incrementarTextos() {
+  // Renumera: soma n ao último número inteiro de cada texto selecionado ("Lote 7" → "Lote 8").
+  size_t n = 0, sem = 0;
+  doc_.iniciar("Incrementar");
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    const auto* t = e ? std::get_if<doc::Texto>(&e->g) : nullptr;
+    if (!t) continue;
+    doc::Texto novo = *t;
+    if (!texto::somarAoUltimoInteiro(novo.conteudo, incrementarPor_)) { ++sem; continue; }
+    doc_.substituir(id, novo);
+    ++n;
+  }
+  doc_.confirmar();
+  escrever(std::to_string(n) + (n == 1 ? " texto renumerado." : " textos renumerados.") +
+           (sem ? " " + std::to_string(sem) + " sem n\xC3\xBAmero ficaram como estavam." : ""));
   selecao_.clear();
   encerrar();
 }

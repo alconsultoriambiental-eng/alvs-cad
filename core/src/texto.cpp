@@ -272,4 +272,25 @@ bool ultimoNumero(std::string_view s, double& out) {
   }
 }
 
+bool somarAoUltimoInteiro(std::string& s, long long n) {
+  auto digito = [](char c) { return c >= '0' && c <= '9'; };
+  auto letra = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
+  size_t fim = s.size();
+  while (true) {
+    while (fim > 0 && !digito(s[fim - 1])) --fim;
+    if (fim == 0) return false;
+    size_t ini = fim;
+    while (ini > 0 && digito(s[ini - 1])) --ini;
+    if ((ini > 0 && letra(s[ini - 1])) || fim - ini > 15) { fim = ini; continue; }
+    long long v = 0;
+    if (!lerInt(s.substr(ini, fim - ini), v)) return false;
+    v += n;
+    if (v < 0) return false;  // não escreve número negativo no lugar de um código
+    std::string novo = std::to_string(v);
+    if (novo.size() < fim - ini) novo = std::string(fim - ini - novo.size(), '0') + novo;
+    s.replace(ini, fim - ini, novo);
+    return true;
+  }
+}
+
 }  // namespace alvs::texto

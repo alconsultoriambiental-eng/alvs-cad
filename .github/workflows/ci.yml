@@ -66,12 +66,12 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          case "${{ runner.os }}" in
+          case "$RUNNER_OS" in
             Windows) APP="build/app/Release/ALVS CAD.exe" ;;
             macOS)   APP="build/app/ALVS CAD.app/Contents/MacOS/ALVS CAD" ;;
             *)       APP="build/app/ALVS CAD" ;;
           esac
-          if [ "${{ runner.os }}" = "Windows" ]; then windeployqt --no-translations "$APP"; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then windeployqt --no-translations "$APP"; fi
           "$APP" tests/dados/exemplo_r2000.dxf --executar "L|0 0|@100<45||ID|0 0" --captura tela.png
           test -s tela.png
           # Exportação sem diálogo nos três formatos.
@@ -394,6 +394,9 @@ jobs:
           # Somar textos: 450,25 + 1.000,50 escreve 1.450,75 onde se clica.
           "$APP" --executar "TEXTO|0 0|Lote 1 - 450,25 m²||TEXTO|0 10|1.000,50||SOMARTEXTOS|T||50 0" --salvar so.alvs
           grep -q "$(printf 'TEXTO\t0\t256\t50\t0\t2.5\t0\t1.450,75')" so.alvs
+          # Incrementar: Lote 7 + 3 vira Lote 10.
+          "$APP" --executar "TEXTO|0 0|Lote 7||INCREMENTAR 3|T|" --salvar inc.alvs
+          grep -q "$(printf 'TEXTO\t0\t256\t0\t0\t2.5\t0\tLote 10')" inc.alvs
           # Seleção anterior: depois de mover a linha, E com P apaga a mesma linha.
           "$APP" --executar "L|0 0|10 0||M|T||0 0|100 0|E|P|" --salvar sp.alvs
           if grep -q '^LINHA' sp.alvs; then exit 1; fi
