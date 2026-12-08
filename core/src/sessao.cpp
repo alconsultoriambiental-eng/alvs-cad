@@ -9,6 +9,7 @@
 
 #include "alvs/comandos/entrada.hpp"
 #include "alvs/documento/aparar.hpp"
+#include "alvs/documento/edificacao.hpp"
 #include "alvs/levantamento/memorial.hpp"
 #include "alvs/levantamento/pontos.hpp"
 #include "alvs/superficie/tin.hpp"
@@ -1105,6 +1106,11 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!(d > 0)) { escrever("Use ESTACAS [intervalo]. Ex.: ESTACAS 20 (sem número, 20 m)."); return; }
     estacasIntervalo = d;
   }
+  if (id == "parede") {
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : (args.empty() ? 0.15 : std::numeric_limits<double>::quiet_NaN());
+    if (!(d > 0)) { escrever("Use PAREDE [espessura]. Ex.: PAREDE 0,15 (sem n\xC3\xBAmero, 0,15) e selecione os eixos."); return; }
+    paredeEspessura_ = d;
+  }
   if (id == "matrizcaminho") {
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : std::numeric_limits<double>::quiet_NaN();
     if (!(d > 0)) { escrever("Use MATRIZCAMINHO dist\xC3\xA2ncia (uma c\xC3\xB3pia a cada tanto ao longo do caminho). Ex.: MATRIZCAMINHO 10 (postes a cada 10 m)."); return; }
@@ -1898,7 +1904,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto" || id == "somartextos" || id == "incrementar" || id == "alinhartextos" || id == "matrizcaminho";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto" || id == "somartextos" || id == "incrementar" || id == "alinhartextos" || id == "matrizcaminho" || id == "parede";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -2022,6 +2028,7 @@ void Sessao::comecarEdicao() {
     etapa_ = Etapa::Pontos;  // a seleção fica; falta o clique de referência
     return;
   }
+  if (atual_ == "parede") { criarParedes(); return; }
   if (atual_ == "fecharpl") { fecharPolilinhas(); return; }
   if (atual_ == "abrirpl") { abrirPolilinhas(); return; }
   if (atual_ == "copiarcamada") { copiarParaCamada(); return; }
@@ -4773,6 +4780,40 @@ void Sessao::gerarSuperficie() {
   doc_.confirmar();
   escrever(std::to_string(cv.size()) + " curvas de nível a cada " + nf(curvasIntervalo, 2) + " m (de " + nf(cv.front().nivel, 2) + " a " +
            nf(cv.back().nivel, 2) + "; " + std::to_string(mestras) + " mestras), em " + std::to_string(n) + " polilinhas com a cota" + limite + ".");
+  encerrar();
+}
+
+}  // namespace alvs::cmd
+
+namespace alvs::cmd {
+
+void Sessao::criarParedes() {
+  std::vector<std::vector<std::vector<geo::Vec2>>> contornos;
+  for (doc::Id id : selecao_) {
+    const auto* e = doc_.procurar(id);
+    if (!e) continue;
+    if (const auto* l = std::get_if<doc::Linha>(&e->g)) contornos.push_back(doc::contornoDeParede({l->a, l->b}, false, paredeEspessura_));
+    else if (const auto* p = std::get_if<doc::Polilinha>(&e->g)) contornos.push_back(doc::contornoDeParede(p->v, p->fechada, paredeEspessura_));
+  }
+  size_t paredes = 0;
+  for (const auto& c : contornos) paredes += !c.empty();
+  if (!paredes) {
+    escrever("Nenhum eixo de parede: selecione linhas ou polilinhas.");
+    encerrar();
+    return;
+  }
+  if (!doc_.camada("PAREDES")) doc_.definirCamada(doc::Camada{"PAREDES", 7});
+  doc_.iniciar("Paredes");
+  for (const auto& c : contornos)
+    for (const auto& anel : c) {
+      doc::Polilinha pl;
+      pl.v = anel;
+      pl.fechada = true;
+      doc_.adicionar(doc::Entidade{0, "PAREDES", doc::COR_DA_CAMADA, pl});
+    }
+  doc_.confirmar();
+  escrever(std::to_string(paredes) + (paredes == 1 ? " parede" : " paredes") + " de espessura " + nf(paredeEspessura_, 2) + " na camada PAREDES.");
+  selecao_.clear();
   encerrar();
 }
 

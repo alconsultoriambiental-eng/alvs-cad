@@ -412,6 +412,10 @@ jobs:
           "$APP" --executar "L|0 0|30 0||C|0 0|1|MATRIZCAMINHO 10|U||15 0" --salvar mc.alvs
           test "$(grep -c '^CIRC' mc.alvs)" = 4
           grep -q "$(printf 'CIRC\t0\t256\t30\t0\t1')" mc.alvs
+          # Parede: o eixo em L vira um contorno fechado na camada PAREDES, e o eixo fica.
+          "$APP" --executar "PL|0 0|10 0|10 5||PAREDE 0,2|T|" --salvar pa.alvs
+          grep -q "$(printf 'CAMADA\tPAREDES')" pa.alvs
+          test "$(grep -c "$(printf '^POLI\tPAREDES')" pa.alvs)" = 1
           # Seleção anterior: depois de mover a linha, E com P apaga a mesma linha.
           "$APP" --executar "L|0 0|10 0||M|T||0 0|100 0|E|P|" --salvar sp.alvs
           if grep -q '^LINHA' sp.alvs; then exit 1; fi
@@ -435,7 +439,13 @@ jobs:
       - name: Empacotar (macOS)
         if: runner.os == 'macOS'
         run: |
-          macdeployqt "build/app/ALVS CAD.app" -dmg
+          # O hdiutil do runner às vezes acusa "Resource busy": tenta até 3 vezes.
+          for i in 1 2 3; do
+            macdeployqt "build/app/ALVS CAD.app" -dmg || true
+            if [ -f "build/app/ALVS CAD.dmg" ]; then break; fi
+            if [ $i = 3 ]; then exit 1; fi
+            rm -f "build/app/ALVS CAD.dmg"; sleep 15
+          done
           mv "build/app/ALVS CAD.dmg" ALVS-CAD-macos.dmg
 
       - name: Publicar o pacote
