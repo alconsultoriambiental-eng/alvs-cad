@@ -16,6 +16,8 @@ qt_add_executable(alvs_cad
   aprender.hpp
   faixa.cpp
   faixa.hpp
+  paleta_camadas.cpp
+  paleta_camadas.hpp
 )
 
 target_link_libraries(alvs_cad PRIVATE alvs_core Qt6::Widgets)

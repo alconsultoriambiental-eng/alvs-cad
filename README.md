@@ -208,6 +208,9 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   chama um comando conhecido.
 - **Barra de estado com botões** de Aderência e Ortogonal (os mesmos de F3 e F8) e **sugestões ao digitar**:
   a linha de comando lista os nomes e apelidos que começam com o que foi digitado.
+- **Paleta de Camadas** (Exibir > Camadas): lista com camada atual, cor, ligar e desligar, travar e número de
+  objetos; botões Nova, Tornar atual e Mover selecionados, e duplo clique na cor para trocar. Cada mudança vira
+  um comando LA, como se fosse digitado.
 - **Imagens de fundo** (comando IMAGEM): TIFF, GeoTIFF e BigTIFF, PNG e JPG, georreferenciadas pelas tags GeoTIFF
   (lidas pelo núcleo, sem biblioteca externa: escala e amarração, matriz com giro, PixelIsPoint, EPSG) ou
   pelo arquivo de mundo (.tfw, .jgw, .pgw, .wld). Pirâmide de resoluções para navegar rápido; entram

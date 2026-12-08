@@ -12,6 +12,7 @@ class QPlainTextEdit;
 class QToolButton;
 class Planta;
 class PainelAprender;
+class PaletaCamadas;
 
 class Janela : public QMainWindow {
   Q_OBJECT
@@ -47,6 +48,7 @@ class Janela : public QMainWindow {
  private:
   void montarMenus();
   void executar(const QString& texto);
+  void pedirComando(const QString& comando);
   void depoisDoComando();
   void escrever(const QString& linha);
   void abrir();
@@ -67,6 +69,7 @@ class Janela : public QMainWindow {
   alvs::cmd::Sessao sessao_{doc_};
   Planta* planta_ = nullptr;
   PainelAprender* aprender_ = nullptr;
+  PaletaCamadas* camadas_ = nullptr;
   QPlainTextEdit* historico_ = nullptr;
   QLabel* aviso_ = nullptr;
   QLineEdit* linha_ = nullptr;
