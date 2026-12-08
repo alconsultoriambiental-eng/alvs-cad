@@ -182,6 +182,7 @@ class Sessao {
   /// FECHARPL: fecha as polilinhas abertas da seleção.
   void fecharPolilinhas();
   void criarParedes();
+  void abrirVao(geo::Vec2 p);
   /// ABRIRPL: abre as polilinhas fechadas da seleção, sem mudar o desenho.
   void abrirPolilinhas();
   /// COPIARCAMADA: cópias dos selecionados, no mesmo lugar, na camada copiarCamadaDestino_.
@@ -277,6 +278,7 @@ class Sessao {
   std::optional<double> textoLinhaAngulo_;  ///< TEXTOLINHA: o ângulo (graus) tirado da linha clicada
   std::string numerarPrefixo_;  ///< NUMERAR: o que vem antes do número
   long long numerarProximo_ = 1;  ///< NUMERAR: o próximo número
+  double aberturaLargura_ = 0.80;  ///< PORTA e JANELA: largura do vão
   double paredeEspessura_ = 0.15;  ///< PAREDE: espessura da parede
   double caminhoDistancia_ = 10;  ///< MATRIZCAMINHO: espaçamento das cópias ao longo do caminho
   bool alinharTextosEmColuna_ = true;  ///< ALINHARTEXTOS: V (mesmo x) ou H (mesmo y)

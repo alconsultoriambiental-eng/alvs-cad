@@ -235,6 +235,18 @@ void desenhar(QPainter& p, const std::string& id, const QColor& tinta, const QCo
     p.setClipRect(QRectF(4, 10, 24, 12));
     p.setPen(marca);
     for (int k = -12; k < 32; k += 5) p.drawLine(QPointF(k, 22), QPointF(k + 12, 10));
+  } else if (id == "porta") {
+    p.drawLine(QPointF(4, 26), QPointF(8, 26));
+    p.drawLine(QPointF(24, 26), QPointF(28, 26));
+    p.setPen(marca);
+    p.drawLine(QPointF(8, 26), QPointF(8, 10));
+    p.drawArc(QRectF(-8, 10, 32, 32), 0, 90 * 16);
+  } else if (id == "janela") {
+    p.drawLine(QPointF(4, 16), QPointF(8, 16));
+    p.drawLine(QPointF(24, 16), QPointF(28, 16));
+    p.setPen(marca);
+    p.drawRect(QRectF(8, 11, 16, 10));
+    p.drawLine(QPointF(8, 16), QPointF(24, 16));
   } else if (id == "zoom") {
     p.drawRect(QRectF(4, 4, 24, 24));
     p.setPen(marca);

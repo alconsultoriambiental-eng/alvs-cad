@@ -217,6 +217,9 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
 - **Paredes** (PAREDE espessura, aba Edificação): linhas e polilinhas selecionadas viram o contorno da parede
   em volta do eixo, com cantos em meia-esquadria (eixo fechado dá a face externa e a interna), na camada PAREDES;
   o eixo fica.
+- **Portas e janelas** (PORTA largura, padrão 0,80; JANELA largura, padrão 1,20): clique no eixo da parede e o
+  eixo ganha o vão; a porta desenha a folha a 90° e o giro (camada PORTAS) e a janela, três linhas na espessura
+  da parede (camada JANELAS). Feito antes da PAREDE, as paredes já saem com os vãos.
 - **Imagens de fundo** (comando IMAGEM): TIFF, GeoTIFF e BigTIFF, PNG e JPG, georreferenciadas pelas tags GeoTIFF
   (lidas pelo núcleo, sem biblioteca externa: escala e amarração, matriz com giro, PixelIsPoint, EPSG) ou
   pelo arquivo de mundo (.tfw, .jgw, .pgw, .wld). Pirâmide de resoluções para navegar rápido; entram
