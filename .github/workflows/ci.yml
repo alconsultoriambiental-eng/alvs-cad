@@ -434,6 +434,9 @@ jobs:
           "$APP" --executar "REC|0 0|8 5|LAJE 0,12|U||REC|-0,5 -0,5|8,5 5,5|TELHADO 35|U||" --salvar lt.alvs
           grep -q "$(printf '^CAMADA\tLAJES')" lt.alvs
           grep -q "$(printf '^CAMADA\tTELHADOS')" lt.alvs
+          # Pavimento: com PAVIMENTO 2, a parede nova leva o atributo do andar e o OBJ passa dos 5 m de altura.
+          "$APP" --executar "REC|0 0|8 5|PAREDE|U||PAVIMENTO 2|REC|0 0|8 5|PAREDE|U||" --exportar pv.obj
+          awk '$1=="v" && $3>5 {achou=1} END {exit !achou}' pv.obj
           # Seleção anterior: depois de mover a linha, E com P apaga a mesma linha.
           "$APP" --executar "L|0 0|10 0||M|T||0 0|100 0|E|P|" --salvar sp.alvs
           if grep -q '^LINHA' sp.alvs; then exit 1; fi

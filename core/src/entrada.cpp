@@ -165,6 +165,7 @@ const std::vector<Comando>& comandos() {
       {"porta", {"PORTA", "DOOR"}, "Porta no eixo da parede: abre o v\xC3\xA3o no eixo e desenha a folha e o giro, na camada PORTAS"},
       {"janela", {"JANELA", "WINDOW", "JAN"}, "Janela no eixo da parede: abre o v\xC3\xA3o no eixo e desenha as linhas da janela, na camada JANELAS"},
       {"parede", {"PAREDE", "PAREDES", "WALL"}, "Paredes com espessura a partir do eixo (linhas e polilinhas selecionadas), na camada PAREDES"},
+      {"pavimento", {"PAVIMENTO", "PAV", "ANDAR", "FLOOR"}, "Andar em que PAREDE, LAJE e TELHADO trabalham (PAVIMENTO 2 = primeiro andar acima do t\xC3\xA9rreo)"},
       {"laje", {"LAJE", "LAJES", "SLAB"}, "Laje sobre as paredes a partir de contornos fechados selecionados (LAJE espessura), na camada LAJES"},
       {"telhado", {"TELHADO", "COBERTURA", "ROOF"}, "Telhado de quatro \xC3\xA1guas a partir de contornos fechados selecionados (TELHADO inclina\xC3\xA7\xC3\xA3o em %), na camada TELHADOS"},
       {"fecharpl", {"FECHARPL", "FECHAR", "PLFECHAR", "CLOSEPL"}, "Fecha as polilinhas abertas selecionadas (liga o \xC3\xBAltimo v\xC3\xA9rtice ao primeiro), como o PEDIT Fechar"},

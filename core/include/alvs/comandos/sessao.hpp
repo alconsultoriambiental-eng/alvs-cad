@@ -286,6 +286,7 @@ class Sessao {
   double comodoAltura_ = 0.20;  ///< COMODO: altura do texto do nome
   double aberturaLargura_ = 0.80;  ///< PORTA e JANELA: largura do vão
   double paredeEspessura_ = 0.15;  ///< PAREDE: espessura da parede
+  int pavimento_ = 1;              ///< PAVIMENTO: andar em que PAREDE, LAJE e TELHADO trabalham (1 = térreo)
   double coberturaValor_ = 0.10;   ///< LAJE: espessura; TELHADO: inclinação (0,30 = 30 %)
   double caminhoDistancia_ = 10;  ///< MATRIZCAMINHO: espaçamento das cópias ao longo do caminho
   bool alinharTextosEmColuna_ = true;  ///< ALINHARTEXTOS: V (mesmo x) ou H (mesmo y)
