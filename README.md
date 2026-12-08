@@ -211,6 +211,9 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
 - **Paleta de Camadas** (Exibir > Camadas): lista com camada atual, cor, ligar e desligar, travar e número de
   objetos; botões Nova, Tornar atual e Mover selecionados, e duplo clique na cor para trocar. Cada mudança vira
   um comando LA, como se fosse digitado.
+- **Paleta de Propriedades** (abaixo da de Camadas): tipo, camada, cor e medidas do que está selecionado
+  (comprimento, área, vértices, centro e raio, coordenadas, atributos GIS); trocar a camada ou a cor vira LA PARA
+  ou COR. Sem seleção, mostra a camada e a cor dos objetos novos.
 - **Imagens de fundo** (comando IMAGEM): TIFF, GeoTIFF e BigTIFF, PNG e JPG, georreferenciadas pelas tags GeoTIFF
   (lidas pelo núcleo, sem biblioteca externa: escala e amarração, matriz com giro, PixelIsPoint, EPSG) ou
   pelo arquivo de mundo (.tfw, .jgw, .pgw, .wld). Pirâmide de resoluções para navegar rápido; entram
