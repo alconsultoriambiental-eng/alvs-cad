@@ -5,6 +5,7 @@ add_executable(alvs_testes
   test_utm.cpp
   test_entrada.cpp
   test_sessao.cpp
+  test_faixa.cpp
   test_texto.cpp
   test_documento.cpp
   test_dxf.cpp

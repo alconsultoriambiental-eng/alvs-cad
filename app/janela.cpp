@@ -32,6 +32,7 @@
 #include "aprender.hpp"
 #include "dialogo_exportar.hpp"
 #include "exportar.hpp"
+#include "faixa.hpp"
 #include "imagens.hpp"
 #include "planta.hpp"
 
@@ -72,7 +73,24 @@ Janela::Janela(QWidget* pai) : QMainWindow(pai) {
   div->setStretchFactor(0, 5);
   div->setStretchFactor(1, 1);
   div->setSizes({640, 140});
-  setCentralWidget(div);
+  // Faixa de abas no alto; o clique num botão cancela o comando em curso e digita o do botão.
+  auto* faixa = new Faixa(this);
+  connect(faixa, &Faixa::comandoPedido, this, [this](const QString& c) {
+    if (sessao_.emComando()) {
+      linha_->clear();
+      sessao_.cancelar();
+      depoisDoComando();
+    }
+    executar(c);
+    linha_->setFocus();
+  });
+  auto* centro = new QWidget(this);
+  auto* lcentro = new QVBoxLayout(centro);
+  lcentro->setContentsMargins(0, 0, 0, 0);
+  lcentro->setSpacing(0);
+  lcentro->addWidget(faixa);
+  lcentro->addWidget(div, 1);
+  setCentralWidget(centro);
 
   coords_ = new QLabel(this);
   coords_->setFont(mono);
