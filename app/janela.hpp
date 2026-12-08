@@ -9,6 +9,7 @@
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
+class QToolButton;
 class Planta;
 class PainelAprender;
 
@@ -71,6 +72,8 @@ class Janela : public QMainWindow {
   QLineEdit* linha_ = nullptr;
   QLabel* coords_ = nullptr;
   QLabel* modos_ = nullptr;
+  QToolButton* botaoAderencia_ = nullptr;
+  QToolButton* botaoOrto_ = nullptr;
   QString arquivo_;
   QString memorialEm_;
   bool emRoteiro_ = false;  ///< comandos vindos de --executar: nada de diálogos

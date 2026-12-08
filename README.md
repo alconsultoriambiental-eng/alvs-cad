@@ -206,6 +206,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   memorial, azimutes e distâncias, sobreposição) e Folha (carimbo, norte, escala gráfica, grade, exportar). Cada botão digita um comando que já existe (o clique cancela o
   comando em curso); a tabela de botões fica no núcleo (`comandos/faixa.hpp`) e um teste confere que todo botão
   chama um comando conhecido.
+- **Barra de estado com botões** de Aderência e Ortogonal (os mesmos de F3 e F8) e **sugestões ao digitar**:
+  a linha de comando lista os nomes e apelidos que começam com o que foi digitado.
 - **Imagens de fundo** (comando IMAGEM): TIFF, GeoTIFF e BigTIFF, PNG e JPG, georreferenciadas pelas tags GeoTIFF
   (lidas pelo núcleo, sem biblioteca externa: escala e amarração, matriz com giro, PixelIsPoint, EPSG) ou
   pelo arquivo de mundo (.tfw, .jgw, .pgw, .wld). Pirâmide de resoluções para navegar rápido; entram
