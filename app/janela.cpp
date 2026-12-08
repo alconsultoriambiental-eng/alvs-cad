@@ -1,6 +1,8 @@
 #include "janela.hpp"
 
 #include <QApplication>
+#include <QCompleter>
+#include <QToolButton>
 #include <QCloseEvent>
 #include <QDateTime>
 #include <QFile>
@@ -21,6 +23,7 @@
 #include <QVBoxLayout>
 
 #include "alvs/arquivos/dxf.hpp"
+#include "alvs/comandos/entrada.hpp"
 #include "alvs/arquivos/projeto.hpp"
 #include "alvs/gis/exportar.hpp"
 #include "alvs/gis/importar.hpp"
@@ -97,6 +100,33 @@ Janela::Janela(QWidget* pai) : QMainWindow(pai) {
   modos_ = new QLabel(this);
   statusBar()->addWidget(coords_, 1);
   statusBar()->addPermanentWidget(modos_);
+  // Botões de modo na barra de estado (ligam e desligam como F3 e F8).
+  auto botaoModo = [this](const QString& nome, const QString& comando, const QString& dica) {
+    auto* b = new QToolButton(this);
+    b->setText(nome);
+    b->setCheckable(true);
+    b->setAutoRaise(true);
+    b->setToolTip(dica);
+    connect(b, &QToolButton::clicked, this, [this, comando] {
+      executar(comando);
+      linha_->setFocus();
+    });
+    statusBar()->addPermanentWidget(b);
+    return b;
+  };
+  botaoAderencia_ = botaoModo("Aderência", "OSNAP", "Aderência a pontas, meios, centros e interseções (F3)");
+  botaoOrto_ = botaoModo("Ortogonal", "ORTHO", "Só linhas na horizontal e na vertical (F8)");
+
+  // Sugestões ao digitar: todos os nomes e apelidos de comando.
+  QStringList nomes;
+  for (const auto& c : cmd::comandos())
+    for (const auto& a : c.apelidos) nomes << QString::fromStdString(a);
+  nomes.removeDuplicates();
+  nomes.sort(Qt::CaseInsensitive);
+  auto* sugestoes = new QCompleter(nomes, this);
+  sugestoes->setCaseSensitivity(Qt::CaseInsensitive);
+  sugestoes->setMaxVisibleItems(12);
+  linha_->setCompleter(sugestoes);
 
   aprender_ = new PainelAprender(doc_, sessao_, this);
   addDockWidget(Qt::RightDockWidgetArea, aprender_);
@@ -240,6 +270,8 @@ void Janela::atualizarEstado() {
                       .arg(doc_.tamanho())
                       .arg(sessao_.aderencia ? "lig" : "desl")
                       .arg(sessao_.orto ? "lig" : "desl"));
+  botaoAderencia_->setChecked(sessao_.aderencia);
+  botaoOrto_->setChecked(sessao_.orto);
 }
 
 void Janela::atualizarTitulo() {
