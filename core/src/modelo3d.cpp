@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <map>
 
 #include "alvs/geometria/poligono.hpp"
 #include "alvs/texto/texto.hpp"
@@ -113,33 +114,6 @@ void extrudarAnel(Malha& m, const std::vector<geo::Vec2>& fora0, const std::vect
   }
 }
 
-Malha modeloDasParedes(const Documento& doc, double peDireito) {
-  std::vector<std::vector<geo::Vec2>> aneis;
-  for (const auto& e : doc.entidades()) {
-    if (e.camada != "PAREDES") continue;
-    if (const auto* p = std::get_if<Polilinha>(&e.g); p && p->fechada && p->v.size() >= 3) aneis.push_back(p->v);
-  }
-  std::vector<bool> usado(aneis.size(), false);
-  Malha m;
-  for (size_t i = 0; i < aneis.size(); ++i) {
-    if (usado[i]) continue;
-    for (size_t k = 0; k < aneis.size(); ++k) {
-      if (k == i || usado[k] || aneis[k].size() != aneis[i].size()) continue;
-      bool todosDentro = true;
-      for (const auto& q : aneis[k]) todosDentro = todosDentro && geo::dentro(aneis[i], q);
-      if (!todosDentro) continue;
-      extrudarAnel(m, aneis[i], aneis[k], 0, peDireito);
-      usado[i] = usado[k] = true;
-      break;
-    }
-  }
-  for (size_t i = 0; i < aneis.size(); ++i)
-    if (!usado[i]) {
-      // Pode ser a face de dentro de um par já usado como "envolvente"? Não: só sobra quem não tem par.
-      extrudar(m, aneis[i], 0, peDireito);
-    }
-  return m;
-}
 
 void telhado(Malha& m, const std::vector<geo::Vec2>& p0, double z, double inclinacao) {
   const auto p = antiHorario(p0);
@@ -195,27 +169,74 @@ double atributoNumero(const Entidade& e, const char* nome, double padrao) {
     }
   return padrao;
 }
-}  // namespace
 
-Malha modeloDoEdificio(const Documento& doc, double peDireito) {
-  Malha m = modeloDasParedes(doc, peDireito);
-  m.grupo.assign(m.f.size(), 0);
-  double topoLaje = peDireito;
+int pavimentoDe(const Entidade& e) {
+  const double p = atributoNumero(e, "pavimento", 1);
+  return std::max(1, int(std::lround(p)));
+}
+
+/// Contornos fechados de uma camada, separados por pavimento (1 = térreo).
+std::map<int, std::vector<const Entidade*>> porPavimento(const Documento& doc, const char* camada) {
+  std::map<int, std::vector<const Entidade*>> r;
   for (const auto& e : doc.entidades()) {
-    if (e.camada != "LAJES") continue;
-    if (const auto* p = std::get_if<Polilinha>(&e.g); p && p->fechada && p->v.size() >= 3) {
-      const double esp = atributoNumero(e, "espessura", 0.10);
-      extrudar(m, p->v, peDireito, peDireito + esp);
-      topoLaje = std::max(topoLaje, peDireito + esp);
+    if (e.camada != camada) continue;
+    if (const auto* p = std::get_if<Polilinha>(&e.g); p && p->fechada && p->v.size() >= 3) r[pavimentoDe(e)].push_back(&e);
+  }
+  return r;
+}
+
+void paredesDoPavimento(Malha& m, const std::vector<const Entidade*>& ents, double z0, double z1) {
+  std::vector<std::vector<geo::Vec2>> aneis;
+  for (const auto* e : ents) aneis.push_back(std::get<Polilinha>(e->g).v);
+  // Parede fechada vem em dois anéis (fora e dentro) com o mesmo número de vértices: viram um prisma vazado.
+  std::vector<bool> usado(aneis.size(), false);
+  for (size_t i = 0; i < aneis.size(); ++i) {
+    if (usado[i]) continue;
+    for (size_t k = 0; k < aneis.size(); ++k) {
+      if (k == i || usado[k] || aneis[k].size() != aneis[i].size()) continue;
+      bool todosDentro = true;
+      for (const auto& q : aneis[k]) todosDentro = todosDentro && geo::dentro(aneis[i], q);
+      if (!todosDentro) continue;
+      extrudarAnel(m, aneis[i], aneis[k], z0, z1);
+      usado[i] = usado[k] = true;
+      break;
     }
   }
-  m.grupo.resize(m.f.size(), 1);
-  for (const auto& e : doc.entidades()) {
-    if (e.camada != "TELHADOS") continue;
-    if (const auto* p = std::get_if<Polilinha>(&e.g); p && p->fechada && p->v.size() >= 3)
-      telhado(m, p->v, topoLaje, atributoNumero(e, "inclinacao", 0.30));
+  for (size_t i = 0; i < aneis.size(); ++i)
+    if (!usado[i]) extrudar(m, aneis[i], z0, z1);
+}
+}  // namespace
+
+Malha modeloDasParedes(const Documento& doc, double peDireito) { return modeloDoEdificio(doc, peDireito, false); }
+
+Malha modeloDoEdificio(const Documento& doc, double peDireito, bool comCobertura) {
+  Malha m;
+  const auto paredes = porPavimento(doc, "PAREDES");
+  const auto lajes = porPavimento(doc, "LAJES");  // a espessura conta na altura dos andares mesmo sem desenhar
+  const auto telhados = comCobertura ? porPavimento(doc, "TELHADOS") : decltype(paredes){};
+  int ultimo = 0;
+  for (const auto* g : {&paredes, &lajes, &telhados})
+    if (!g->empty()) ultimo = std::max(ultimo, g->rbegin()->first);
+  // Cada pavimento começa onde termina a laje do de baixo (pé-direito + espessura da laje, 0,10 se não houver).
+  double base = 0;
+  for (int pav = 1; pav <= ultimo; ++pav) {
+    if (auto it = paredes.find(pav); it != paredes.end()) paredesDoPavimento(m, it->second, base, base + peDireito);
+    m.grupo.resize(m.f.size(), 0);
+    double topoLaje = base + peDireito, espMax = 0;
+    if (auto it = lajes.find(pav); it != lajes.end())
+      for (const auto* e : it->second) {
+        const double esp = atributoNumero(*e, "espessura", 0.10);
+        if (comCobertura) extrudar(m, std::get<Polilinha>(e->g).v, base + peDireito, base + peDireito + esp);
+        espMax = std::max(espMax, esp);
+      }
+    m.grupo.resize(m.f.size(), 1);
+    topoLaje += espMax;
+    if (auto it = telhados.find(pav); it != telhados.end())
+      for (const auto* e : it->second) telhado(m, std::get<Polilinha>(e->g).v, topoLaje, atributoNumero(*e, "inclinacao", 0.30));
+    m.grupo.resize(m.f.size(), 2);
+    base += peDireito + (espMax > 0 ? espMax : 0.10);
   }
-  m.grupo.resize(m.f.size(), 2);
+  if (!comCobertura) m.grupo.clear();
   return m;
 }
 

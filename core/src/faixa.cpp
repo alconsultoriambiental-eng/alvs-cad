@@ -113,7 +113,7 @@ const std::vector<AbaFaixa>& faixaDeAbas() {
              {"C\xC3\xB4modo", "COMODO", true},
              {"Eixo (polilinha)", "PL"},
              {"Eixo (linha)", "L"}}},
-           {"Cobertura", {{"Laje", "LAJE", true}, {"Telhado", "TELHADO", true}}},
+           {"Cobertura", {{"Laje", "LAJE", true}, {"Telhado", "TELHADO", true}, {"Pavimento", "PAVIMENTO"}}},
            {"3D", {{"Vista 3D", "VISTA3D", true}, {"Exportar OBJ", "EXPORTAROBJ"}}},
        }},
       {"Folha",

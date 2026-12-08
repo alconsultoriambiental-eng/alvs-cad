@@ -904,6 +904,18 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   if (id == "importar") { pedir(Pedido::Importar); return; }
   if (id == "exportargis") { pedir(Pedido::ExportarGis); return; }
   if (id == "vista3d") { pedir(Pedido::Vista3D); return; }
+  if (id == "pavimento") {
+    long long n = 0;
+    if (args.empty()) {
+      escrever("Pavimento atual: " + std::to_string(pavimento_) + " (1 = t\xC3\xA9rreo). Use PAVIMENTO n para trocar.");
+    } else if (args.size() == 1 && texto::lerInt(args[0], n) && n >= 1 && n <= 200) {
+      pavimento_ = int(n);
+      escrever("Pavimento " + std::to_string(pavimento_) + ": PAREDE, LAJE e TELHADO agora trabalham neste andar.");
+    } else {
+      escrever("Use PAVIMENTO n (1 = t\xC3\xA9rreo, 2 = primeiro andar...).");
+    }
+    return;
+  }
   if (id == "exportarobj") { pedir(Pedido::ExportarObj); return; }
   if (id == "aprender") {
     licaoPedida = 0;
@@ -4864,7 +4876,9 @@ void Sessao::criarParedes() {
       doc::Polilinha pl;
       pl.v = anel;
       pl.fechada = true;
-      doc_.adicionar(doc::Entidade{0, "PAREDES", doc::COR_DA_CAMADA, pl});
+      doc::Entidade e{0, "PAREDES", doc::COR_DA_CAMADA, pl};
+      if (pavimento_ > 1) e.atributos.push_back({"pavimento", std::to_string(pavimento_)});
+      doc_.adicionar(e);
     }
   doc_.confirmar();
   escrever(std::to_string(paredes) + (paredes == 1 ? " parede" : " paredes") + " de espessura " + nf(paredeEspessura_, 2) + " na camada PAREDES.");
@@ -4900,6 +4914,7 @@ void Sessao::criarCobertura() {
     pl.fechada = true;
     doc::Entidade e{0, camada, doc::COR_DA_CAMADA, pl};
     e.atributos.push_back({laje ? "espessura" : "inclinacao", valor});
+    if (pavimento_ > 1) e.atributos.push_back({"pavimento", std::to_string(pavimento_)});
     doc_.adicionar(e);
   }
   doc_.confirmar();

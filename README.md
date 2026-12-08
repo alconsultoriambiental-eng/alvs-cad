@@ -229,6 +229,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
 - **Lajes e telhados** (LAJE espessura e TELHADO inclinação em %, aba Edificação): selecione contornos fechados;
   a laje fica sobre as paredes e o telhado sobre a laje, de quatro águas nos retângulos (cumeeira no lado maior)
   e em pirâmide nos outros polígonos. Aparecem na VISTA3D e no OBJ.
+- **Pavimentos** (PAVIMENTO n): PAREDE, LAJE e TELHADO passam a trabalhar no andar n (1 = térreo). Cada andar
+  começa no topo da laje do de baixo, na VISTA3D e no OBJ.
 - **Imagens de fundo** (comando IMAGEM): TIFF, GeoTIFF e BigTIFF, PNG e JPG, georreferenciadas pelas tags GeoTIFF
   (lidas pelo núcleo, sem biblioteca externa: escala e amarração, matriz com giro, PixelIsPoint, EPSG) ou
   pelo arquivo de mundo (.tfw, .jgw, .pgw, .wld). Pirâmide de resoluções para navegar rápido; entram

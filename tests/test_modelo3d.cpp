@@ -108,3 +108,25 @@ TESTE("3D: LAJE e TELHADO da sessão entram no modelo do edifício") {
   s.texto("U");
   VERIFICA(doc::modeloDoEdificio(d, 2.8).volume() < 40 * 0.12 + 1e-6);
 }
+
+TESTE("3D: PAVIMENTO 2 levanta paredes, laje e telhado sobre o térreo") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  auto roda = [&](std::initializer_list<const char*> l) { for (const char* c : l) s.texto(c); };
+  roda({"REC", "0 0", "8 5", "PAREDE", "U", ""});
+  roda({"REC", "0 0", "8 5", "LAJE 0,12", "U", ""});
+  roda({"PAVIMENTO 2"});
+  const auto msgs = s.consumirMensagens();
+  VERIFICA(!msgs.empty() && msgs.back().find("Pavimento 2") != std::string::npos);
+  roda({"REC", "2 0", "8 5", "PAREDE", "U", ""});
+  roda({"REC", "2 0", "8 5", "TELHADO 30", "U", ""});
+  const auto m = doc::modeloDoEdificio(d, 2.8);
+  // Térreo 0 a 2,8; laje até 2,92; segundo andar 2,92 a 5,72; telhado 6 × 5 com h = 2,5 × 0,3 = 0,75.
+  double zmax = 0;
+  for (const auto& v : m.v) zmax = std::max(zmax, v.z);
+  PERTO(zmax, 2.92 + 2.8 + 0.75, 1e-9);
+  // Só as paredes: o segundo andar começa em 2,92 mesmo sem pedir a cobertura.
+  double zp = 0;
+  for (const auto& v : doc::modeloDasParedes(d, 2.8).v) zp = std::max(zp, v.z);
+  PERTO(zp, 5.72, 1e-9);
+}

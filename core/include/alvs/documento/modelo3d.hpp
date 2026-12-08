@@ -41,7 +41,9 @@ void telhado(Malha& m, const std::vector<geo::Vec2>& contorno, double z, double 
 /// Edifício inteiro: paredes (camada PAREDES, de 0 ao pé-direito), lajes (camada LAJES, acima do pé-direito,
 /// com a espessura do atributo "espessura", 0,10 se faltar) e telhados (camada TELHADOS, sobre as lajes, com a
 /// inclinação do atributo "inclinacao", 0,30 se faltar).
-Malha modeloDoEdificio(const Documento& doc, double peDireito);
+/// Com pavimentos (atributo "pavimento", 1 = térreo), cada andar começa no topo da laje do de baixo (pé-direito +
+/// espessura da laje, ou + 0,10 se o andar não tiver laje). Sem cobertura, só as paredes (o mesmo que modeloDasParedes).
+Malha modeloDoEdificio(const Documento& doc, double peDireito, bool comCobertura = true);
 
 /// Texto do arquivo OBJ (vértices e faces, índices a partir de 1).
 std::string gravarObj(const Malha& m);
