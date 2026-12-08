@@ -439,7 +439,13 @@ jobs:
       - name: Empacotar (macOS)
         if: runner.os == 'macOS'
         run: |
-          macdeployqt "build/app/ALVS CAD.app" -dmg
+          # O hdiutil do runner às vezes acusa "Resource busy": tenta até 3 vezes.
+          for i in 1 2 3; do
+            macdeployqt "build/app/ALVS CAD.app" -dmg || true
+            if [ -f "build/app/ALVS CAD.dmg" ]; then break; fi
+            if [ $i = 3 ]; then exit 1; fi
+            rm -f "build/app/ALVS CAD.dmg"; sleep 15
+          done
           mv "build/app/ALVS CAD.dmg" ALVS-CAD-macos.dmg
 
       - name: Publicar o pacote
