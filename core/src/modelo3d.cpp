@@ -1,0 +1,158 @@
+#include "alvs/documento/modelo3d.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+#include "alvs/geometria/poligono.hpp"
+
+namespace alvs::doc {
+
+namespace {
+double areaSinal(const std::vector<geo::Vec2>& p) {
+  double a = 0;
+  for (size_t i = 0; i < p.size(); ++i) a += geo::vetorial(p[i], p[(i + 1) % p.size()]);
+  return a / 2;
+}
+std::vector<geo::Vec2> antiHorario(std::vector<geo::Vec2> p) {
+  if (areaSinal(p) < 0) std::reverse(p.begin(), p.end());
+  return p;
+}
+bool dentroTriangulo(geo::Vec2 q, geo::Vec2 a, geo::Vec2 b, geo::Vec2 c) {
+  const double d1 = geo::vetorial(b - a, q - a), d2 = geo::vetorial(c - b, q - b), d3 = geo::vetorial(a - c, q - c);
+  return d1 >= -1e-12 && d2 >= -1e-12 && d3 >= -1e-12;
+}
+}  // namespace
+
+double Malha::volume() const {
+  double s = 0;
+  for (const auto& t : f) {
+    const Vec3 &a = v[t[0]], &b = v[t[1]], &c = v[t[2]];
+    s += a.x * (b.y * c.z - b.z * c.y) - a.y * (b.x * c.z - b.z * c.x) + a.z * (b.x * c.y - b.y * c.x);
+  }
+  return s / 6;
+}
+
+std::vector<std::array<int, 3>> triangularPoligono(const std::vector<geo::Vec2>& p) {
+  std::vector<std::array<int, 3>> tri;
+  const int n = int(p.size());
+  if (n < 3) return tri;
+  std::vector<int> idx(n);
+  for (int i = 0; i < n; ++i) idx[i] = i;
+  if (areaSinal(p) < 0) std::reverse(idx.begin(), idx.end());
+  int guarda = 0;
+  while (idx.size() > 3 && guarda++ < 10 * n) {
+    bool cortou = false;
+    const int m = int(idx.size());
+    for (int i = 0; i < m; ++i) {
+      const int a = idx[(i + m - 1) % m], b = idx[i], c = idx[(i + 1) % m];
+      if (geo::vetorial(p[b] - p[a], p[c] - p[b]) <= 1e-12) continue;  // vértice reflexo ou alinhado
+      bool vazio = true;
+      for (int k : idx)
+        if (k != a && k != b && k != c && dentroTriangulo(p[k], p[a], p[b], p[c])) { vazio = false; break; }
+      if (!vazio) continue;
+      tri.push_back({a, b, c});
+      idx.erase(idx.begin() + i);
+      cortou = true;
+      break;
+    }
+    if (!cortou) {  // polígono degenerado: tira um vértice alinhado e segue
+      idx.erase(idx.begin());
+    }
+  }
+  if (idx.size() == 3) tri.push_back({idx[0], idx[1], idx[2]});
+  return tri;
+}
+
+void extrudar(Malha& m, const std::vector<geo::Vec2>& p0, double z0, double z1) {
+  const auto p = antiHorario(p0);
+  const int n = int(p.size());
+  if (n < 3) return;
+  const int base = int(m.v.size());
+  for (const auto& q : p) m.v.push_back({q.x, q.y, z0});
+  for (const auto& q : p) m.v.push_back({q.x, q.y, z1});
+  for (const auto& t : triangularPoligono(p)) {
+    m.f.push_back({base + t[0], base + t[2], base + t[1]});          // fundo, virado para baixo
+    m.f.push_back({base + n + t[0], base + n + t[1], base + n + t[2]});  // topo
+  }
+  for (int i = 0; i < n; ++i) {
+    const int j = (i + 1) % n;
+    m.f.push_back({base + i, base + j, base + n + j});
+    m.f.push_back({base + i, base + n + j, base + n + i});
+  }
+}
+
+void extrudarAnel(Malha& m, const std::vector<geo::Vec2>& fora0, const std::vector<geo::Vec2>& dentro0, double z0, double z1) {
+  const int n = int(fora0.size());
+  if (n < 3 || int(dentro0.size()) != n) return;
+  // Os dois no mesmo sentido (anti-horário), vértice com vértice como saem de contornoDeParede.
+  auto fora = fora0, dentro = dentro0;
+  if (areaSinal(fora) < 0) {
+    std::reverse(fora.begin(), fora.end());
+    std::reverse(dentro.begin(), dentro.end());
+  }
+  const int base = int(m.v.size());
+  for (const auto* anel : {&fora, &dentro})
+    for (double z : {z0, z1})
+      for (const auto& q : *anel) m.v.push_back({q.x, q.y, z});
+  auto F0 = [&](int i) { return base + i; };
+  auto F1 = [&](int i) { return base + n + i; };
+  auto D0 = [&](int i) { return base + 2 * n + i; };
+  auto D1 = [&](int i) { return base + 3 * n + i; };
+  for (int i = 0; i < n; ++i) {
+    const int j = (i + 1) % n;
+    m.f.push_back({F0(i), F0(j), F1(j)});  // face de fora
+    m.f.push_back({F0(i), F1(j), F1(i)});
+    m.f.push_back({D0(j), D0(i), D1(i)});  // face de dentro (virada para o vão)
+    m.f.push_back({D0(j), D1(i), D1(j)});
+    m.f.push_back({F1(i), F1(j), D1(j)});  // topo
+    m.f.push_back({F1(i), D1(j), D1(i)});
+    m.f.push_back({F0(j), F0(i), D0(i)});  // fundo
+    m.f.push_back({F0(j), D0(i), D0(j)});
+  }
+}
+
+Malha modeloDasParedes(const Documento& doc, double peDireito) {
+  std::vector<std::vector<geo::Vec2>> aneis;
+  for (const auto& e : doc.entidades()) {
+    if (e.camada != "PAREDES") continue;
+    if (const auto* p = std::get_if<Polilinha>(&e.g); p && p->fechada && p->v.size() >= 3) aneis.push_back(p->v);
+  }
+  std::vector<bool> usado(aneis.size(), false);
+  Malha m;
+  for (size_t i = 0; i < aneis.size(); ++i) {
+    if (usado[i]) continue;
+    for (size_t k = 0; k < aneis.size(); ++k) {
+      if (k == i || usado[k] || aneis[k].size() != aneis[i].size()) continue;
+      bool todosDentro = true;
+      for (const auto& q : aneis[k]) todosDentro = todosDentro && geo::dentro(aneis[i], q);
+      if (!todosDentro) continue;
+      extrudarAnel(m, aneis[i], aneis[k], 0, peDireito);
+      usado[i] = usado[k] = true;
+      break;
+    }
+  }
+  for (size_t i = 0; i < aneis.size(); ++i)
+    if (!usado[i]) {
+      // Pode ser a face de dentro de um par já usado como "envolvente"? Não: só sobra quem não tem par.
+      extrudar(m, aneis[i], 0, peDireito);
+    }
+  return m;
+}
+
+std::string gravarObj(const Malha& m) {
+  std::string s = "# ALVS CAD - modelo 3D das paredes (metros; Y para cima)\n";
+  char buf[128];
+  for (const auto& v : m.v) {
+    // OBJ costuma ter o Y para cima (Blender, SketchUp): x, z, -y é uma rotação, não muda o sentido das faces.
+    std::snprintf(buf, sizeof buf, "v %.6f %.6f %.6f\n", v.x, v.z, -v.y);
+    s += buf;
+  }
+  for (const auto& t : m.f) {
+    std::snprintf(buf, sizeof buf, "f %d %d %d\n", t[0] + 1, t[1] + 1, t[2] + 1);
+    s += buf;
+  }
+  return s;
+}
+
+}  // namespace alvs::doc

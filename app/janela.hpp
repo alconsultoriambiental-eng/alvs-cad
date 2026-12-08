@@ -39,6 +39,7 @@ class Janela : public QMainWindow {
   bool exportarGis(const QString& caminho);
   bool exportarLandXml(const QString& caminho);
   bool exportarPontosCsv(const QString& caminho);
+  bool exportarObj(const QString& caminho);
   /// Grava no caminho (.alvs = projeto completo; .dxf = DXF R12) e passa a usá-lo como arquivo atual.
   bool gravarEm(const QString& caminho);
 
@@ -61,6 +62,7 @@ class Janela : public QMainWindow {
   void escolherImagem();
   void escolherGis();
   void escolherExportarGis();
+  void escolherExportarObj();
   void novo();
   bool confirmarDescarte();
   void atualizarTitulo();

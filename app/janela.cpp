@@ -24,6 +24,7 @@
 
 #include "alvs/arquivos/dxf.hpp"
 #include "alvs/comandos/entrada.hpp"
+#include "alvs/documento/modelo3d.hpp"
 #include "alvs/arquivos/projeto.hpp"
 #include "alvs/gis/exportar.hpp"
 #include "alvs/gis/importar.hpp"
@@ -171,6 +172,7 @@ void Janela::montarMenus() {
   arquivo->addAction("Inserir &imagem de fundo…", this, [this] { escolherImagem(); });
   arquivo->addAction("Importar &GIS (Shapefile, GeoPackage, GeoJSON, KML)…", this, [this] { escolherGis(); });
   arquivo->addAction("Exportar GIS (Shapefile, GeoPackage, GeoJSON, KML, pontos CSV)…", this, [this] { escolherExportarGis(); });
+  arquivo->addAction("Exportar modelo 3D das paredes (OBJ)…", this, [this] { escolherExportarObj(); });
   arquivo->addAction("&Exportar PDF, SVG ou PNG…", QKeySequence::Print, this, [this] { exportar(); });
   arquivo->addSeparator();
   arquivo->addAction("Sai&r", QKeySequence::Quit, this, [this] { close(); });
@@ -670,6 +672,28 @@ void Janela::escolherExportarGis() {
   if (QFileInfo(c).suffix().isEmpty()) c += "." + ext;
   exportarGis(c);
   depoisDoComando();
+}
+
+void Janela::escolherExportarObj() {
+  const QString c = QFileDialog::getSaveFileName(this, "Exportar modelo 3D", "paredes.obj", "Wavefront OBJ (*.obj)");
+  if (!c.isEmpty()) exportarObj(c);
+}
+
+bool Janela::exportarObj(const QString& caminho) {
+  // Paredes da camada PAREDES levantadas com pé-direito de 2,80 m; o OBJ abre no SketchUp, Blender e afins.
+  const auto m = doc::modeloDasParedes(doc_, 2.80);
+  if (m.f.empty()) {
+    escrever("Não há paredes para exportar (crie com PAREDE).");
+    return false;
+  }
+  QSaveFile f(caminho);
+  const std::string obj = doc::gravarObj(m);
+  if (!f.open(QIODevice::WriteOnly) || f.write(obj.data(), qint64(obj.size())) != qint64(obj.size()) || !f.commit()) {
+    escrever("Não foi possível gravar " + caminho);
+    return false;
+  }
+  escrever(QString("Modelo 3D gravado em %1 (%2 triângulos, volume %3 m³).").arg(caminho).arg(m.f.size()).arg(m.volume(), 0, 'f', 2));
+  return true;
 }
 
 bool Janela::exportarPontosCsv(const QString& caminho) {

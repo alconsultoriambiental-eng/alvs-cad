@@ -10,6 +10,7 @@ add_library(alvs_core STATIC
   src/sessao.cpp
   src/faixa.cpp
   src/edificacao.cpp
+  src/modelo3d.cpp
   src/texto.cpp
   src/documento.cpp
   src/indice.cpp
