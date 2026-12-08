@@ -68,6 +68,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   - Ângulos internos (ANGULOS): em cada vértice dos polígonos selecionados escreve o ângulo interno (graus, minutos
     e segundos), por dentro e na bissetriz, na camada ANGULOS, e confere a soma com (n − 2) × 180°.
   - Matriz (AR/ARRAY): retangular (linhas, colunas e espaçamentos) e polar (centro, itens, ângulo).
+    MATRIZCAMINHO distância (ARRAYPATH) copia a seleção a cada tanto ao longo de uma linha, polilinha, arco ou
+    círculo (postes numa rua, estacas numa cerca).
   - Cotas (DLI/DIMLINEAR e DAL/DIMALIGNED) no estilo da NBR 10126: linhas de chamada afastadas, traços oblíquos e valor com vírgula decimal; DIMSCALE N ajusta à escala 1:N da folha e DIMDEC n às casas decimais.
   - Cota angular (DAN/DIMANGULAR): vértice, um ponto em cada lado e a posição do arco; cota o ângulo em que a posição está (até o replementar), em graus.
   - Cotas de raio (DRA/DIMRADIUS) e de diâmetro (DDI/DIMDIAMETER) de círculos e arcos, com setas e "R" ou "Ø" antes do valor.

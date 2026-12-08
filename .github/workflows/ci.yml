@@ -408,6 +408,10 @@ jobs:
           "$APP" --executar "TEXTO|0 0|A||TEXTO|3 10|B||ALINHARTEXTOS|T||5 0" --salvar at.alvs
           grep -q "$(printf 'TEXTO\t0\t256\t5\t0\t2.5\t0\tA')" at.alvs
           grep -q "$(printf 'TEXTO\t0\t256\t5\t10\t2.5\t0\tB')" at.alvs
+          # Matriz no caminho: o círculo no início de uma linha de 30 ganha cópias em 10, 20 e 30.
+          "$APP" --executar "L|0 0|30 0||C|0 0|1|MATRIZCAMINHO 10|U||15 0" --salvar mc.alvs
+          test "$(grep -c '^CIRC' mc.alvs)" = 4
+          grep -q "$(printf 'CIRC\t0\t256\t30\t0\t1')" mc.alvs
           # Seleção anterior: depois de mover a linha, E com P apaga a mesma linha.
           "$APP" --executar "L|0 0|10 0||M|T||0 0|100 0|E|P|" --salvar sp.alvs
           if grep -q '^LINHA' sp.alvs; then exit 1; fi

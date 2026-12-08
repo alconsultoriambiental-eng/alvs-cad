@@ -93,6 +93,7 @@ const std::vector<Comando>& comandos() {
       {"cotadiametro", {"DDI", "DIMDIAMETER", "COTADIAMETRO"}, "Cota de diâmetro de círculo ou arco: clique no objeto e na posição do valor"},
       {"cotaescala", {"DIMSCALE", "COTAESCALA"}, "Escala 1:N das cotas (tamanho do texto e dos traços no papel)"},
       {"cotacasas", {"DIMDEC", "COTACASAS"}, "Casas decimais das cotas"},
+      {"matrizcaminho", {"MATRIZCAMINHO", "ARRAYPATH", "MATRIZPATH", "COPIARAOLONGO"}, "C\xC3\xB3pias da sele\xC3\xA7\xC3\xA3o a cada tanto ao longo de um caminho (MATRIZCAMINHO dist\xC3\xA2ncia), como postes numa rua"},
       {"matriz", {"AR", "ARRAY", "MATRIZ", "ARRANJO"}, "Copiar em matriz retangular (linhas e colunas) ou polar (em volta de um centro)"},
       {"deslocar", {"O", "OFFSET", "DESLOCAR", "EQUIDISTANTE"}, "Cópia paralela a uma distância (offset)"},
       {"aparar", {"TR", "TRIM", "APARAR", "CORTAR"}, "Aparar o trecho clicado entre as interseções (sem corte, apaga)"},
