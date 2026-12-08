@@ -15,6 +15,7 @@
 #include "alvs/documento/hachura.hpp"
 #include "alvs/documento/operacoes.hpp"
 #include "alvs/geodesia/utm.hpp"
+#include "alvs/geometria/recorte.hpp"
 
 namespace alvs::cmd {
 
@@ -183,6 +184,8 @@ class Sessao {
   void fecharPolilinhas();
   void criarParedes();
   void abrirVao(geo::Vec2 p);
+  void rotularComodo(geo::Vec2 p);
+  geo::Aneis regiaoNoPonto(geo::Vec2 p) const;
   /// ABRIRPL: abre as polilinhas fechadas da seleção, sem mudar o desenho.
   void abrirPolilinhas();
   /// COPIARCAMADA: cópias dos selecionados, no mesmo lugar, na camada copiarCamadaDestino_.
@@ -278,6 +281,8 @@ class Sessao {
   std::optional<double> textoLinhaAngulo_;  ///< TEXTOLINHA: o ângulo (graus) tirado da linha clicada
   std::string numerarPrefixo_;  ///< NUMERAR: o que vem antes do número
   long long numerarProximo_ = 1;  ///< NUMERAR: o próximo número
+  std::string comodoNome_;  ///< COMODO: nome escrito no cômodo
+  double comodoAltura_ = 0.20;  ///< COMODO: altura do texto do nome
   double aberturaLargura_ = 0.80;  ///< PORTA e JANELA: largura do vão
   double paredeEspessura_ = 0.15;  ///< PAREDE: espessura da parede
   double caminhoDistancia_ = 10;  ///< MATRIZCAMINHO: espaçamento das cópias ao longo do caminho

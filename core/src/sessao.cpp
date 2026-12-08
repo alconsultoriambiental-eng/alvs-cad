@@ -38,6 +38,7 @@ std::string Sessao::aviso() const {
   if (canto_) return "Outro canto da janela:";
   if (atual_ == "sobreposicao" && etapa_ == Etapa::Objeto)
     return "Clique no contorno de refer\xC3\xAAncia (APP, reserva...): " + std::to_string(referencias_.size()) + " escolhido(s); Enter calcula:";
+  if (atual_ == "comodo" && etapa_ == Etapa::Objeto) return "Clique dentro do c\xC3\xB4modo (Enter conclui):";
   if ((atual_ == "porta" || atual_ == "janela") && etapa_ == Etapa::Objeto)
     return "Clique no eixo da parede, no centro do v\xC3\xA3o (Enter conclui):";
   if (atual_ == "matrizcaminho" && etapa_ == Etapa::Objeto) return "Clique no caminho (linha, polilinha, arco ou c\xC3\xADrculo):";
@@ -356,7 +357,7 @@ void Sessao::texto(const std::string& entrada) {
     else escrever("Clique no objeto a deslocar (Enter conclui).");
     return;
   }
-  if ((atual_ == "porta" || atual_ == "janela") && etapa_ == Etapa::Objeto) {
+  if ((atual_ == "porta" || atual_ == "janela" || atual_ == "comodo") && etapa_ == Etapa::Objeto) {
     if (s.empty()) { encerrar(); return; }
     const auto p = interpretarPonto(s, std::nullopt);
     if (p.ok) aceitarPonto(p.p);
@@ -1115,6 +1116,14 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!(d > 0)) { escrever("Use ESTACAS [intervalo]. Ex.: ESTACAS 20 (sem número, 20 m)."); return; }
     estacasIntervalo = d;
   }
+  if (id == "comodo") {
+    std::string nome;
+    for (const auto& a : argsOriginais_) nome += (nome.empty() ? "" : " ") + a;
+    comodoNome_ = nome.empty() ? "C\xC3\x94MODO" : texto::maiuscula(nome);
+    atual_ = id;
+    etapa_ = Etapa::Objeto;
+    return;
+  }
   if (id == "porta" || id == "janela") {
     const double padrao = id == "porta" ? 0.80 : 1.20;
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : (args.empty() ? padrao : std::numeric_limits<double>::quiet_NaN());
@@ -1256,6 +1265,10 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
   if (orto && !pts_.empty() && atual_ != "circulo") p = ortogonal(pts_.back(), p);
   if (atual_ == "porta" || atual_ == "janela") {
     abrirVao(p);
+    return;
+  }
+  if (atual_ == "comodo") {
+    rotularComodo(p);
     return;
   }
   if (ehCanto(atual_)) {
@@ -2897,7 +2910,7 @@ void Sessao::rotularSegmentos() {
   encerrar();
 }
 
-void Sessao::criarContorno(geo::Vec2 p) {
+geo::Aneis Sessao::regiaoNoPonto(geo::Vec2 p) const {
   // Tudo o que é linha nas camadas ligadas entra como borda (textos e pontos não fecham área).
   geo::Aneis linhas;
   for (const auto& e : doc_.entidades()) {
@@ -2911,7 +2924,11 @@ void Sessao::criarContorno(geo::Vec2 p) {
         if (t.size() >= 2) linhas.push_back(std::move(t));
     }
   }
-  const auto r = geo::regiaoFechadaEm(linhas, p);
+  return geo::regiaoFechadaEm(linhas, p);
+}
+
+void Sessao::criarContorno(geo::Vec2 p) {
+  const auto r = regiaoNoPonto(p);
   if (r.empty()) { escrever("Esse ponto não está numa área fechada (as linhas precisam se encontrar)."); return; }
   doc_.iniciar("Contorno");
   for (const auto& anel : r) {
@@ -4890,6 +4907,30 @@ void Sessao::abrirVao(geo::Vec2 p) {
   }
   doc_.confirmar();
   escrever(std::string(porta ? "Porta" : "Janela") + " de " + nf(w, 2) + " no eixo, na camada " + camada + ".");
+}
+
+}  // namespace alvs::cmd
+
+namespace alvs::cmd {
+
+void Sessao::rotularComodo(geo::Vec2 p) {
+  const auto r = regiaoNoPonto(p);
+  if (r.empty()) { escrever("Esse ponto n\xC3\xA3o est\xC3\xA1 num c\xC3\xB4modo fechado (as paredes precisam se encontrar)."); return; }
+  const double area = geo::areaAneis(r);
+  const double h = comodoAltura_;
+  if (!doc_.camada("COMODOS")) doc_.definirCamada(doc::Camada{"COMODOS", 2});
+  auto largura = [&](const std::string& t) {
+    size_t n = 0;
+    for (unsigned char c : t) n += (c & 0xC0) != 0x80;
+    return 0.7 * h * double(n);
+  };
+  const std::string linhaArea = "A = " + nf(area, 2) + " m\xC2\xB2";
+  // Nome em cima e área embaixo, centrados no ponto clicado (que está dentro do cômodo).
+  doc_.iniciar("C\xC3\xB4modo");
+  doc_.adicionar(doc::Entidade{0, "COMODOS", doc::COR_DA_CAMADA, doc::Texto{{p.x - largura(comodoNome_) / 2, p.y + h * 0.4}, h, 0, comodoNome_}});
+  doc_.adicionar(doc::Entidade{0, "COMODOS", doc::COR_DA_CAMADA, doc::Texto{{p.x - largura(linhaArea) / 2, p.y - h * 1.4}, h * 0.8, 0, linhaArea}});
+  doc_.confirmar();
+  escrever(comodoNome_ + ": \xC3\xA1rea " + nf(area, 2) + " m\xC2\xB2.");
 }
 
 }  // namespace alvs::cmd

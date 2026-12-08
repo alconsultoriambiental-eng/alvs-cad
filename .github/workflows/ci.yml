@@ -420,6 +420,10 @@ jobs:
           "$APP" --executar "L|0 0|10 0||PORTA|3 0|" --salvar po.alvs
           test "$(grep -c "$(printf '^LINHA\t0\t')" po.alvs)" = 2
           grep -q "$(printf '^ARCO\tPORTAS')" po.alvs
+          # Cômodo: nome e área no retângulo de 4 x 3.
+          "$APP" --executar "REC|0 0|4 3|COMODO SALA|2 1,5|" --salvar co.alvs
+          grep -q "A = 12,00 m" co.alvs
+          grep -q "$(printf '^TEXTO\tCOMODOS')" co.alvs
           # Seleção anterior: depois de mover a linha, E com P apaga a mesma linha.
           "$APP" --executar "L|0 0|10 0||M|T||0 0|100 0|E|P|" --salvar sp.alvs
           if grep -q '^LINHA' sp.alvs; then exit 1; fi
