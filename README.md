@@ -224,6 +224,8 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   escritos no ponto, na camada COMODOS; a área é a da região fechada pelas paredes em volta do clique.
 - **Modelo 3D das paredes** (Arquivo > Exportar modelo 3D, ou `--exportar x.obj`): as paredes da camada PAREDES
   são levantadas com pé-direito de 2,80 m e gravadas em OBJ (abre no SketchUp, Blender e similares).
+- **Vista 3D** (VISTA3D ou 3D, aba Edificação): janela que mostra as paredes em 3D, sombreadas; arraste para
+  girar, use a roda para aproximar e o duplo clique para voltar à vista de sudoeste. Atualiza sozinha ao editar.
 - **Imagens de fundo** (comando IMAGEM): TIFF, GeoTIFF e BigTIFF, PNG e JPG, georreferenciadas pelas tags GeoTIFF
   (lidas pelo núcleo, sem biblioteca externa: escala e amarração, matriz com giro, PixelIsPoint, EPSG) ou
   pelo arquivo de mundo (.tfw, .jgw, .pgw, .wld). Pirâmide de resoluções para navegar rápido; entram

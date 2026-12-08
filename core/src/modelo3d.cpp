@@ -155,4 +155,43 @@ std::string gravarObj(const Malha& m) {
   return s;
 }
 
+std::vector<TrianguloVisto> vistaOrbital(const Malha& m, double azimuteGraus, double elevacaoGraus) {
+  std::vector<TrianguloVisto> r;
+  if (m.v.empty()) return r;
+  constexpr double kGrau = 3.14159265358979323846 / 180;
+  const double az = azimuteGraus * kGrau;
+  const double el = std::clamp(elevacaoGraus, -89.0, 89.0) * kGrau;
+  // Direção do centro para o observador, e os eixos da tela (direita e cima).
+  const Vec3 olho{std::sin(az) * std::cos(el), std::cos(az) * std::cos(el), std::sin(el)};
+  const Vec3 dir{-std::cos(az), std::sin(az), 0};
+  const Vec3 cima{olho.y * dir.z - olho.z * dir.y, olho.z * dir.x - olho.x * dir.z, olho.x * dir.y - olho.y * dir.x};
+  // Luz fixa vinda de cima e um pouco de lado, para as paredes não ficarem todas iguais.
+  const Vec3 luz{0.35, 0.55, 0.76};
+  auto pt = [](const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; };
+  for (const auto& t : m.f) {
+    const Vec3& a = m.v[t[0]];
+    const Vec3& b = m.v[t[1]];
+    const Vec3& c = m.v[t[2]];
+    const Vec3 u{b.x - a.x, b.y - a.y, b.z - a.z};
+    const Vec3 w{c.x - a.x, c.y - a.y, c.z - a.z};
+    Vec3 n{u.y * w.z - u.z * w.y, u.z * w.x - u.x * w.z, u.x * w.y - u.y * w.x};
+    const double tam = std::sqrt(pt(n, n));
+    if (tam < 1e-12) continue;
+    n = {n.x / tam, n.y / tam, n.z / tam};
+    if (pt(n, olho) <= 1e-9) continue;  // de costas para o observador
+    TrianguloVisto v;
+    const Vec3* q[3] = {&a, &b, &c};
+    double prof = 0;
+    for (int i = 0; i < 3; ++i) {
+      v.p[i] = {pt(*q[i], dir), pt(*q[i], cima)};
+      prof -= pt(*q[i], olho);
+    }
+    v.profundidade = prof / 3;
+    v.luz = 0.45 + 0.55 * std::abs(pt(n, luz));
+    r.push_back(v);
+  }
+  std::stable_sort(r.begin(), r.end(), [](const TrianguloVisto& x, const TrianguloVisto& y) { return x.profundidade > y.profundidade; });
+  return r;
+}
+
 }  // namespace alvs::doc

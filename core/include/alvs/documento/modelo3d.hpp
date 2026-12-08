@@ -35,4 +35,16 @@ Malha modeloDasParedes(const Documento& doc, double peDireito);
 /// Texto do arquivo OBJ (vértices e faces, índices a partir de 1).
 std::string gravarObj(const Malha& m);
 
+/// Triângulo já projetado na tela de uma vista 3D (ortográfica).
+struct TrianguloVisto {
+  std::array<geo::Vec2, 3> p;  ///< na tela: x para a direita, y para cima (unidades do desenho)
+  double profundidade = 0;     ///< maior = mais longe do observador
+  double luz = 1;              ///< 0 a 1, para sombrear a face
+};
+
+/// Vista orbital: o observador olha para o centro do modelo vindo do azimute (graus, do norte no sentido
+/// horário) e da elevação (graus acima do horizonte, de -89 a 89). Faces de costas são descartadas e as
+/// demais vêm da mais distante para a mais próxima (algoritmo do pintor), prontas para desenhar em ordem.
+std::vector<TrianguloVisto> vistaOrbital(const Malha& m, double azimuteGraus, double elevacaoGraus);
+
 }  // namespace alvs::doc
