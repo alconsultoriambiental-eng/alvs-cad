@@ -37,6 +37,7 @@
 #include "exportar.hpp"
 #include "faixa.hpp"
 #include "paleta_camadas.hpp"
+#include "paleta_propriedades.hpp"
 #include "imagens.hpp"
 #include "planta.hpp"
 
@@ -125,6 +126,11 @@ Janela::Janela(QWidget* pai) : QMainWindow(pai) {
   addDockWidget(Qt::RightDockWidgetArea, camadas_);
   connect(camadas_, &PaletaCamadas::comandoPedido, this, &Janela::pedirComando);
   connect(camadas_, &QDockWidget::visibilityChanged, this, [this](bool v) { if (v) camadas_->atualizar(); });
+  propriedades_ = new PaletaPropriedades(doc_, sessao_, this);
+  addDockWidget(Qt::RightDockWidgetArea, propriedades_);
+  splitDockWidget(camadas_, propriedades_, Qt::Vertical);
+  connect(propriedades_, &PaletaPropriedades::comandoPedido, this, &Janela::pedirComando);
+  connect(propriedades_, &QDockWidget::visibilityChanged, this, [this](bool v) { if (v) propriedades_->atualizar(); });
 
   aprender_ = new PainelAprender(doc_, sessao_, this);
   addDockWidget(Qt::RightDockWidgetArea, aprender_);
@@ -175,6 +181,7 @@ void Janela::montarMenus() {
 
   auto* exibir = menuBar()->addMenu("E&xibir");
   exibir->addAction(camadas_->toggleViewAction());
+  exibir->addAction(propriedades_->toggleViewAction());
   exibir->addAction("Enquadrar &tudo", QKeySequence(Qt::Key_Home), this, [this] { planta_->enquadrar(); });
   exibir->addAction("A&derência (F3)", QKeySequence(Qt::Key_F3), this, [this] { executar("OSNAP"); });
   exibir->addAction("&Ortogonal (F8)", QKeySequence(Qt::Key_F8), this, [this] { executar("ORTHO"); });
@@ -281,6 +288,7 @@ void Janela::atualizarEstado() {
                       .arg(sessao_.aderencia ? "lig" : "desl")
                       .arg(sessao_.orto ? "lig" : "desl"));
   camadas_->atualizar();
+  propriedades_->atualizar();
   botaoAderencia_->setChecked(sessao_.aderencia);
   botaoOrto_->setChecked(sessao_.orto);
 }

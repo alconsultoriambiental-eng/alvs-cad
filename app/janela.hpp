@@ -13,6 +13,7 @@ class QToolButton;
 class Planta;
 class PainelAprender;
 class PaletaCamadas;
+class PaletaPropriedades;
 
 class Janela : public QMainWindow {
   Q_OBJECT
@@ -70,6 +71,7 @@ class Janela : public QMainWindow {
   Planta* planta_ = nullptr;
   PainelAprender* aprender_ = nullptr;
   PaletaCamadas* camadas_ = nullptr;
+  PaletaPropriedades* propriedades_ = nullptr;
   QPlainTextEdit* historico_ = nullptr;
   QLabel* aviso_ = nullptr;
   QLineEdit* linha_ = nullptr;
