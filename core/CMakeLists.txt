@@ -8,6 +8,7 @@ add_library(alvs_core STATIC
   src/utm.cpp
   src/entrada.cpp
   src/sessao.cpp
+  src/faixa.cpp
   src/texto.cpp
   src/documento.cpp
   src/indice.cpp

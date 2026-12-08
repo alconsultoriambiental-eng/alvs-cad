@@ -14,6 +14,8 @@ qt_add_executable(alvs_cad
   imagens.hpp
   aprender.cpp
   aprender.hpp
+  faixa.cpp
+  faixa.hpp
 )
 
 target_link_libraries(alvs_cad PRIVATE alvs_core Qt6::Widgets)

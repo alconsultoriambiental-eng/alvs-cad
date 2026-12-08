@@ -201,6 +201,11 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
   histórico e linha de comando, abrir e salvar DXF, e exportar a folha em PDF, SVG ou PNG (Ctrl+P ou
   EXPORTAR): folhas A4 a A0 (NBR 10068), orientação automática, escala ajustada ou 1:N, desenho inteiro
   ou a vista da tela, cores ACI com a cor 7 em preto no papel.
+- **Faixa de abas** no alto da janela, com ícones próprios do ALVS CAD: aba Início (Desenhar, Modificar,
+  Anotação, Camadas, Utilitários), Terreno (pontos, TIN, curvas, perfil), Lotes e Áreas (quadro de áreas,
+  memorial, azimutes e distâncias, sobreposição) e Folha (carimbo, norte, escala gráfica, grade, exportar). Cada botão digita um comando que já existe (o clique cancela o
+  comando em curso); a tabela de botões fica no núcleo (`comandos/faixa.hpp`) e um teste confere que todo botão
+  chama um comando conhecido.
 - **Imagens de fundo** (comando IMAGEM): TIFF, GeoTIFF e BigTIFF, PNG e JPG, georreferenciadas pelas tags GeoTIFF
   (lidas pelo núcleo, sem biblioteca externa: escala e amarração, matriz com giro, PixelIsPoint, EPSG) ou
   pelo arquivo de mundo (.tfw, .jgw, .pgw, .wld). Pirâmide de resoluções para navegar rápido; entram
