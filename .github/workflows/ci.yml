@@ -66,12 +66,12 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          case "${{ runner.os }}" in
+          case "$RUNNER_OS" in
             Windows) APP="build/app/Release/ALVS CAD.exe" ;;
             macOS)   APP="build/app/ALVS CAD.app/Contents/MacOS/ALVS CAD" ;;
             *)       APP="build/app/ALVS CAD" ;;
           esac
-          if [ "${{ runner.os }}" = "Windows" ]; then windeployqt --no-translations "$APP"; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then windeployqt --no-translations "$APP"; fi
           "$APP" tests/dados/exemplo_r2000.dxf --executar "L|0 0|@100<45||ID|0 0" --captura tela.png
           test -s tela.png
           # Exportação sem diálogo nos três formatos.
