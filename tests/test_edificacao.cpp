@@ -89,3 +89,56 @@ TESTE("Sess\xC3\xA3o: PAREDE com espessura inv\xC3\xA1lida s\xC3\xB3 explica") {
   VERIFICA(achou);
   VERIFICA(!s.emComando());
 }
+
+TESTE("Sess\xC3\xA3o: PORTA abre o v\xC3\xA3o no eixo e desenha folha e giro") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  for (const char* c : {"L", "0 0", "10 0", ""}) s.texto(c);
+  s.texto("PORTA 0,8");
+  s.texto("3 0,05");  // clique perto do eixo, centro do vão em x = 3
+  s.texto("");
+  size_t eixos = 0, folhas = 0, arcos = 0;
+  double compEixo = 0;
+  for (const auto& e : d.entidades()) {
+    if (e.camada == "0") {
+      ++eixos;
+      compEixo += doc::comprimento(e.g);
+    }
+    if (e.camada == "PORTAS") {
+      folhas += std::holds_alternative<doc::Linha>(e.g);
+      arcos += std::holds_alternative<doc::Arco>(e.g);
+    }
+  }
+  VERIFICA(eixos == 2);
+  PERTO(compEixo, 9.2, 1e-9);
+  VERIFICA(folhas == 1);
+  VERIFICA(arcos == 1);
+  // Depois, as paredes respeitam o vão: duas paredes, de 2,6 e 6,6 de comprimento.
+  s.texto("SELCAMADA 0");
+  s.texto("PAREDE 0,2");
+  double area = 0;
+  for (const auto& e : d.entidades())
+    if (e.camada == "PAREDES") area += std::abs(doc::areaDe(e.g));
+  PERTO(area, 9.2 * 0.2, 1e-9);
+  s.texto("U");
+  s.texto("U");
+  VERIFICA(d.entidades().size() == 1);
+}
+
+TESTE("Sess\xC3\xA3o: JANELA desenha tr\xC3\xAAs linhas na espessura da parede, e vão maior que o eixo é recusado") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  for (const char* c : {"L", "0 0", "1 0", ""}) s.texto(c);
+  s.texto("JANELA 1,2");
+  s.texto("0,5 0");
+  size_t n = 0;
+  for (const auto& e : d.entidades()) n += e.camada == "JANELAS";
+  VERIFICA(n == 0);
+  s.texto("");
+  for (const char* c : {"L", "0 5", "10 5", ""}) s.texto(c);
+  s.texto("JANELA");
+  s.texto("5 5");
+  s.texto("");
+  for (const auto& e : d.entidades()) n += e.camada == "JANELAS";
+  VERIFICA(n == 5);
+}

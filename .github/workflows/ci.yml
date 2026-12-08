@@ -416,6 +416,10 @@ jobs:
           "$APP" --executar "PL|0 0|10 0|10 5||PAREDE 0,2|T|" --salvar pa.alvs
           grep -q "$(printf 'CAMADA\tPAREDES')" pa.alvs
           test "$(grep -c "$(printf '^POLI\tPAREDES')" pa.alvs)" = 1
+          # Porta: o eixo ganha um vão de 0,80 (dois pedaços) e a folha e o giro vão para PORTAS.
+          "$APP" --executar "L|0 0|10 0||PORTA|3 0|" --salvar po.alvs
+          test "$(grep -c "$(printf '^LINHA\t0\t')" po.alvs)" = 2
+          grep -q "$(printf '^ARCO\tPORTAS')" po.alvs
           # Seleção anterior: depois de mover a linha, E com P apaga a mesma linha.
           "$APP" --executar "L|0 0|10 0||M|T||0 0|100 0|E|P|" --salvar sp.alvs
           if grep -q '^LINHA' sp.alvs; then exit 1; fi

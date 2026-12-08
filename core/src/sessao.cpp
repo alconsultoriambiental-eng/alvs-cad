@@ -38,6 +38,8 @@ std::string Sessao::aviso() const {
   if (canto_) return "Outro canto da janela:";
   if (atual_ == "sobreposicao" && etapa_ == Etapa::Objeto)
     return "Clique no contorno de refer\xC3\xAAncia (APP, reserva...): " + std::to_string(referencias_.size()) + " escolhido(s); Enter calcula:";
+  if ((atual_ == "porta" || atual_ == "janela") && etapa_ == Etapa::Objeto)
+    return "Clique no eixo da parede, no centro do v\xC3\xA3o (Enter conclui):";
   if (atual_ == "matrizcaminho" && etapa_ == Etapa::Objeto) return "Clique no caminho (linha, polilinha, arco ou c\xC3\xADrculo):";
   if (atual_ == "copiarprop" && etapa_ == Etapa::Objeto) return "Clique no objeto modelo (camada, cor e altura de texto):";
   if (atual_ == "copiarprop" && etapa_ == Etapa::Selecionar) return "Selecione os objetos que v\xC3\xA3o mudar (Enter conclui):";
@@ -352,6 +354,13 @@ void Sessao::texto(const std::string& entrada) {
     const auto p = interpretarPonto(s, std::nullopt);  // coordenada digitada vale como clique
     if (p.ok) aceitarPonto(p.p);
     else escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if ((atual_ == "porta" || atual_ == "janela") && etapa_ == Etapa::Objeto) {
+    if (s.empty()) { encerrar(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever(p.erro);
     return;
   }
   if (atual_ == "matrizcaminho" && etapa_ == Etapa::Objeto) {
@@ -1106,6 +1115,18 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!(d > 0)) { escrever("Use ESTACAS [intervalo]. Ex.: ESTACAS 20 (sem número, 20 m)."); return; }
     estacasIntervalo = d;
   }
+  if (id == "porta" || id == "janela") {
+    const double padrao = id == "porta" ? 0.80 : 1.20;
+    const double d = args.size() == 1 ? numeroDigitado(args[0]) : (args.empty() ? padrao : std::numeric_limits<double>::quiet_NaN());
+    if (!(d > 0)) {
+      escrever(id == "porta" ? "Use PORTA [largura]. Ex.: PORTA 0,80 e clique no eixo da parede." : "Use JANELA [largura]. Ex.: JANELA 1,20 e clique no eixo da parede.");
+      return;
+    }
+    aberturaLargura_ = d;
+    atual_ = id;
+    etapa_ = Etapa::Objeto;
+    return;
+  }
   if (id == "parede") {
     const double d = args.size() == 1 ? numeroDigitado(args[0]) : (args.empty() ? 0.15 : std::numeric_limits<double>::quiet_NaN());
     if (!(d > 0)) { escrever("Use PAREDE [espessura]. Ex.: PAREDE 0,15 (sem n\xC3\xBAmero, 0,15) e selecione os eixos."); return; }
@@ -1233,6 +1254,10 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
 
 void Sessao::aceitarPonto(geo::Vec2 p) {
   if (orto && !pts_.empty() && atual_ != "circulo") p = ortogonal(pts_.back(), p);
+  if (atual_ == "porta" || atual_ == "janela") {
+    abrirVao(p);
+    return;
+  }
   if (ehCanto(atual_)) {
     pontoCanto(p);
     return;
@@ -4815,6 +4840,56 @@ void Sessao::criarParedes() {
   escrever(std::to_string(paredes) + (paredes == 1 ? " parede" : " paredes") + " de espessura " + nf(paredeEspessura_, 2) + " na camada PAREDES.");
   selecao_.clear();
   encerrar();
+}
+
+}  // namespace alvs::cmd
+
+namespace alvs::cmd {
+
+void Sessao::abrirVao(geo::Vec2 p) {
+  const bool porta = atual_ == "porta";
+  const auto id = objetoEm(p);
+  const auto* e = id ? doc_.procurar(*id) : nullptr;
+  const auto* l = e ? std::get_if<doc::Linha>(&e->g) : nullptr;
+  if (!l) { escrever("Clique numa linha de eixo de parede (use EXPLODIR se o eixo for polilinha)."); return; }
+  const double comp = geo::distancia(l->a, l->b);
+  const double w = aberturaLargura_;
+  if (comp <= w + 1e-9) { escrever("O eixo (" + nf(comp, 2) + ") \xC3\xA9 menor que o v\xC3\xA3o (" + nf(w, 2) + ")."); return; }
+  const geo::Vec2 u = (l->b - l->a) / comp;
+  // Centro do vão no ponto do eixo mais perto do clique, sem passar das pontas.
+  const double t = std::clamp(geo::escalar(p - l->a, u), w / 2, comp - w / 2);
+  const geo::Vec2 g1 = l->a + u * (t - w / 2), g2 = l->a + u * (t + w / 2);
+  const doc::Entidade original = *e;
+  const std::string camada = porta ? "PORTAS" : "JANELAS";
+  if (!doc_.camada(camada)) doc_.definirCamada(doc::Camada{camada, porta ? 3 : 4});
+  doc_.iniciar(porta ? "Porta" : "Janela");
+  doc_.remover(original.id);
+  auto pedaco = [&](geo::Vec2 a, geo::Vec2 b) {
+    if (geo::distancia(a, b) <= 1e-9) return;
+    doc::Entidade n = original;
+    n.id = 0;
+    n.g = doc::Linha{a, b, 0, 0};
+    doc_.adicionar(n);
+  };
+  const doc::Linha eixo = std::get<doc::Linha>(original.g);  // cópia: o original sai do documento
+  pedaco(eixo.a, g1);
+  pedaco(g2, eixo.b);
+  auto linha = [&](geo::Vec2 a, geo::Vec2 b) { doc_.adicionar(doc::Entidade{0, camada, doc::COR_DA_CAMADA, doc::Linha{a, b, 0, 0}}); };
+  const geo::Vec2 n = geo::perpendicular(u);
+  if (porta) {
+    // Folha aberta a 90 graus na ponta g1 e o giro até g2 (arco anti-horário de g2 até a folha).
+    const geo::Vec2 folha = g1 + n * w;
+    linha(g1, folha);
+    const double a0 = std::atan2(u.y, u.x) * 180 / geo::PI;
+    doc_.adicionar(doc::Entidade{0, camada, doc::COR_DA_CAMADA, doc::Arco{g1, w, a0, a0 + 90}});
+  } else {
+    const double h = paredeEspessura_ / 2;
+    for (double k : {-h, 0.0, h}) linha(g1 + n * k, g2 + n * k);
+    linha(g1 - n * h, g1 + n * h);
+    linha(g2 - n * h, g2 + n * h);
+  }
+  doc_.confirmar();
+  escrever(std::string(porta ? "Porta" : "Janela") + " de " + nf(w, 2) + " no eixo, na camada " + camada + ".");
 }
 
 }  // namespace alvs::cmd
