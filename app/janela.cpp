@@ -173,8 +173,8 @@ void Janela::montarMenus() {
   arquivo->addAction("Inserir &imagem de fundo…", this, [this] { escolherImagem(); });
   arquivo->addAction("Importar &GIS (Shapefile, GeoPackage, GeoJSON, KML)…", this, [this] { escolherGis(); });
   arquivo->addAction("Exportar GIS (Shapefile, GeoPackage, GeoJSON, KML, pontos CSV)…", this, [this] { escolherExportarGis(); });
-  arquivo->addAction("Exportar modelo 3D das paredes (OBJ)…", this, [this] { escolherExportarObj(); });
-  arquivo->addAction("Vista 3D das paredes…", this, [this] { abrirVista3D(); });
+  arquivo->addAction("Exportar modelo 3D (OBJ)…", this, [this] { escolherExportarObj(); });
+  arquivo->addAction("Vista 3D…", this, [this] { abrirVista3D(); });
   arquivo->addAction("&Exportar PDF, SVG ou PNG…", QKeySequence::Print, this, [this] { exportar(); });
   arquivo->addSeparator();
   arquivo->addAction("Sai&r", QKeySequence::Quit, this, [this] { close(); });
@@ -286,7 +286,7 @@ void Janela::depoisDoComando() {
 }
 
 void Janela::atualizarEstado() {
-  if (vista3d_ && vista3d_->isVisible()) vista3d_->definirMalha(alvs::doc::modeloDasParedes(doc_, 2.80));
+  if (vista3d_ && vista3d_->isVisible()) vista3d_->definirMalha(alvs::doc::modeloDoEdificio(doc_, 2.80));
   const size_t nsel = sessao_.selecao().size();
   modos_->setText(QString("CAMADA %1   %2%3 objetos   ADERÊNCIA %4   ORTO %5")
                       .arg(QString::fromStdString(sessao_.camadaAtual))
@@ -683,7 +683,7 @@ QWidget* Janela::vista3d() const { return vista3d_; }
 
 void Janela::abrirVista3D() {
   if (!vista3d_) vista3d_ = new Vista3D(this);
-  vista3d_->definirMalha(alvs::doc::modeloDasParedes(doc_, 2.80));
+  vista3d_->definirMalha(alvs::doc::modeloDoEdificio(doc_, 2.80));
   vista3d_->show();
   vista3d_->raise();
 }
@@ -694,10 +694,10 @@ void Janela::escolherExportarObj() {
 }
 
 bool Janela::exportarObj(const QString& caminho) {
-  // Paredes da camada PAREDES levantadas com pé-direito de 2,80 m; o OBJ abre no SketchUp, Blender e afins.
-  const auto m = doc::modeloDasParedes(doc_, 2.80);
+  // Paredes (pé-direito de 2,80 m), lajes e telhados; o OBJ abre no SketchUp, Blender e afins.
+  const auto m = doc::modeloDoEdificio(doc_, 2.80);
   if (m.f.empty()) {
-    escrever("Não há paredes para exportar (crie com PAREDE).");
+    escrever("Não há nada em 3D para exportar (crie com PAREDE, LAJE ou TELHADO).");
     return false;
   }
   QSaveFile f(caminho);

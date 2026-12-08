@@ -17,6 +17,7 @@ struct Vec3 {
 struct Malha {
   std::vector<Vec3> v;
   std::vector<std::array<int, 3>> f;  ///< índices em v, sentido anti-horário visto de fora
+  std::vector<int> grupo;             ///< por face, quando preenchido: 0 parede, 1 laje, 2 telhado (para colorir)
   double volume() const;              ///< volume fechado (teorema da divergência)
 };
 
@@ -32,12 +33,24 @@ void extrudarAnel(Malha& m, const std::vector<geo::Vec2>& fora, const std::vecto
 /// (parede de eixo fechado) viram um anel; os demais, prismas cheios.
 Malha modeloDasParedes(const Documento& doc, double peDireito);
 
+/// Telhado sobre o contorno (base na cota z), com a inclinação dada (0,30 = 30 %). Retângulo vira telhado de
+/// quatro águas com cumeeira no sentido do lado maior; outro polígono vira pirâmide (as águas se encontram
+/// no centroide, com a altura pela menor distância do centro a um lado).
+void telhado(Malha& m, const std::vector<geo::Vec2>& contorno, double z, double inclinacao);
+
+/// Edifício inteiro: paredes (camada PAREDES, de 0 ao pé-direito), lajes (camada LAJES, acima do pé-direito,
+/// com a espessura do atributo "espessura", 0,10 se faltar) e telhados (camada TELHADOS, sobre as lajes, com a
+/// inclinação do atributo "inclinacao", 0,30 se faltar).
+Malha modeloDoEdificio(const Documento& doc, double peDireito);
+
 /// Texto do arquivo OBJ (vértices e faces, índices a partir de 1).
 std::string gravarObj(const Malha& m);
 
 /// Triângulo já projetado na tela de uma vista 3D (ortográfica).
 struct TrianguloVisto {
   std::array<geo::Vec2, 3> p;  ///< na tela: x para a direita, y para cima (unidades do desenho)
+  std::array<double, 3> z{};   ///< profundidade de cada vértice (maior = mais longe), para o z-buffer
+  int grupo = 0;               ///< o mesmo de Malha::grupo (0 se a malha não tiver)
   double profundidade = 0;     ///< maior = mais longe do observador
   double luz = 1;              ///< 0 a 1, para sombrear a face
 };

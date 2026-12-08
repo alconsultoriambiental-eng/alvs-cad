@@ -68,3 +68,43 @@ TESTE("3D: vista do sul mostra só a face sul da caixa, e de sudoeste mostra tr�
   VERIFICA(sudoeste.size() == 6);  // sul, oeste e topo
   for (size_t i = 1; i < sudoeste.size(); ++i) VERIFICA(sudoeste[i - 1].profundidade >= sudoeste[i].profundidade);
 }
+
+TESTE("3D: telhado de quatro águas no retângulo e pirâmide no quadrado") {
+  doc::Malha m;
+  doc::telhado(m, {{0, 0}, {10, 0}, {10, 6}, {0, 6}}, 3, 0.3);
+  // Altura 3 × 0,3 = 0,9; volume do quatro águas = larg × h / 6 × (3 × comp − larg).
+  PERTO(m.volume(), 6 * 0.9 / 6 * (3 * 10 - 6), 1e-9);
+  double zmax = 0;
+  for (const auto& v : m.v) zmax = std::max(zmax, v.z);
+  PERTO(zmax, 3.9, 1e-12);
+  doc::Malha q;
+  doc::telhado(q, {{0, 0}, {0, 4}, {4, 4}, {4, 0}}, 0, 0.5);  // sentido horário
+  PERTO(q.volume(), 16 * 1.0 / 3, 1e-9);
+  doc::Malha tri;
+  doc::telhado(tri, {{0, 0}, {6, 0}, {0, 6}}, 0, 1);
+  VERIFICA(tri.volume() > 0);
+}
+
+TESTE("3D: LAJE e TELHADO da sessão entram no modelo do edifício") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  for (const char* c : {"REC", "0 0", "8 5"}) s.texto(c);
+  s.texto("LAJE 0,12");
+  s.texto("T");
+  s.texto("");
+  VERIFICA(d.camada("LAJES") != nullptr);
+  for (const char* c : {"REC", "-0,5 -0,5", "8,5 5,5"}) s.texto(c);
+  s.texto("TELHADO 35");
+  s.texto("U");
+  s.texto("");
+  VERIFICA(d.camada("TELHADOS") != nullptr);
+  const auto m = doc::modeloDoEdificio(d, 2.8);
+  double zmax = 0;
+  for (const auto& v : m.v) zmax = std::max(zmax, v.z);
+  PERTO(zmax, 2.8 + 0.12 + 3.0 * 0.35, 1e-9);
+  // Laje 8 × 5 × 0,12 + telhado 9 × 6 com h = 1,05.
+  PERTO(m.volume(), 40 * 0.12 + 6 * 1.05 / 6 * (27 - 6), 1e-6);
+  // Desfazer tira o telhado.
+  s.texto("U");
+  VERIFICA(doc::modeloDoEdificio(d, 2.8).volume() < 40 * 0.12 + 1e-6);
+}

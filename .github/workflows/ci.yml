@@ -430,6 +430,10 @@ jobs:
           # Vista 3D: com VISTA3D no roteiro, a captura grava também a imagem da vista 3D.
           "$APP" --executar "REC|0 0|6 4|PAREDE 0,15|T||VISTA3D|" --captura v3.png
           test -s v3-3d.png
+          # Laje e telhado: contornos fechados copiados para LAJES e TELHADOS, e o OBJ fica mais alto que as paredes.
+          "$APP" --executar "REC|0 0|8 5|LAJE 0,12|U||REC|-0,5 -0,5|8,5 5,5|TELHADO 35|U||" --salvar lt.alvs
+          grep -q "$(printf '^CAMADA\tLAJES')" lt.alvs
+          grep -q "$(printf '^CAMADA\tTELHADOS')" lt.alvs
           # Seleção anterior: depois de mover a linha, E com P apaga a mesma linha.
           "$APP" --executar "L|0 0|10 0||M|T||0 0|100 0|E|P|" --salvar sp.alvs
           if grep -q '^LINHA' sp.alvs; then exit 1; fi

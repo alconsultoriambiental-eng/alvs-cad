@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "alvs/geometria/poligono.hpp"
+#include "alvs/texto/texto.hpp"
 
 namespace alvs::doc {
 
@@ -140,8 +141,86 @@ Malha modeloDasParedes(const Documento& doc, double peDireito) {
   return m;
 }
 
+void telhado(Malha& m, const std::vector<geo::Vec2>& p0, double z, double inclinacao) {
+  const auto p = antiHorario(p0);
+  const int n = int(p.size());
+  if (n < 3 || !(inclinacao > 0)) return;
+  const int base = int(m.v.size());
+  for (const auto& q : p) m.v.push_back({q.x, q.y, z});
+  for (const auto& t : triangularPoligono(p)) m.f.push_back({base + t[0], base + t[2], base + t[1]});  // forro, para baixo
+  auto ortogonal = [&](int i) {
+    const geo::Vec2 a = p[(i + 1) % 4] - p[i], b = p[(i + 2) % 4] - p[(i + 1) % 4];
+    return std::abs(a.x * b.x + a.y * b.y) <= 1e-6 * (a.x * a.x + a.y * a.y + b.x * b.x + b.y * b.y);
+  };
+  if (n == 4 && ortogonal(0) && ortogonal(1) && ortogonal(2)) {
+    // Quatro águas: começa pelo lado maior, para a cumeeira correr no sentido dele.
+    const int k = geo::distancia(p[0], p[1]) >= geo::distancia(p[1], p[2]) ? 0 : 1;
+    const int a = base + k, b = base + (k + 1) % 4, c = base + (k + 2) % 4, d = base + (k + 3) % 4;
+    const geo::Vec2 pa = p[k], pb = p[(k + 1) % 4], pc = p[(k + 2) % 4];
+    const double comp = geo::distancia(pa, pb), larg = geo::distancia(pb, pc);
+    const geo::Vec2 u = (pb - pa) / comp;
+    const geo::Vec2 centro = (pa + pc) / 2;
+    const double h = larg / 2 * inclinacao, meio = (comp - larg) / 2;
+    const geo::Vec2 r0 = centro - u * meio, r1 = centro + u * meio;
+    const int i0 = int(m.v.size());
+    m.v.push_back({r0.x, r0.y, z + h});
+    m.v.push_back({r1.x, r1.y, z + h});
+    const int i1 = i0 + 1;
+    m.f.push_back({a, b, i1});
+    m.f.push_back({a, i1, i0});
+    m.f.push_back({b, c, i1});
+    m.f.push_back({c, d, i0});
+    m.f.push_back({c, i0, i1});
+    m.f.push_back({d, a, i0});
+    return;
+  }
+  const geo::Vec2 c = geo::centroide(p);
+  double raio = 1e300;
+  for (int i = 0; i < n; ++i) {
+    const geo::Vec2 a = p[i], b = p[(i + 1) % n];
+    const double l = geo::distancia(a, b);
+    if (l > 1e-12) raio = std::min(raio, std::abs(geo::vetorial(b - a, c - a)) / l);
+  }
+  const int topo = int(m.v.size());
+  m.v.push_back({c.x, c.y, z + raio * inclinacao});
+  for (int i = 0; i < n; ++i) m.f.push_back({base + i, base + (i + 1) % n, topo});
+}
+
+namespace {
+double atributoNumero(const Entidade& e, const char* nome, double padrao) {
+  for (const auto& [k, v] : e.atributos)
+    if (k == nome) {
+      double d = 0;
+      if (texto::lerDouble(v, d) && d > 0) return d;
+    }
+  return padrao;
+}
+}  // namespace
+
+Malha modeloDoEdificio(const Documento& doc, double peDireito) {
+  Malha m = modeloDasParedes(doc, peDireito);
+  m.grupo.assign(m.f.size(), 0);
+  double topoLaje = peDireito;
+  for (const auto& e : doc.entidades()) {
+    if (e.camada != "LAJES") continue;
+    if (const auto* p = std::get_if<Polilinha>(&e.g); p && p->fechada && p->v.size() >= 3) {
+      const double esp = atributoNumero(e, "espessura", 0.10);
+      extrudar(m, p->v, peDireito, peDireito + esp);
+      topoLaje = std::max(topoLaje, peDireito + esp);
+    }
+  }
+  m.grupo.resize(m.f.size(), 1);
+  for (const auto& e : doc.entidades()) {
+    if (e.camada != "TELHADOS") continue;
+    if (const auto* p = std::get_if<Polilinha>(&e.g); p && p->fechada && p->v.size() >= 3)
+      telhado(m, p->v, topoLaje, atributoNumero(e, "inclinacao", 0.30));
+  }
+  m.grupo.resize(m.f.size(), 2);
+  return m;
+}
+
 std::string gravarObj(const Malha& m) {
-  std::string s = "# ALVS CAD - modelo 3D das paredes (metros; Y para cima)\n";
+  std::string s = "# ALVS CAD - modelo 3D (metros; Y para cima)\n";
   char buf[128];
   for (const auto& v : m.v) {
     // OBJ costuma ter o Y para cima (Blender, SketchUp): x, z, -y é uma rotação, não muda o sentido das faces.
@@ -168,7 +247,8 @@ std::vector<TrianguloVisto> vistaOrbital(const Malha& m, double azimuteGraus, do
   // Luz fixa vinda de cima e um pouco de lado, para as paredes não ficarem todas iguais.
   const Vec3 luz{0.35, 0.55, 0.76};
   auto pt = [](const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; };
-  for (const auto& t : m.f) {
+  for (size_t fi = 0; fi < m.f.size(); ++fi) {
+    const auto& t = m.f[fi];
     const Vec3& a = m.v[t[0]];
     const Vec3& b = m.v[t[1]];
     const Vec3& c = m.v[t[2]];
@@ -184,10 +264,12 @@ std::vector<TrianguloVisto> vistaOrbital(const Malha& m, double azimuteGraus, do
     double prof = 0;
     for (int i = 0; i < 3; ++i) {
       v.p[i] = {pt(*q[i], dir), pt(*q[i], cima)};
-      prof -= pt(*q[i], olho);
+      v.z[i] = -pt(*q[i], olho);
+      prof += v.z[i];
     }
     v.profundidade = prof / 3;
     v.luz = 0.45 + 0.55 * std::abs(pt(n, luz));
+    v.grupo = fi < m.grupo.size() ? m.grupo[fi] : 0;
     r.push_back(v);
   }
   std::stable_sort(r.begin(), r.end(), [](const TrianguloVisto& x, const TrianguloVisto& y) { return x.profundidade > y.profundidade; });
