@@ -2627,3 +2627,37 @@ TESTE("Sess\xC3\xA3o: INCREMENTAR soma n ao n\xC3\xBAmero dos textos selecionado
   t = std::get_if<doc::Texto>(&d.entidades()[0].g);
   VERIFICA(t && t->conteudo == "Lote 8");
 }
+
+TESTE("Sess\xC3\xA3o: ALINHARTEXTOS p\xC3\xB5" "e os textos em coluna ou em linha") {
+  doc::Documento d;
+  Sessao s(d);
+  const geo::Vec2 pos[] = {{0, 0}, {3, 10}, {-2, 20}};
+  for (const auto& p : pos) {
+    s.texto("TEXTO");
+    s.ponto(p);
+    s.texto("Lote");
+    s.texto("");
+  }
+  s.texto("L");
+  s.ponto({0, 50});
+  s.ponto({10, 50});
+  s.texto("");
+  s.texto("ALINHARTEXTOS");
+  s.texto("T");
+  s.texto("");
+  s.ponto({5, 99});
+  for (size_t i = 0; i < 3; ++i) {
+    const auto* t = std::get_if<doc::Texto>(&d.entidades()[i].g);
+    VERIFICA(t && t->p.x == 5.0 && t->p.y == pos[i].y);
+  }
+  const auto* l = std::get_if<doc::Linha>(&d.entidades()[3].g);
+  VERIFICA(l && l->a.x == 0.0);  // a linha n\xC3\xA3o muda
+  s.texto("ALINHARTEXTOS H");
+  s.texto("T");
+  s.texto("");
+  s.texto("0 7");
+  for (size_t i = 0; i < 3; ++i) {
+    const auto* t = std::get_if<doc::Texto>(&d.entidades()[i].g);
+    VERIFICA(t && t->p.x == 5.0 && t->p.y == 7.0);
+  }
+}

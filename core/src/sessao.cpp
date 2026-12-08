@@ -143,6 +143,7 @@ std::string Sessao::aviso() const {
     if (alongarDelta == 0) return "Quanto alongar (número; negativo encurta):";
     return "Clique perto da ponta a " + std::string(alongarDelta > 0 ? "alongar " : "encurtar ") + nf(std::abs(alongarDelta), 3) + " (Enter conclui):";
   }
+  if (atual_ == "alinhartextos" && etapa_ == Etapa::Pontos) return std::string("Clique no ponto de refer\xC3\xAAncia (os textos ficam com o mesmo ") + (alinharTextosEmColuna_ ? "x" : "y") + "):";
   if (atual_ == "somartextos" && etapa_ == Etapa::Pontos) return "Clique onde escrever a soma (Enter s\xC3\xB3 mostra):";
   if (atual_ == "camadaobj") return "Clique no objeto cuja camada vai ser a atual:";
   if (atual_ == "desligarcamada") return "Clique num objeto para desligar a camada dele (Enter conclui):";
@@ -349,6 +350,13 @@ void Sessao::texto(const std::string& entrada) {
     const auto p = interpretarPonto(s, std::nullopt);  // coordenada digitada vale como clique
     if (p.ok) aceitarPonto(p.p);
     else escrever("Clique no objeto a deslocar (Enter conclui).");
+    return;
+  }
+  if (atual_ == "alinhartextos" && etapa_ == Etapa::Pontos) {
+    if (s.empty()) { encerrar(); return; }
+    const auto p = interpretarPonto(s, std::nullopt);
+    if (p.ok) aceitarPonto(p.p);
+    else escrever(p.erro);
     return;
   }
   if (atual_ == "somartextos" && etapa_ == Etapa::Pontos) {
@@ -1054,6 +1062,12 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
     if (!std::isfinite(d)) { escrever("Use ELEVACAO cota (o Z dos objetos selecionados). Ex.: ELEVACAO 845,5"); return; }
     elevacaoNova = d;
   }
+  if (id == "alinhartextos") {
+    const std::string o = args.empty() ? std::string("V") : texto::maiusculaSemAcento(args[0]);
+    if (o == "V" || o == "VERTICAL" || o == "COLUNA") alinharTextosEmColuna_ = true;
+    else if (o == "H" || o == "HORIZONTAL" || o == "LINHA") alinharTextosEmColuna_ = false;
+    else { escrever("Use ALINHARTEXTOS V (em coluna, mesmo x) ou ALINHARTEXTOS H (em linha, mesmo y)."); return; }
+  }
   if (id == "incrementar") {
     long long n = 1;
     if (!args.empty() && !(args.size() == 1 && texto::lerInt(args[0], n))) {
@@ -1239,6 +1253,25 @@ void Sessao::aceitarPonto(geo::Vec2 p) {
     doc_.substituir(alca_->first, *g);
     doc_.confirmar();
     encerrar();  // a seleção continua, para editar outra alça
+    return;
+  }
+  if (atual_ == "alinhartextos") {
+    // Os textos selecionados passam a ter o mesmo x (coluna) ou o mesmo y (linha) do ponto clicado.
+    size_t n = 0;
+    doc_.iniciar("Alinhar textos");
+    for (doc::Id id : selecao_) {
+      const auto* e = doc_.procurar(id);
+      const auto* t = e ? std::get_if<doc::Texto>(&e->g) : nullptr;
+      if (!t) continue;
+      doc::Texto novo = *t;
+      (alinharTextosEmColuna_ ? novo.p.x : novo.p.y) = alinharTextosEmColuna_ ? p.x : p.y;
+      if (novo.p.x == t->p.x && novo.p.y == t->p.y) continue;
+      doc_.substituir(id, novo);
+      ++n;
+    }
+    doc_.confirmar();
+    escrever(std::to_string(n) + (n == 1 ? " texto alinhado." : " textos alinhados."));
+    encerrar();
     return;
   }
   if (atual_ == "somartextos") {
@@ -1816,7 +1849,7 @@ void Sessao::concluir() {
 
 bool Sessao::ehEdicao(const std::string& id) const {
   return id == "apagar" || id == "listar" || id == "mover" || id == "copiar" || id == "girar" || id == "escala" || id == "espelhar" ||
-         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto" || id == "somartextos" || id == "incrementar";
+         id == "matriz" || id == "unir" || id == "explodir" || id == "inverter" || id == "rotuloarea" || id == "dividir" || id == "medir" || id == "azdist" || id == "hachura" || id == "memorial" || id == "tin" || id == "curvas" || id == "volume" || id == "perfil" || id == "secoes" || id == "declividade" || id == "rotulos" || id == "tabelapontos" || id == "quadroareas" || id == "estacas" || id == "faixa" || id == "buffer" || id == "sobreposicao" || id == "uniao" || id == "intersecao" || id == "subtrair" || id == "simplificar" || id == "copiarprop" || id == "alinhar" || id == "dividirarea" || id == "vertices" || id == "duplicados" || id == "grade" || id == "alturatexto" || id == "quebrartodos" || id == "angulos" || id == "centroide" || id == "elevacao" || id == "isolar" || id == "contar" || id == "fecharpl" || id == "copiarcamada" || id == "abrirpl" || id == "maiusculas" || id == "minusculas" || id == "rotacaotexto" || id == "somartextos" || id == "incrementar" || id == "alinhartextos";
 }
 
 bool Sessao::editavel(const doc::Entidade& e) const {
@@ -1935,6 +1968,10 @@ void Sessao::comecarEdicao() {
   if (atual_ == "contar") { contarSelecao(); return; }
   if (atual_ == "somartextos") { somarTextos(); return; }
   if (atual_ == "incrementar") { incrementarTextos(); return; }
+  if (atual_ == "alinhartextos") {
+    etapa_ = Etapa::Pontos;  // a seleção fica; falta o clique de referência
+    return;
+  }
   if (atual_ == "fecharpl") { fecharPolilinhas(); return; }
   if (atual_ == "abrirpl") { abrirPolilinhas(); return; }
   if (atual_ == "copiarcamada") { copiarParaCamada(); return; }
