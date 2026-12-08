@@ -214,6 +214,9 @@ Plano completo (levantamento, arquitetura e roadmap): [ALVS CAD: levantamento e 
 - **Paleta de Propriedades** (abaixo da de Camadas): tipo, camada, cor e medidas do que está selecionado
   (comprimento, área, vértices, centro e raio, coordenadas, atributos GIS); trocar a camada ou a cor vira LA PARA
   ou COR. Sem seleção, mostra a camada e a cor dos objetos novos.
+- **Paredes** (PAREDE espessura, aba Edificação): linhas e polilinhas selecionadas viram o contorno da parede
+  em volta do eixo, com cantos em meia-esquadria (eixo fechado dá a face externa e a interna), na camada PAREDES;
+  o eixo fica.
 - **Imagens de fundo** (comando IMAGEM): TIFF, GeoTIFF e BigTIFF, PNG e JPG, georreferenciadas pelas tags GeoTIFF
   (lidas pelo núcleo, sem biblioteca externa: escala e amarração, matriz com giro, PixelIsPoint, EPSG) ou
   pelo arquivo de mundo (.tfw, .jgw, .pgw, .wld). Pirâmide de resoluções para navegar rápido; entram

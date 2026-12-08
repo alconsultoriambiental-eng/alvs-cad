@@ -104,6 +104,13 @@ const std::vector<AbaFaixa>& faixaDeAbas() {
              {"Interse\xC3\xA7\xC3\xA3o", "INTERSECAO"},
              {"Subtrair", "SUBTRAIR"}}},
        }},
+      {"Edifica\xC3\xA7\xC3\xA3o",
+       {
+           {"Paredes",
+            {{"Parede", "PAREDE", true},
+             {"Eixo (polilinha)", "PL"},
+             {"Eixo (linha)", "L"}}},
+       }},
       {"Folha",
        {
            {"Folha",

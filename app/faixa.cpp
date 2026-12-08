@@ -230,6 +230,11 @@ void desenhar(QPainter& p, const std::string& id, const QColor& tinta, const QCo
     for (int i = 0; i < 3; ++i) p.drawEllipse(QPointF(8 + 8 * i, 16), 3.5, 3.5);
     p.setPen(marca);
     p.drawRect(QRectF(3, 9, 26, 14));
+  } else if (id == "parede") {
+    p.drawRect(QRectF(4, 10, 24, 12));
+    p.setClipRect(QRectF(4, 10, 24, 12));
+    p.setPen(marca);
+    for (int k = -12; k < 32; k += 5) p.drawLine(QPointF(k, 22), QPointF(k + 12, 10));
   } else if (id == "zoom") {
     p.drawRect(QRectF(4, 4, 24, 24));
     p.setPen(marca);
