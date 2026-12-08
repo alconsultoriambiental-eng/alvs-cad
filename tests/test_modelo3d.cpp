@@ -52,3 +52,19 @@ TESTE("3D: paredes da sessão viram malha e OBJ") {
   VERIFICA(obj.find("\nf ") != std::string::npos);
   VERIFICA(obj.find(",", obj.find("\nv ")) == std::string::npos);  // ponto decimal, não vírgula
 }
+
+TESTE("3D: vista do sul mostra só a face sul da caixa, e de sudoeste mostra três faces em ordem") {
+  doc::Malha m;
+  doc::extrudar(m, {{0, 0}, {4, 0}, {4, 2}, {0, 2}}, 0, 3);
+  const auto sul = doc::vistaOrbital(m, 180, 0);
+  VERIFICA(sul.size() == 2);
+  // Olhando para o norte, o leste (x maior) fica à direita e a altura vira o y da tela.
+  double xmax = -1e9, ymax = -1e9;
+  for (const auto& t : sul)
+    for (const auto& p : t.p) xmax = std::max(xmax, p.x), ymax = std::max(ymax, p.y);
+  PERTO(xmax, 4.0, 1e-9);
+  PERTO(ymax, 3.0, 1e-9);
+  const auto sudoeste = doc::vistaOrbital(m, 225, 30);
+  VERIFICA(sudoeste.size() == 6);  // sul, oeste e topo
+  for (size_t i = 1; i < sudoeste.size(); ++i) VERIFICA(sudoeste[i - 1].profundidade >= sudoeste[i].profundidade);
+}

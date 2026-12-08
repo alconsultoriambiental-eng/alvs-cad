@@ -9,7 +9,8 @@
 
 // Uso: "ALVS CAD" [desenho.dxf] [--executar "L|0 0|@100 0|"] [--captura tela.png]
 //   --executar  roda comandos separados por | como se fossem digitados (Enter vazio = item vazio)
-//   --captura   salva a imagem da janela e fecha (teste de fumaça na integração contínua)
+//   --captura   salva a imagem da janela e fecha (teste de fumaça na integração contínua); com VISTA3D no
+//               roteiro, salva também a vista 3D ao lado (tela.png e tela-3d.png)
 //   --salvar    grava o desenho (.alvs ou .dxf) depois do roteiro
 //   --memorial  onde gravar o memorial descritivo (.txt, e o quadro de vértices .csv ao lado) do comando MEMORIAL
 //   --importar  importa Shapefile, GeoJSON ou KML antes do roteiro
@@ -76,7 +77,12 @@ int main(int argc, char** argv) {
   }
   if (!captura.isEmpty()) {
     QTimer::singleShot(300, &j, [&] {
-      const bool ok = j.grab().save(captura);
+      bool ok = j.grab().save(captura);
+      // Com a vista 3D aberta, a imagem dela vai ao lado: tela.png -> tela-3d.png.
+      if (QWidget* v = j.vista3d(); v && v->isVisible()) {
+        const QFileInfo fi(captura);
+        ok = v->grab().save(fi.path() + "/" + fi.completeBaseName() + "-3d." + fi.suffix()) && ok;
+      }
       j.descartarAlteracoes();
       QApplication::exit(ok ? 0 : 2);
     });

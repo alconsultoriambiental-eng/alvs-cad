@@ -903,6 +903,8 @@ void Sessao::iniciar(const std::string& id, const std::vector<std::string>& args
   if (id == "imagem") { pedir(Pedido::InserirImagem); return; }
   if (id == "importar") { pedir(Pedido::Importar); return; }
   if (id == "exportargis") { pedir(Pedido::ExportarGis); return; }
+  if (id == "vista3d") { pedir(Pedido::Vista3D); return; }
+  if (id == "exportarobj") { pedir(Pedido::ExportarObj); return; }
   if (id == "aprender") {
     licaoPedida = 0;
     if (!args.empty()) {

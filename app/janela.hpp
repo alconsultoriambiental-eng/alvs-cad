@@ -14,6 +14,7 @@ class Planta;
 class PainelAprender;
 class PaletaCamadas;
 class PaletaPropriedades;
+class Vista3D;
 
 class Janela : public QMainWindow {
   Q_OBJECT
@@ -40,6 +41,7 @@ class Janela : public QMainWindow {
   bool exportarLandXml(const QString& caminho);
   bool exportarPontosCsv(const QString& caminho);
   bool exportarObj(const QString& caminho);
+  QWidget* vista3d() const;
   /// Grava no caminho (.alvs = projeto completo; .dxf = DXF R12) e passa a usá-lo como arquivo atual.
   bool gravarEm(const QString& caminho);
 
@@ -63,6 +65,7 @@ class Janela : public QMainWindow {
   void escolherGis();
   void escolherExportarGis();
   void escolherExportarObj();
+  void abrirVista3D();
   void novo();
   bool confirmarDescarte();
   void atualizarTitulo();
@@ -72,6 +75,7 @@ class Janela : public QMainWindow {
   alvs::cmd::Sessao sessao_{doc_};
   Planta* planta_ = nullptr;
   PainelAprender* aprender_ = nullptr;
+  Vista3D* vista3d_ = nullptr;
   PaletaCamadas* camadas_ = nullptr;
   PaletaPropriedades* propriedades_ = nullptr;
   QPlainTextEdit* historico_ = nullptr;

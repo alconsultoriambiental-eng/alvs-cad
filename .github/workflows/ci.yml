@@ -427,6 +427,9 @@ jobs:
           # Modelo 3D: parede em L levantada a 2,80 m e gravada em OBJ.
           "$APP" --executar "PL|0 0|10 0|10 5||PAREDE 0,2|T|" --exportar m3d.obj
           grep -q "^f " m3d.obj
+          # Vista 3D: com VISTA3D no roteiro, a captura grava também a imagem da vista 3D.
+          "$APP" --executar "REC|0 0|6 4|PAREDE 0,15|T||VISTA3D|" --captura v3.png
+          test -s v3-3d.png
           # Seleção anterior: depois de mover a linha, E com P apaga a mesma linha.
           "$APP" --executar "L|0 0|10 0||M|T||0 0|100 0|E|P|" --salvar sp.alvs
           if grep -q '^LINHA' sp.alvs; then exit 1; fi

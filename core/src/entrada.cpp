@@ -156,6 +156,8 @@ const std::vector<Comando>& comandos() {
       {"importar", {"IMPORTAR", "IMPORT", "GIS"}, "Importar Shapefile, GeoPackage, GeoJSON, KML ou KMZ (lat/long vira UTM SIRGAS 2000)"},
       {"listar", {"LI", "LIST", "LISTAR", "PROPRIEDADES"}, "Mostrar tipo, camada, medidas e atributos dos objetos selecionados"},
       {"exportargis", {"EXPORTARGIS", "EXPGIS", "SHP", "GPKG", "GEOJSON", "KML"}, "Exportar para Shapefile, GeoPackage, GeoJSON ou KML (selecionados ou tudo)"},
+      {"vista3d", {"VISTA3D", "3D", "ORBITA", "3DORBIT"}, "Abrir a vista 3D das paredes (arraste para girar, roda para aproximar)"},
+      {"exportarobj", {"EXPORTAROBJ", "OBJ"}, "Exportar o modelo 3D das paredes em OBJ"},
       {"fuso", {"FUSO", "ZONA", "UTM"}, "Ver ou definir o fuso UTM do desenho (ex.: FUSO 23S)"},
       {"copiarcamada", {"COPIARCAMADA", "COPYTOLAYER", "CPCAMADA"}, "Copia os objetos selecionados para outra camada, no mesmo lugar (COPIARCAMADA nome)"},
       {"abrirpl", {"ABRIRPL", "PLABRIR", "OPENPL"}, "Abre as polilinhas fechadas selecionadas: o fechamento vira um \xC3\xBAltimo v\xC3\xA9rtice repetido no come\xC3\xA7o"},

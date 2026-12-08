@@ -17,6 +17,8 @@ qt_add_executable(alvs_cad
   faixa.cpp
   faixa.hpp
   paleta_camadas.cpp
+  vista3d.cpp
+  vista3d.hpp
   paleta_camadas.hpp
   paleta_propriedades.cpp
   paleta_propriedades.hpp
