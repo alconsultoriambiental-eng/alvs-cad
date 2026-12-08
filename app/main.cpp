@@ -15,7 +15,8 @@
 //   --importar  importa Shapefile, GeoJSON ou KML antes do roteiro
 //   --imagem    insere uma imagem de fundo (TIFF, GeoTIFF, PNG, JPG) antes do roteiro
 //   --exportar  grava o desenho numa folha A3 em PDF, SVG ou PNG, em DXF ou .alvs, ou em Shapefile, GeoPackage,
-//               GeoJSON, KML, LandXML (.xml) ou pontos PNEZD (.csv) (pela extensão), e fecha; outra extensão dá
+//               GeoJSON, KML, LandXML (.xml) ou pontos PNEZD (.csv), ou o modelo 3D
+//               das paredes em OBJ (.obj) (pela extensão), e fecha; outra extensão dá
 //               erro, em vez de virar PDF
 int main(int argc, char** argv) {
   QApplication app(argc, argv);
@@ -61,10 +62,12 @@ int main(int argc, char** argv) {
     const bool gis = ext == "shp" || ext == "geojson" || ext == "kml" || ext == "gpkg" || ext == "xml" || ext == "csv";
     const bool folha = ext == "pdf" || ext == "svg" || ext == "png";
     const bool desenho = ext == "dxf" || ext == "alvs";  // o mesmo que --salvar
+    const bool obj = ext == "obj";
     bool ok = false;
     if (gis) ok = j.exportarGis(exportacao);
     else if (folha) ok = j.exportarDireto(exportacao);
     else if (desenho) ok = j.gravarEm(exportacao);
+    else if (obj) ok = j.exportarObj(exportacao);
     else std::fprintf(stderr, "Formato de exportação não reconhecido: .%s\n", qPrintable(ext));
     if (captura.isEmpty()) {
       j.descartarAlteracoes();
