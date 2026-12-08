@@ -142,3 +142,32 @@ TESTE("Sess\xC3\xA3o: JANELA desenha tr\xC3\xAAs linhas na espessura da parede, 
   for (const auto& e : d.entidades()) n += e.camada == "JANELAS";
   VERIFICA(n == 5);
 }
+
+TESTE("Sess\xC3\xA3o: COMODO escreve o nome e a \xC3\xA1rea do c\xC3\xB4modo clicado") {
+  doc::Documento d;
+  cmd::Sessao s(d);
+  for (const char* c : {"REC", "0 0", "4 3"}) s.texto(c);
+  s.consumirMensagens();
+  s.texto("COMODO sala de estar");
+  s.texto("2 1,5");
+  s.texto("");
+  const auto m = s.consumirMensagens();
+  bool achou = false;
+  for (const auto& x : m) achou |= x.find("SALA DE ESTAR: \xC3\xA1rea 12,00 m\xC2\xB2") != std::string::npos;
+  VERIFICA(achou);
+  std::vector<std::string> textos;
+  for (const auto& e : d.entidades())
+    if (const auto* t = std::get_if<doc::Texto>(&e.g)) {
+      VERIFICA(e.camada == "COMODOS");
+      textos.push_back(t->conteudo);
+    }
+  VERIFICA(textos.size() == 2);
+  VERIFICA(textos.size() == 2 && textos[0] == "SALA DE ESTAR");
+  VERIFICA(textos.size() == 2 && textos[1] == "A = 12,00 m\xC2\xB2");
+  s.texto("COMODO");
+  s.texto("10 10");  // fora de qualquer cômodo
+  s.texto("");
+  size_t n = 0;
+  for (const auto& e : d.entidades()) n += std::holds_alternative<doc::Texto>(e.g);
+  VERIFICA(n == 2);
+}

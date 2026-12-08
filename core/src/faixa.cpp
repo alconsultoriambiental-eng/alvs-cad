@@ -110,6 +110,7 @@ const std::vector<AbaFaixa>& faixaDeAbas() {
             {{"Parede", "PAREDE", true},
              {"Porta", "PORTA", true},
              {"Janela", "JANELA", true},
+             {"C\xC3\xB4modo", "COMODO", true},
              {"Eixo (polilinha)", "PL"},
              {"Eixo (linha)", "L"}}},
        }},

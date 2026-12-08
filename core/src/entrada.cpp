@@ -159,6 +159,7 @@ const std::vector<Comando>& comandos() {
       {"fuso", {"FUSO", "ZONA", "UTM"}, "Ver ou definir o fuso UTM do desenho (ex.: FUSO 23S)"},
       {"copiarcamada", {"COPIARCAMADA", "COPYTOLAYER", "CPCAMADA"}, "Copia os objetos selecionados para outra camada, no mesmo lugar (COPIARCAMADA nome)"},
       {"abrirpl", {"ABRIRPL", "PLABRIR", "OPENPL"}, "Abre as polilinhas fechadas selecionadas: o fechamento vira um \xC3\xBAltimo v\xC3\xA9rtice repetido no come\xC3\xA7o"},
+      {"comodo", {"COMODO", "C\xC3\x94MODO", "AMBIENTE", "ROOM"}, "Nome e \xC3\xA1rea do c\xC3\xB4modo: clique dentro dele, na camada COMODOS"},
       {"porta", {"PORTA", "DOOR"}, "Porta no eixo da parede: abre o v\xC3\xA3o no eixo e desenha a folha e o giro, na camada PORTAS"},
       {"janela", {"JANELA", "WINDOW", "JAN"}, "Janela no eixo da parede: abre o v\xC3\xA3o no eixo e desenha as linhas da janela, na camada JANELAS"},
       {"parede", {"PAREDE", "PAREDES", "WALL"}, "Paredes com espessura a partir do eixo (linhas e polilinhas selecionadas), na camada PAREDES"},
