@@ -36,6 +36,7 @@
 #include "dialogo_exportar.hpp"
 #include "exportar.hpp"
 #include "faixa.hpp"
+#include "paleta_camadas.hpp"
 #include "imagens.hpp"
 #include "planta.hpp"
 
@@ -78,15 +79,7 @@ Janela::Janela(QWidget* pai) : QMainWindow(pai) {
   div->setSizes({640, 140});
   // Faixa de abas no alto; o clique num botão cancela o comando em curso e digita o do botão.
   auto* faixa = new Faixa(this);
-  connect(faixa, &Faixa::comandoPedido, this, [this](const QString& c) {
-    if (sessao_.emComando()) {
-      linha_->clear();
-      sessao_.cancelar();
-      depoisDoComando();
-    }
-    executar(c);
-    linha_->setFocus();
-  });
+  connect(faixa, &Faixa::comandoPedido, this, &Janela::pedirComando);
   auto* centro = new QWidget(this);
   auto* lcentro = new QVBoxLayout(centro);
   lcentro->setContentsMargins(0, 0, 0, 0);
@@ -127,6 +120,11 @@ Janela::Janela(QWidget* pai) : QMainWindow(pai) {
   sugestoes->setCaseSensitivity(Qt::CaseInsensitive);
   sugestoes->setMaxVisibleItems(12);
   linha_->setCompleter(sugestoes);
+
+  camadas_ = new PaletaCamadas(doc_, sessao_, this);
+  addDockWidget(Qt::RightDockWidgetArea, camadas_);
+  connect(camadas_, &PaletaCamadas::comandoPedido, this, &Janela::pedirComando);
+  connect(camadas_, &QDockWidget::visibilityChanged, this, [this](bool v) { if (v) camadas_->atualizar(); });
 
   aprender_ = new PainelAprender(doc_, sessao_, this);
   addDockWidget(Qt::RightDockWidgetArea, aprender_);
@@ -176,6 +174,7 @@ void Janela::montarMenus() {
   editar->addAction("&Refazer", QKeySequence::Redo, this, [this] { executar("REDO"); });
 
   auto* exibir = menuBar()->addMenu("E&xibir");
+  exibir->addAction(camadas_->toggleViewAction());
   exibir->addAction("Enquadrar &tudo", QKeySequence(Qt::Key_Home), this, [this] { planta_->enquadrar(); });
   exibir->addAction("A&derência (F3)", QKeySequence(Qt::Key_F3), this, [this] { executar("OSNAP"); });
   exibir->addAction("&Ortogonal (F8)", QKeySequence(Qt::Key_F8), this, [this] { executar("ORTHO"); });
@@ -227,6 +226,17 @@ void Janela::salvarMemorial() {
 
 void Janela::escrever(const QString& linha) { historico_->appendPlainText(linha); }
 
+void Janela::pedirComando(const QString& c) {
+  // Botão ou paleta: cancela o comando em curso e digita o pedido.
+  if (sessao_.emComando()) {
+    linha_->clear();
+    sessao_.cancelar();
+    depoisDoComando();
+  }
+  executar(c);
+  linha_->setFocus();
+}
+
 void Janela::executar(const QString& texto) {
   if (!texto.trimmed().isEmpty() || sessao_.emComando()) escrever(aviso_->text() + " " + texto);
   sessao_.texto(texto.toStdString());
@@ -270,6 +280,7 @@ void Janela::atualizarEstado() {
                       .arg(doc_.tamanho())
                       .arg(sessao_.aderencia ? "lig" : "desl")
                       .arg(sessao_.orto ? "lig" : "desl"));
+  camadas_->atualizar();
   botaoAderencia_->setChecked(sessao_.aderencia);
   botaoOrto_->setChecked(sessao_.orto);
 }
